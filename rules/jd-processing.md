@@ -25,6 +25,7 @@ Keys:
 - **Setting:** the industry, type of organization, type of department, or other specific environment the work takes place in or the candidate's experience is expected to come from.
 - **Employment condition:** a term of the job that the candidate accepts or is eligible for.
 - **Boilerplate:** information about the organization, the organization's mission or values wording, generic company self-promotion, and legal text.
+- **Organizational** tbd
 - **Other:** anything that does not fit the slots above.
 
 
