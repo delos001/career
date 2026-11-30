@@ -2777,18 +2777,18 @@ def test_jd_marks_move_units_to_appendix():
                     + ''.join(f'| {i} | {a} | {r} |\n' for i, a, r in rows))
 
     good = [('S-001', 'keep', ''),
-            ('S-002a', 'condition', 'about: role; purpose: pay; 2a: "salary range"; sure'),
-            ('S-002b', 'organizational', 'about: company; purpose: test; 2b: test; sure'),
-            ('S-003', 'boilerplate', 'about: company; purpose: notice; 2c: "equal opportunity"; sure')]
+            ('S-002a', 'condition', 'N1: "salary range"'),
+            ('S-002b', 'organizational', 'N2: heading "Global Competencies"'),
+            ('S-003', 'boilerplate', 'N5: "equal opportunity"')]
     before = _util.read(sentences)
     for rows, expect in (
             ([(i, '', '') for i in ids], 'no answer for: S-001, S-002a, S-002b, S-003'),
             (good[:3] + [('S-003', 'legal', 'x')], 'S-003 (legal)'),
             # 2026-11-26: an answer other than keep must say which step decided it.
             (good[:3] + [('S-003', 'boilerplate', '')], 'no reason for: S-003'),
-            # 2026-11-26: the Reason carries role or company, purpose, step and "sure".
-            (good[:3] + [('S-003', 'boilerplate', 'about: company; 2c: "equal opportunity"')],
-             'S-003 (missing purpose:, sure)'),
+            # 2026-11-30: the Reason carries the deciding tree question and quoted words.
+            (good[:3] + [('S-003', 'boilerplate', 'equal opportunity')],
+             'S-003 (missing the deciding question (N1 to N7), quoted words)'),
             (good[:3], 'rows missing for: S-003'),
             (good + [('S-099', 'keep', '')], 'does not have: S-099'),
             ([good[1], good[0]] + good[2:], 'out of order')):

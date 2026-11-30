@@ -52,15 +52,11 @@ ANSWERS = ('keep', 'condition', 'organizational', 'boilerplate')
 # itself once asked to walk the steps).
 _HEADER = ['| Unit ID | Answer | Reason |', '|---------|--------|--------|']
 
-# The four parts a Reason must carry (2026-11-26): role or company, the
-# purpose, the deciding step with its words, and "sure". Writing "sure" is the
-# agent's check that it had no doubt; APP-016 S-045 and APP-018 S-038 were
-# both marked despite doubt the agent admitted once asked to walk the steps.
+# The parts a Reason must carry (2026-11-30, decision tree): the tree question
+# that decided the answer (N1 to N7, N3a, N4b, N5b) and the quoted sentence words relied on.
 _REASON_PARTS = (
-    ('about: role or about: company', re.compile(r'\babout:\s*(role|company)\b', re.I)),
-    ('purpose:', re.compile(r'\bpurpose:', re.I)),
-    ('the deciding step (2a, 2b or 2c)', re.compile(r'\b2[abc]\b')),
-    ('sure', re.compile(r'\bsure\W*$', re.I)),
+    ('the deciding question (N1 to N7)', re.compile(r'\bN[1-7][ab]?\b')),
+    ('quoted words', re.compile(r'"[^"]+"')),
 )
 
 

@@ -8,8 +8,8 @@ tools: Read, Write
 
 ## Operating rules
 
-- Do not fabricate. Judge each sentence on its own words and the Company section; also its section heading and neighbouring sentences only where step 2 or step 2b allows it.
-- Work through every step, and every clause of each step, for every sentence. No shortcuts: do not decide by matching a sentence's words to an example or to the Company section. The examples show what a step means; they never decide the answer.
+- Do not fabricate. Judge each sentence on its own words; use its section heading only for N4b, N5b and a fragment.
+- Walk the tree for every sentence, one question at a time. No shortcuts.
 - Change only the Answer and Reason cells of the answer file. Do not add, remove, reorder or retype a row or a Unit ID.
 - Write only the answer file you are given.
 
@@ -25,27 +25,59 @@ Read all three whole.
 
 ## What to do
 
-Step 1, Review the Company section of the application's research.md to recognize the company and its mission and values wording.
+For each sentence, start at N1 and follow each answer to the next question until you reach an answer. If you are unsure at any question, answer keep. A fragment with no meaning of its own (a name, a number, a short phrase) is read together with its heading and the sentence before it.
 
-Step 2, for each sentence, decide first whether it is about the role or about the company as a whole. Then find its purpose or intent. Consider the sentence's subject or the verb with its object when the sentence has no subject. Sentences can share similar wording so judge each sentence by its purpose, not by a single phrase in it. For example, a pay sentence that includes "as permitted by law" is still an employment condition. If a sentence has no clear purpose in its own words, such as a fragment, a number or a name, use its section heading and the sentences immediately before and after it to find its purpose. Never use neighbouring sentences to decide a sentence whose purpose is clear from its own words.
+```
+N1  Is the sentence about pay or benefits?
+    yes -> condition
+    no  -> N2
 
-Step 2a, Does the sentence's purpose or intent, found in step 2, describe something the employer requires for the job that the candidate must agree to or qualify for as a condition of employment, and that is not an attribute indicating the candidate's ability to succeed in the role? Typical examples may include but are not limited to salary, benefits, work authorization or sponsorship, work location (remote, hybrid or on-site), travel, a background check, a drug screen, a security clearance, vaccination, physical requirements, or a start date. If yes, answer condition. If no, go to step 2b.
+N2  Would the sentence read the same in any job posting from this company?
+    yes -> N3
+    no  -> N6
 
-Step 2b, organizational competency. Does the sentence's purpose or intent, found in step 2, describe a competency, behaviour or way of working the company expects of all its employees, where the job description clearly states it as an organization-level competency list or the sentence falls within a section whose heading names the list as company-wide, such as "Global Competencies" or "Our Leadership Principles", or introduces such a list? If yes, answer organizational. If no, go to step 2c.
+N3  Does it state or qualify something required of the person in this job?
+    yes -> N3a
+    no  -> N5
 
-Step 2c, Does the sentence's purpose or intent, found in step 2, describe the company as a whole, its mission or values, feelings or beliefs that reflect an attribute or aspect of the company, promotion of the company, legal text, or application and contact details, and that is not an attribute indicating the candidate's ability to succeed in the role? Typical examples may include but are not limited to about-us text, awards, "a great place to work", text that repeats or rewords the mission and values in the Company section, commitment to or passion for the company's cause, culture fit, equal opportunity statements, accommodation statements, data privacy notices, a catch-all line that assigns unspecified other duties such as "other duties as assigned", the company's practices for its current employees such as how promotions or performance reviews work, recruiter names and contact details, names and titles of people listed in the posting, how to apply, and links. If yes, answer boilerplate. If no, go to step 2d.
+N3a Does it assign work without saying what the work is?
+    yes -> boilerplate
+    no  -> N4
 
-Step 2d, If the answer to steps 2a, 2b and 2c is no, answer keep. If you are unsure of the answer to step 2a, 2b or 2c, answer keep.
+N4  Is it a term the person must accept to hold the job, rather than work they do or a qualification they have?
+    yes -> condition
+    no  -> N4b
 
-Step 3, fill in each Answer cell of the answer file with keep, condition, organizational or boilerplate. For every answer other than keep, fill in the Reason cell with four parts, separated by semicolons: whether the sentence is about the role or the company (about: role, or about: company); the purpose you found in step 2 (purpose: ...); the step that decided it and the words of the sentence you relied on (2a, 2b or 2c: "..."); and the word sure. Write sure only if you have no doubt at that step; if you have any doubt, answer keep instead. Leave Reason blank for keep.
+N4b Does its heading or the line introducing it say the list applies to all employees?
+    yes -> organizational
+    no  -> keep
+
+N5  Does it state where or when the work is done?
+    yes -> condition
+    no  -> N5b
+
+N5b Does its heading or the line introducing it say the list applies to all employees?
+    yes -> organizational
+    no  -> boilerplate
+
+N6  Could a candidate use it to judge whether they fit this role?
+    yes -> N7
+    no  -> boilerplate
+
+N7  Is it a term the person must accept to hold the job, rather than work they do or a qualification they have?
+    yes -> condition
+    no  -> keep
+```
+
+Fill in each Answer cell with keep, condition, organizational or boilerplate. For every answer other than keep, fill in the Reason cell with the question that decided it and the sentence words you relied on. Leave Reason blank for keep.
 
 ```
 | Unit ID | Answer | Reason |
 |---------|--------|--------|
 | S-001 | keep |  |
-| S-039 | condition | about: role; purpose: states the pay range; 2a: "The base salary range for this role"; sure |
-| S-040 | organizational | about: company; purpose: names a competency all employees share; 2b: section "Our global competencies"; sure |
-| S-041 | boilerplate | about: company; purpose: equal opportunity notice; 2c: "an equal opportunity employer"; sure |
+| S-039 | condition | N1: "The base salary range for this role" |
+| S-040 | organizational | N4b: heading "Our global competencies" |
+| S-041 | boilerplate | N5b: "an equal opportunity employer" |
 ```
 
 Then reply with only `written <answer file>`.
