@@ -2715,10 +2715,11 @@ def test_jd_breaks_into_numbered_units():
     _util.write(os.path.join(folder, 'jd.md'), jd)
     code, printed = run('jd_sentences.py', '--folder', folder)
     assert code == 0 and os.path.isfile(os.path.join(folder, 'scratch', 'jd_sentences.md')), printed
-    # 2026-11-19: the unit's text sits in a Unit column, and read() gives back
+    # 2026-11-26: an outline, one '- <Unit ID> (L<line>) <text>' line per unit
+    # under '## ' section and '### ' subsection headings, and read() gives back
     # every unit as written, which is what assemble joins the parts to.
     on_file = _util.read(os.path.join(folder, 'scratch', 'jd_sentences.md'))
-    assert '| Unit ID | Line | Unit |' in on_file and 'Hints' not in on_file, on_file
+    assert '\n## Duties\n\n### Measurement\n\n- S-003a (L' in on_file and '| Unit ID |' not in on_file, on_file
     back = {u['id']: u for u in jd_sentences.read(on_file)}
     assert list(back) == list(got), list(back)
     assert all((back[i]['text'], back[i]['line']) == (got[i]['text'], got[i]['line']) for i in got), back
@@ -2741,6 +2742,98 @@ def test_jd_breaks_into_numbered_units():
         raise AssertionError('rules with no unit definition did not stop the script')
     except ValueError:
         pass
+
+
+def test_jd_marks_move_units_to_appendix():
+    """Built 2026-11-26: the jd-marker agent marks each unit keep, condition or
+    boilerplate so marked units are held back from the parse. jd_marks.py
+    prefills every Unit ID so the agent never types one, refuses a blank,
+    unknown, missing, extra or reordered answer, and moves marked units into
+    the appendix of jd_sentences.md without deleting any.
+    """
+    import jd_sentences
+    import jd_marks
+    folder = os.path.join(RUN_DIR, 'apps', 'x_APP-901')
+    jd_path = os.path.join(folder, 'jd.md')
+    sentences = os.path.join(folder, 'scratch', 'jd_sentences.md')
+    marks = os.path.join(folder, 'scratch', 'jd_marks.md')
+    jd = ('**Role:** Lead\n**Company:** Halloway Labs\n\n---\n\n'
+          '## Duties\n'
+          'Leads the analytics team.\n'
+          '## Benefits\n'
+          'The salary range is $100,000 to $120,000; bonus eligible.\n'
+          '## About Us\n'
+          'Halloway Labs is an equal opportunity employer.\n')
+    _util.write(jd_path, jd)
+    code, out = run('jd_marks.py', 'prefill', '--folder', folder)
+    assert code != 0 and 'jd_sentences.md' in out, f'prefill ran without jd_sentences.md: {out}'
+    assert run('jd_sentences.py', '--folder', folder)[0] == 0
+    assert run('jd_marks.py', 'prefill', '--folder', folder)[0] == 0
+    ids = ['S-001', 'S-002a', 'S-002b', 'S-003']
+    assert jd_marks.parse(_util.read(marks)) == [(i, '', '') for i in ids], _util.read(marks)
+
+    def fill(rows):
+        _util.write(marks, '| Unit ID | Answer | Reason |\n|---------|--------|--------|\n'
+                    + ''.join(f'| {i} | {a} | {r} |\n' for i, a, r in rows))
+
+    good = [('S-001', 'keep', ''),
+            ('S-002a', 'condition', 'about: role; purpose: pay; 2a: "salary range"; sure'),
+            ('S-002b', 'organizational', 'about: company; purpose: test; 2b: test; sure'),
+            ('S-003', 'boilerplate', 'about: company; purpose: notice; 2c: "equal opportunity"; sure')]
+    before = _util.read(sentences)
+    for rows, expect in (
+            ([(i, '', '') for i in ids], 'no answer for: S-001, S-002a, S-002b, S-003'),
+            (good[:3] + [('S-003', 'legal', 'x')], 'S-003 (legal)'),
+            # 2026-11-26: an answer other than keep must say which step decided it.
+            (good[:3] + [('S-003', 'boilerplate', '')], 'no reason for: S-003'),
+            # 2026-11-26: the Reason carries role or company, purpose, step and "sure".
+            (good[:3] + [('S-003', 'boilerplate', 'about: company; 2c: "equal opportunity"')],
+             'S-003 (missing purpose:, sure)'),
+            (good[:3], 'rows missing for: S-003'),
+            (good + [('S-099', 'keep', '')], 'does not have: S-099'),
+            ([good[1], good[0]] + good[2:], 'out of order')):
+        fill(rows)
+        code, out = run('jd_marks.py', 'apply', '--folder', folder)
+        assert code != 0 and expect in out, f'{rows} was not refused with "{expect}": {out}'
+        assert _util.read(sentences) == before, f'a refused apply rewrote jd_sentences.md: {rows}'
+
+    fill(good)
+    code, out = run('jd_marks.py', 'apply', '--folder', folder)
+    assert code == 0, out
+    text = _util.read(sentences)
+    assert ('## Appendix: marked units\n\n### Employment conditions\n\n- S-002a (L9) The salary range'
+            in text and '### Organizational competencies\n\n- S-002b (L9) bonus eligible' in text
+            and '### Boilerplate\n\n- S-003 (L11) Halloway Labs' in text), text
+    # A section with no kept unit left prints no heading in the outline.
+    assert '## Benefits' not in text and '## About Us' not in text, text
+    back = jd_sentences.read(text)
+    assert {u['id']: u['mark'] for u in back} == {'S-001': '', 'S-002a': 'condition',
+                                                  'S-002b': 'organizational', 'S-003': 'boilerplate'}, back
+    assert back[0]['heading'] == 'Duties', back[0]
+    # A rerun on a marked file lists the units in JD order again.
+    assert run('jd_marks.py', 'prefill', '--folder', folder)[0] == 0
+    assert [i for i, _, _ in jd_marks.parse(_util.read(marks))] == ids
+    # The agent judged the units on file; a changed jd.md stops the rewrite.
+    fill(good)
+    _util.write(jd_path, jd.replace('Leads the analytics team.', 'Leads the team.'))
+    code, out = run('jd_marks.py', 'apply', '--folder', folder)
+    assert code != 0 and 'no longer gives' in out and _util.read(sentences) == text, out
+
+    # The marker's prompt names its three files and stops when prefill never ran.
+    def prompt():
+        return run('dispatch_prompt.py', 'jd-marker', '--folder', FIXTURE_APP)
+    assert run('jd_sentences.py', '--folder', FIXTURE_APP)[0] == 0
+    fixture_marks = os.path.join(FIXTURE_APP, 'scratch', 'jd_marks.md')
+    if os.path.exists(fixture_marks):
+        os.remove(fixture_marks)
+    code, out = prompt()
+    assert code != 0 and 'jd_marks.md' in out, f'the marker ran without the answer file: {out}'
+    assert run('jd_marks.py', 'prefill', '--folder', FIXTURE_APP)[0] == 0
+    code, out = prompt()
+    scratch = os.path.join(FIXTURE_APP, 'scratch')
+    assert code == 0 and all(f'{label}: {os.path.join(scratch, name)}' in out for label, name in (
+        ('JD sentences', 'jd_sentences.md'), ('Company research', 'company.md'),
+        ('JD marks', 'jd_marks.md'))), out
 
 
 def test_jd_rules_slice_by_step():

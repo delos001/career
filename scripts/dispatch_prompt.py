@@ -55,6 +55,9 @@ AGENTS = {
     'title-research': {'facts': ['company', 'role'], 'files': ['jd'], 'output': 'research_role.md'},
     'industry-research': {'facts': ['company', 'role'], 'files': ['jd'], 'output': 'research_industry.md'},
     'jd-splitter': {'files': ['jd_sentences'], 'jd_rules': ['SPLIT'], 'output': 'jd_split.md'},
+    # The marker fills the answer file jd_marks.py prefill wrote, so it is a
+    # required input, not an Output file: the prompt fails when prefill never ran.
+    'jd-marker': {'files': ['jd_sentences', 'company_research', 'jd_marks']},
     'jd-needs-ranker': {'files': ['jd', 'jd_needs'], 'jd_rules': ['KINDS', 'RANK'],
                         'output': 'needs.md'},
     'axis-classifier': {'files': ['jd', 'comms?', 'research', 'jd_needs']},
@@ -107,6 +110,7 @@ class _Sources:
             'research': os.path.join(self.folder, fn['research_file']),
             'jd_needs': os.path.join(self.folder, fn['jd_needs_file']),
             'jd_sentences': os.path.join(self.folder, fn['scratch_subdir'], fn['jd_sentences_file']),
+            'jd_marks': os.path.join(self.folder, fn['scratch_subdir'], fn['jd_marks_file']),
             'session_log': os.path.join(self.folder, fn['session_log_file']),
             'retrieval': os.path.join(self.folder, fn['retrieval_manifest']),
             'gap_analysis': os.path.join(self.folder, fn['gap_analysis_file']),

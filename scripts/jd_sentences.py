@@ -11,6 +11,13 @@ Phase 1, before the jd-splitter agent runs.
 A unit is one sentence, or one part of a sentence split at a semicolon
 (S-046a, S-046b). Each unit carries the jd.md line it came from.
 
+The file is an outline: '## ' section and '### ' subsection headings, then one
+'- <Unit ID> (L<line>) <text>' line per unit (2026-11-26; until then a table
+per heading). Units the jd-marker agent marked as an employment condition, an
+organizational competency or boilerplate are moved by scripts/jd_marks.py into
+an appendix, one '### ' group per mark (MARK_GROUPS), without their headings,
+so the main body holds only the units later steps parse.
+
 Headings are never guessed. A section heading is a line marked '## ' and a
 subheading one marked '### ', which only scripts/ingest/jd_headings.py writes,
 for the headings and levels the user confirmed in role-intake Phase 5 (a
@@ -167,7 +174,7 @@ def units(jd_text):
 
 # ---------------------------------------------------------------------------
 # Writing the file
-# One table per section or subsection, in JD order.
+# An outline in JD order; marked units in an appendix after it.
 # ---------------------------------------------------------------------------
 
 def sentence_id(unit_id):
@@ -193,25 +200,77 @@ def unit_definition(split_rules):
     raise ValueError(f'the SPLIT rules have no line opening "{_UNIT_LABEL.strip()}"; nothing written')
 
 
-def render(unit_list, jd_path, definition):
-    """Return the jd_sentences.md text for the units; definition is unit_definition()'s text."""
+# The appendix heading, and each mark's group heading in the order printed.
+APPENDIX_HEADING = 'Appendix: marked units'
+MARK_GROUPS = {'condition': 'Employment conditions', 'organizational': 'Organizational competencies',
+               'boilerplate': 'Boilerplate'}
+
+# Regex: one unit line, '- S-046a (L51) text'.
+_UNIT_LINE_RE = re.compile(r'^- (S-\d+[a-z]?) \(L(\d+)\) (.*)$')
+
+
+def _unit_line(u):
+    """Return a unit's outline line."""
+    return f"- {u['id']} (L{u['line']}) {u['text']}"
+
+
+def render(unit_list, jd_path, definition, marks=None):
+    """Return the jd_sentences.md text for the units.
+
+    definition is unit_definition()'s text. marks maps a Unit ID to a
+    MARK_GROUPS key (jd_marks.py apply); those units go to the
+    appendix instead of the outline, in JD order within their group.
+    """
+    marks = marks or {}
     sentences = len({sentence_id(u['id']) for u in unit_list})
     out = ['# JD sentences', '',
            f'From `{jd_path}`: {sentences} sentences, {len(unit_list)} units.', '',
            'How to read this file:', '',
            f'- **Unit:** {definition}',
-           '- **Unit ID:** every unit has its own row and Unit ID; drop the letter to get the sentence. '
+           '- **Unit ID:** every unit has its own line and Unit ID; drop the letter to get the sentence. '
            'Units are listed in job-description order, under their section heading.',
-           '- **Line:** the `jd.md` line the unit came from.']
-    current = None
+           '- **Line:** the `jd.md` line the unit came from, in parentheses.',
+           f'- **{APPENDIX_HEADING}:** units marked as an employment condition, an organizational '
+           'competency or boilerplate, moved out of the outline.']
+    section = subsection = None
     for u in unit_list:
-        if (u['section'], u['subsection']) != current:
-            current = (u['section'], u['subsection'])
-            heading = u['section'] + (f" > {u['subsection']}" if u['subsection'] else '')
-            out += ['', f'## {heading or "(no heading)"}', '',
-                    '| Unit ID | Line | Unit |', '|---|---|---|']
-        out.append(f"| {u['id']} | L{u['line']} | {u['text'].replace('|', '/')} |")
+        if u['id'] in marks:
+            continue
+        if u['section'] != section:
+            section, subsection = u['section'], ''
+            out += ['', f'## {section or "(no heading)"}', '']
+        if u['subsection'] != subsection:
+            subsection = u['subsection']
+            out += ([] if out[-1] == '' else ['']) + [f'### {subsection}', '']
+        out.append(_unit_line(u))
+    if marks:
+        out += ['', f'## {APPENDIX_HEADING}']
+        for mark, group in MARK_GROUPS.items():
+            members = [u for u in unit_list if marks.get(u['id']) == mark]
+            if members:
+                out += ['', f'### {group}', ''] + [_unit_line(u) for u in members]
     return '\n'.join(out) + '\n'
+
+
+def build(folder, repo_root, cfg, marks=None):
+    """Return (destination path, file text, units) for an application's jd_sentences.md.
+
+    The units always come from jd.md, so a rewrite with marks re-derives the
+    outline instead of editing the old file. Raises FileNotFoundError or
+    ValueError, writing nothing, when jd.md is missing or empty or the SPLIT
+    rules have no unit definition.
+    """
+    fn = cfg['filenames']
+    jd_path = os.path.join(folder, fn['jd_file'])
+    if not os.path.isfile(jd_path):
+        raise FileNotFoundError(f'{jd_path} not found; role-intake writes it')
+    unit_list = units(_util.read(jd_path))
+    if not unit_list:
+        raise ValueError(f'{jd_path} holds no JD text after its headings; nothing written')
+    split_rules = jd_rules_slice.slice_steps(jd_rules_slice.load(repo_root, cfg), ['SPLIT'])
+    definition = unit_definition(split_rules)
+    dest = os.path.join(folder, fn['scratch_subdir'], fn['jd_sentences_file'])
+    return dest, render(unit_list, jd_path, definition, marks), unit_list
 
 
 # ---------------------------------------------------------------------------
@@ -221,17 +280,37 @@ def render(unit_list, jd_path, definition):
 # ---------------------------------------------------------------------------
 
 def read(text):
-    """Return [unit dict] from jd_sentences.md text: id, line (int), heading, text.
+    """Return [unit dict] from jd_sentences.md text: id, line (int), heading, mark, text.
 
-    heading is the '## ' heading the unit sits under ('' for '(no heading)').
-    A file written before 2026-11-20 also has From and Hints columns; they
-    are skipped.
+    heading is 'Section > Subsection' (or the section alone; '' for
+    '(no heading)' and for appendix units). mark is the MARK_GROUPS key of
+    a unit in the appendix, '' otherwise. Units come back in
+    file order: the outline, then the appendix.
+
+    A table file (written before 2026-11-26) is still read: its '## ' heading
+    is the whole heading, and a file written before 2026-11-20 also has From
+    and Hints columns, which are skipped.
     """
-    heading, out = '', []
+    group_marks = {group: mark for mark, group in MARK_GROUPS.items()}
+    heading, section, mark, appendix, out = '', '', '', False, []
     for line in text.split('\n'):
         if line.startswith('## '):
-            heading = line[3:].strip()
-            heading = '' if heading == '(no heading)' else heading
+            name = line[3:].strip()
+            appendix = name == APPENDIX_HEADING
+            section = '' if name == '(no heading)' or appendix else name
+            heading, mark = section, ''
+            continue
+        if line.startswith('### '):
+            name = line[4:].strip()
+            if appendix:
+                mark = group_marks.get(name, '')
+            else:
+                heading = f'{section} > {name}' if section else name
+            continue
+        m = _UNIT_LINE_RE.match(line.strip())
+        if m:
+            out.append({'id': m.group(1), 'line': int(m.group(2)), 'heading': heading,
+                        'mark': mark, 'text': m.group(3)})
             continue
         body = line.strip()
         if not body.startswith('|'):
@@ -242,7 +321,7 @@ def read(text):
         # The older layout puts From ('bullet' or 'paragraph') third.
         text_at = 4 if len(cells) >= 5 and cells[2] in ('bullet', 'paragraph') else 2
         out.append({'id': cells[0], 'line': int(cells[1].lstrip('L')), 'heading': heading,
-                    'text': ' | '.join(cells[text_at:])})
+                    'mark': '', 'text': ' | '.join(cells[text_at:])})
     return out
 
 
@@ -256,26 +335,12 @@ def main():
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding='utf-8')
     repo_root, cfg = _config.load()
-    fn = cfg['filenames']
-
-    jd_path = os.path.join(args.folder, fn['jd_file'])
-    if not os.path.isfile(jd_path):
-        print(f'Error: {jd_path} not found; role-intake writes it', file=sys.stderr)
-        return 1
-    unit_list = units(_util.read(jd_path))
-    if not unit_list:
-        print(f'Error: {jd_path} holds no JD text after its headings; nothing written', file=sys.stderr)
-        return 1
-
     try:
-        split_rules = jd_rules_slice.slice_steps(jd_rules_slice.load(repo_root, cfg), ['SPLIT'])
-        definition = unit_definition(split_rules)
-    except ValueError as e:
+        dest, text, unit_list = build(args.folder, repo_root, cfg)
+    except (FileNotFoundError, ValueError) as e:
         print(f'Error: {e}', file=sys.stderr)
         return 1
-
-    dest = os.path.join(args.folder, fn['scratch_subdir'], fn['jd_sentences_file'])
-    _util.write(dest, render(unit_list, jd_path, definition))
+    _util.write(dest, text)
     print(f'{dest} ({len(unit_list)} units)')
     return 0
 

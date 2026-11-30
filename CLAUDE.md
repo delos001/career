@@ -24,6 +24,7 @@
 - Artifact skills fix QC findings inside a capped build loop; on failure they ship marked provisional and log to `design/build_issues.md`. The user never votes on QC checks.
 - Test a pipeline change on several applications, never one. A rerun batch probes the process: lead each finding with its root cause, checked across applications. After an agent fails test cases twice, lay out its steps before patching rules. Define categories (definition, examples, tests) before an agent labels anything.
 - Every addition must show yield; add one, cut one. A temporary fix gets no documentation. Do not widen a decided fix with edge cases.
+- One observed case is evidence of need. Do not argue against an addition because nothing downstream consumes it yet, or because few applications show it.
 - After any change, grep for references to what moved and sync `COMPONENTS.md`.
 - Commit messages: what changed and a brief why.
 - Em dashes are allowed in design docs, never in skills, agents, scripts, templates or user-facing content.

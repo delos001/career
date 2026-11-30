@@ -16,9 +16,8 @@ Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-N
 
 - **There is no folder or no session log:** role-intake has not finished for this APP-NNN. Tell the user role intake must be completed first and stop.
 - **There is no `research.md`, or `Research Completed Date` in the session log is still pending:** tell the user role research must be completed and approved first and stop.
-- **There is no `<scratch>/jd_split.md`:** go to Phase 0.
-- **There is no `<scratch>/jd_assemble.md`:** go to Phase 3.
-- **Otherwise:** tell the user the split is already assembled, then go to Phase 4 to re-check it.
+- **There is no `<scratch>/jd_marks.md`:** go to Phase 0.
+- **Otherwise:** go to Phase 3.
 
 ## Phase 0 - Show the intro
 
@@ -27,6 +26,16 @@ Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-N
 ## Phase 1 - Split the job description into sentences (units)
 
 - Run `python scripts/jd_sentences.py --folder <app_folder>`. It writes `<scratch>/jd_sentences.md`, the job description as numbered sentences. On a failure, stop and tell the user what is wrong with the job description.
+
+## Phase 2 - Mark employment conditions, organizational competencies and boilerplate
+
+- Run `python scripts/jd_marks.py prefill --folder <app_folder>`. It writes `<scratch>/jd_marks.md`, every unit with a blank answer.
+- Run `python scripts/dispatch_prompt.py jd-marker --folder <app_folder>` and dispatch the jd-marker agent with the printed prompt.
+
+## Phase 3 - Move the marked sentences to the appendix
+
+- Run `python scripts/jd_marks.py apply --folder <app_folder>`. It moves the sentences marked as employment conditions, organizational competencies or boilerplate into the appendix of `<scratch>/jd_sentences.md`.
+- On a failure, run Phase 2 again, then this phase once more. If it fails a second time, stop and tell the user which sentences the marking could not be applied to.
 
 
 

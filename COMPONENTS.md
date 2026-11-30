@@ -135,8 +135,8 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Status**: Designed
 - **Inputs**:
   - Rules: `rules/global-rules.md`; `rules/jd-processing.md` (SPLIT section, for the splitter); the KINDS section of `rules/jd-processing.md` (read by the ranker and the checks).
-  - Agents: `jd-splitter`, `jd-needs-ranker`, `qc-role-extract`.
-  - Scripts: `scripts/display/introduce.py`, `scripts/jd_sentences.py`, `scripts/dispatch_prompt.py`, `scripts/jd_rules_slice.py`, `scripts/jd_demand.py`, `scripts/role_extract_assemble.py`, `scripts/role_extract_qc.py`.
+  - Agents: `jd-marker`, `jd-splitter`, `jd-needs-ranker`, `qc-role-extract`.
+  - Scripts: `scripts/display/introduce.py`, `scripts/jd_sentences.py`, `scripts/jd_marks.py`, `scripts/dispatch_prompt.py`, `scripts/jd_rules_slice.py`, `scripts/jd_demand.py`, `scripts/role_extract_assemble.py`, `scripts/role_extract_qc.py`.
   - Files: `jd.md`, `research.md` (its Company section, for the ranker).
   - User input: APP-NNN; confirmation of the ranking, section by section.
 - **Outputs**: `jd_needs.md`, the one home of the requirements (the job, each ranked need with its requirements' text, kind, Demand and Source, then Qualifications and Not ranked). Hands off to role-classify.
@@ -388,6 +388,15 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Triggers**: Invoked by `role-research` Phase 1, in parallel with `company-research` and `title-research`.
 - **Update Triggers**: When the industry axis registry or value files change.
 
+#### jd-marker
+
+- **Purpose**: Mark each unit of `jd_sentences.md` keep, condition (an employment condition), organizational (an organization-level competency) or boilerplate, so marked units are held back from the parse, for the role-extract skill. Built 2026-11-26 (`jd-marking-pass-2026-11`).
+- **Status**: Built; not yet run on applications.
+- **Inputs**: Skill-passed (by `role-extract` Phase 2, via `dispatch_prompt.py`): `<scratch>/jd_sentences.md`, `<scratch>/company.md` (research.md's Company section) and `<scratch>/jd_marks.md` (prefilled by `jd_marks.py prefill`). Tools: Read, Write.
+- **Outputs**: The Answer cell of every row of `<scratch>/jd_marks.md` filled, with a Reason (deciding step and sentence words) for every answer other than keep; `jd_marks.py apply` checks it and moves marked units into the appendix of `<scratch>/jd_sentences.md`.
+- **Triggers**: Invoked by `role-extract` Phase 2.
+- **Update Triggers**: When the Employment condition or Boilerplate definitions, or the `jd_sentences.md` unit line format, change.
+
 #### jd-splitter
 
 - **Purpose**: Split each unit of `jd_sentences.md` into parts (a requirement or a fact), in the unit's own words, for the role-extract skill. Renamed from `critical-requirements-extractor` 2026-11-18; Demand moved to `scripts/jd_demand.py` and the split rules to `rules/jd-processing.md` the same day.
@@ -607,7 +616,8 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - `scripts/ingest/jd_headings.py` (puts named JD section headings on their own lines, marked `## `, and subheadings marked `### ` (`--subheading`), moving line breaks and adding marks only, except `--add`/`--add-sub`, which insert a heading the posting lacks as `## [added] <heading>` and are refused once the session log exists; refuses a missing or repeated heading; role-intake Phase 5 runs it on `jd.md` once the user confirms the heading list; roster entry only)
 - `scripts/jd_bar.py` (imported module: sets each JD part's Bar, exposure, working or blank, by rule from the `bar_*_words` lists in `config.yaml`; called by `role_extract_assemble.py requirements`; roster entry only)
 - `scripts/jd_demand.py` (imported module: sets each JD part's Demand by rule from the word lists `requirement_optional_words` and `requirement_preferred_headings` in `config.yaml`; to be called by `role_extract_assemble.py`; roster entry only)
-- `scripts/jd_sentences.py` (role-extract Phase 1: breaks `jd.md` into numbered units, one per sentence or semicolon part, under their headings (only lines marked `## ` or `### ` by `jd_headings.py`, at the marked level), each with its `jd.md` line; writes `<scratch>/jd_sentences.md`; roster entry only)
+- `scripts/jd_sentences.py` (role-extract Phase 1: breaks `jd.md` into numbered units, one per sentence or semicolon part, under their headings (only lines marked `## ` or `### ` by `jd_headings.py`, at the marked level), each with its `jd.md` line; writes `<scratch>/jd_sentences.md` as an outline, one `- <Unit ID> (L<line>) <text>` line per unit, marked units in an appendix when `jd_marks.py apply` rewrites it; roster entry only)
+- `scripts/jd_marks.py` (role-extract Phases 2 and 3: `prefill` writes `<scratch>/jd_marks.md`, every unit with a blank Answer for the jd-marker agent; `apply` checks every Answer is keep, condition, organizational or boilerplate with the Unit IDs unchanged, then rewrites `jd_sentences.md` with the marked units in its appendix; roster entry only)
 - `scripts/role_extract_assemble.py` (role-extract skill: `requirements` joins the jd-splitter's parts to `jd_sentences.md` and writes `jd_assemble.md` as an outline, one block per unit with its Line and Section and each part under the splitter's Part ID; `needs` writes the ranker's output; roster entry only)
 - `scripts/role_classify_assemble.py` (role-classify skill: `finalize` writes the classifier's output; `approval` prints the approval block from the files; roster entry only)
 - `scripts/jd_extraction_tables.py` (imported module: reads the kinds from the KINDS section of `rules/jd-processing.md`, parses the jd-splitter's `## Parts` table, renders and reads the `jd_assemble.md` outline and `jd_needs.md`, and gives retrieval and gap analysis the requirements table without its Not ranked rows; roster entry only)
