@@ -390,10 +390,10 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### jd-marker
 
-- **Purpose**: Mark each unit of `jd_sentences.md` keep, condition (an employment condition), organizational (an organization-level competency) or boilerplate, so marked units are held back from the parse, for the role-extract skill. Built 2026-11-26 (`jd-marking-pass-2026-11`).
+- **Purpose**: Mark each unit of `jd_sentences.md` keep, condition (an employment condition), organizational (an organization-level competency) or boilerplate, so marked units are held back from the parse, for the role-extract skill. Built 2026-11-26 (`jd-marking-pass-2026-11`); steps replaced by a decision tree 2026-11-30 (`jd-marker-decision-tree-2026-11`).
 - **Status**: Built; not yet run on applications.
-- **Inputs**: Skill-passed (by `role-extract` Phase 2, via `dispatch_prompt.py`): `<scratch>/jd_sentences.md`, `<scratch>/company.md` (research.md's Company section) and `<scratch>/jd_marks.md` (prefilled by `jd_marks.py prefill`). Tools: Read, Write.
-- **Outputs**: The Answer cell of every row of `<scratch>/jd_marks.md` filled, with a Reason (deciding step and sentence words) for every answer other than keep; `jd_marks.py apply` checks it and moves marked units into the appendix of `<scratch>/jd_sentences.md`.
+- **Inputs**: Skill-passed (by `role-extract` Phase 2, via `dispatch_prompt.py`): `<scratch>/jd_sentences.md` and `<scratch>/jd_marks.md` (prefilled by `jd_marks.py prefill`). Tools: Read, Write.
+- **Outputs**: The Answer cell of every row of `<scratch>/jd_marks.md` filled, with a Reason (deciding tree question and quoted sentence words) for every answer other than keep; `jd_marks.py apply` checks it and moves marked units into the appendix of `<scratch>/jd_sentences.md`.
 - **Triggers**: Invoked by `role-extract` Phase 2.
 - **Update Triggers**: When the Employment condition or Boilerplate definitions, or the `jd_sentences.md` unit line format, change.
 

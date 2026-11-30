@@ -1,6 +1,6 @@
 ---
 name: jd-marker
-description: Marks each numbered unit of a job description (jd_sentences.md) as keep, condition (an employment condition), organizational (an organization-level competency) or boilerplate, for the role-extract skill, using the Company section of the application's research.md. Fills the Answer cells of the answer file it is given.
+description: Marks each numbered unit of a job description (jd_sentences.md) as keep, condition (an employment condition), organizational (an organization-level competency) or boilerplate, for the role-extract skill. Fills the Answer cells of the answer file it is given.
 tools: Read, Write
 ---
 
@@ -15,13 +15,12 @@ tools: Read, Write
 
 ## Inputs
 
-The dispatching skill gives you three files:
+The dispatching skill gives you two files:
 
 - **JD sentences:** the job description as numbered units, `jd_sentences.md`. Each unit is one line: `- <Unit ID> (L<line>) <sentence>`.
-- **Company research:** the Company section of the application's research.md.
 - **JD marks:** the answer file, one row per unit with a blank Answer cell.
 
-Read all three whole.
+Read both whole.
 
 ## What to do
 

@@ -57,7 +57,7 @@ AGENTS = {
     'jd-splitter': {'files': ['jd_sentences'], 'jd_rules': ['SPLIT'], 'output': 'jd_split.md'},
     # The marker fills the answer file jd_marks.py prefill wrote, so it is a
     # required input, not an Output file: the prompt fails when prefill never ran.
-    'jd-marker': {'files': ['jd_sentences', 'company_research', 'jd_marks']},
+    'jd-marker': {'files': ['jd_sentences', 'jd_marks']},
     'jd-needs-ranker': {'files': ['jd', 'jd_needs'], 'jd_rules': ['KINDS', 'RANK'],
                         'output': 'needs.md'},
     'axis-classifier': {'files': ['jd', 'comms?', 'research', 'jd_needs']},

@@ -1638,7 +1638,7 @@ The jd-marker's prose steps are replaced by a yes/no decision tree (N1 to N7, N3
 - Neighbouring context widened: the heading and the lines just before and after are read for N4b, N5b, a fragment, or any question the sentence's own words cannot answer. A Reason decided by context names the line (`context:`).
 - Organizational stays narrow: a list whose heading or an earlier line says it applies to all employees. Widening it to every quality, value or way of working of the company's people, so the CV writer finds them in one place, was tried and rejected (v10a, 2026-11-30: 27 errors in one run against v9's 5 to 10). Two lines proved fuzzy: people versus workplace (organizational versus boilerplate), and company-wide versus role lists in qualification sections (organizational versus keep, e.g. Otsuka APP-026 "Competencies"). The CV writer's need to find company values stays open.
 - Accepted residual errors: N3a ("Does it assign work without saying what the work is?") catches vague but named duties (APP-018 S-038, UT-08 S-019); the BeOne "we look for" line is mostly kept.
-- The tree does not use the Company section of `research.md`; dropping that input from the agent is pending.
+- The tree does not use the Company section of `research.md`, so the agent no longer receives it (2026-11-30); its dispatch passes only `jd_sentences.md` and `jd_marks.md`.
 
 Refs: `jd-marking-pass-2026-11`.
 

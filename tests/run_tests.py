@@ -2819,7 +2819,7 @@ def test_jd_marks_move_units_to_appendix():
     code, out = run('jd_marks.py', 'apply', '--folder', folder)
     assert code != 0 and 'no longer gives' in out and _util.read(sentences) == text, out
 
-    # The marker's prompt names its three files and stops when prefill never ran.
+    # The marker's prompt names its two files and stops when prefill never ran.
     def prompt():
         return run('dispatch_prompt.py', 'jd-marker', '--folder', FIXTURE_APP)
     assert run('jd_sentences.py', '--folder', FIXTURE_APP)[0] == 0
@@ -2832,8 +2832,8 @@ def test_jd_marks_move_units_to_appendix():
     code, out = prompt()
     scratch = os.path.join(FIXTURE_APP, 'scratch')
     assert code == 0 and all(f'{label}: {os.path.join(scratch, name)}' in out for label, name in (
-        ('JD sentences', 'jd_sentences.md'), ('Company research', 'company.md'),
-        ('JD marks', 'jd_marks.md'))), out
+        ('JD sentences', 'jd_sentences.md'), ('JD marks', 'jd_marks.md'))), out
+    assert 'Company research' not in out, f'the marker was given the company research: {out}'
 
 
 def test_jd_rules_slice_by_step():
