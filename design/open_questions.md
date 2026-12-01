@@ -25,6 +25,7 @@ Added by Claude from research, 2026-11-24 (each untested):
 - Gap: O*NET covers Function, Means, Capability and Qualification, and Setting only partly (its Work Context is conditions, not industry or organization type). Result, Scope, Bar, Role shape, Employment condition and Boilerplate need another source; the spaCy parse can supply the role-in-sentence slots from grammar (a purpose clause for Result, "with" or "for" phrases for Scope).
 - Training (path 9): not needed for the split, since spaCy is already trained. Not needed for the mapping at first, since the O*NET descriptors act as the labeled examples; add SetFit only if measured mapping accuracy is poor, for example on pharma or clinical terms.
 - Untested risk: spaCy parse quality on long sentences with many parallel clauses (APP-029 S-001).
+- Before regrouping parsed words back into units (user, 2026-12-01): decide the tags the units will carry and whether they align to O*NET or to semantic role labels (path 1), since the regrouping must produce the shape those tags need.
 
 **Path 2 probe results (2026-11-25).** Script `temp/spacy_probe/probe.py` (rebuilt once; outputs in `temp/spacy_probe/v2/`, 7 applications).
 - Small model (`en_core_web_sm`): unusable on JD bullet style; opening verbs ("Coordinates", "Identifies") tagged as nouns in about 17 of 66 APP-029 units. Prefixing a subject recovered the verbs but broke other parses; dropped.
