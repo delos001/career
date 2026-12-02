@@ -956,7 +956,7 @@ Refs: `role-intake-architecture`, `role-classify-split-2026-11`.
 
 #### role-extract-split-2026-11
 Extracting and ranking requirements moved out of role-classify into role-extract (user, 2026-11-16): turning the JD into a usable form and classifying the job are different work. Ranking moved too, since the classifier reads the job section the ranker writes and two skills writing `jd_needs.md` would collide. role-extract ends with the user confirming `jd_needs.md` section by section; role-classify stops if it has no ranked needs. Agents stay subagents for a clean read of the JD with nothing to anchor on, and to keep their tokens out of the main session. The `role-` prefix stays: bare names would collide with prep and research components.
-- Since 2026-12-01 role-extract ends after marking (Phase 3); nothing writes `jd_needs.md` until the extraction redesign (`role-extract-splitter-2026-12`).
+- Since 2026-12-01 role-extract ends after the split (Phase 4, `jd-split-form-2026-12`); nothing writes `jd_needs.md` until the extraction redesign (`role-extract-splitter-2026-12`).
 Refs: `role-classify-split-2026-11`, `requirements-in-jd-needs-2026-11`, `role-intake-critical-requirements-extraction-2026-05`.
 
 #### jd-splitter-one-job-2026-11
@@ -1042,6 +1042,21 @@ Neither the spaCy parser nor the DenseX propositionizer splits JD lines into req
 - Removal of the installs waits on the path choice: GitHub #100.
 - **Old pipeline removed (2026-12-01):** `jd-splitter`, `jd-needs-ranker`, `qc-role-extract`, `role_extract_assemble.py`, `role_extract_qc.py`, and the SPLIT, KINDS and RANK rule sections. Kept: `jd_demand.py` and `jd_bar.py` for the new split's statements; `jd_extraction_tables.py` as the reader of existing `jd_needs.md` files. The unit definition moved to a SENTENCES section, and the slot definitions to SLOTS.
 Refs: `jd-marking-pass-2026-11`.
+
+#### jd-split-form-2026-12
+role-extract Phase 4: a new `jd-splitter` agent (the name of the removed one, reused) splits each kept unit into one-fact statements in `<scratch>/jd_split.md`, from the probe prompt `probes/onet/split_prompt.md`; `jd_split_check.py` checks it (user, 2026-12-01).
+- **The check fails the run**, not only reports: a skipped unit, an added word or a dropped word. One rerun gets the problems in `<scratch>/jd_split_problems.md` and fixes only the units named; a second failure stops the skill, as Phase 3 does. Why: report-only would let a real loss reach later steps unseen.
+- **Labels are kept, on their own line.** The probe prompt dropped a unit's lead-in label, but labels can carry requirements the sentence does not (APP-026 S-012 "AI and ML Models": "ML" is only in the label). A word check cannot tell whether a label adds meaning, and a duplicate costs less than a lost requirement. The user's alternative, the label as a prefix on every statement, was rejected: two facts per statement, and the label's words pull the O*NET search.
+- **O*NET labels statements; it does not replace them** (user, 2026-12-01). The probe found the right O*NET item for only about half the statements O*NET should name, too inaccurate to stand in for JD wording in a CV. So later skills read the statements, and their size matters.
+- **A shared beginning is written once, as a `Head:` line** (user's proposal). Only a beginning: a shared middle or end written once rebuilds the original sentence. Shared endings stay repeated.
+- **Short numbers:** statements are `- 01`, `- 02` under `## S-NNN`; the full ID (S-001-03) is the unit ID plus the number, built by a script, and written in full only where a statement is cited apart from its block. A letter suffix was ruled out: S-046a already names a semicolon part.
+- **No added "The role":** a line with no subject stays without one. It existed only to make full sentences, and fragments match O*NET's own verb-phrase items better.
+- **Size, APP-029:** kept lines 13,100 characters; full-sentence split 37,512; heads 25,242; short numbers 21,194. Linking words ("is", "the", "includes") stay: the user judged the saving not worth the risk to downstream understanding. No size target.
+- **Words a unit may not lose:** not, may, must, should, can. Dropping one changes meaning ("must not share" to "shares", "may include" to "includes"). "will" may be dropped: in a JD "will develop" and "develops" state the same duty (APP-026).
+- **Stemmer:** the suffix is cut before a final "e", so oversee/oversees match; bases of two or three letters are cut, so go/goes and use/using match (APP-026).
+- **File name** `jd_split.md`, matching the step and `jd_split_check.py` (user, over `jd_statements.md`).
+- **Not checked yet: meaning.** All words can be present with the relations between them wrong. `jd_split_review.py` writes `<scratch>/jd_split_review.md`, each unit with its block beneath, for the user to read; meaning-review agents are next (session resume).
+Refs: `role-extract-splitter-2026-12`, `open_questions.md` "Role extraction".
 
 ### gap-analysis
 
