@@ -34,6 +34,8 @@ filenames:
   jd_needs_file: jd_needs.md                  # in each application folder; the requirements and ranked needs. Nothing writes it since 2026-12-01; retrieval, gap analysis and role-classify read it
   jd_sentences_file: jd_sentences.md           # written into <app-folder>/scratch/ by scripts/jd_sentences.py; the JD as numbered units in outline form, marked units in an appendix
   jd_marks_file: jd_marks.md                   # in <app-folder>/scratch/; scripts/jd_marks.py prefill lists every unit, the jd-marker agent fills each Answer, jd_marks.py apply reads it
+  jd_split_file: jd_split.md                   # in <app-folder>/scratch/; the jd-splitter agent writes each kept unit as single statements, scripts/jd_split_check.py checks them
+  jd_split_review_file: jd_split_review.md     # in <app-folder>/scratch/; scripts/jd_split_review.py pairs each kept unit with its split block, for a person to read
   build_issues_log: build_issues.md            # in the design/ folder; appended to on provisional builds
   retrieval_manifest: retrieval.md             # written into each application folder by the retrieval skill
   gap_analysis_file: gap_analysis.md           # written into each application folder by the gap-analysis skill

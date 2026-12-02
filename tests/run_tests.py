@@ -2406,6 +2406,94 @@ def test_jd_marks_move_units_to_appendix():
     assert 'Company research' not in out, f'the marker was given the company research: {out}'
 
 
+def test_jd_split_check_fails_a_lossy_split():
+    """Built 2026-12-01: the jd-splitter rewrites each kept unit as single
+    statements in the unit's own words, with a leading label on its own line
+    and a shared beginning written once as a head. jd_split_check.py fails a
+    split that skips a unit, splits an appendix unit, adds a word, drops a
+    word (a label left out included), puts a label that is not the start of
+    its unit, misnumbers a statement, or breaks the file's form.
+    """
+    import jd_split_check
+    folder = os.path.join(RUN_DIR, 'apps', 'x_APP-902')
+    scratch = os.path.join(folder, 'scratch')
+    statements = os.path.join(scratch, 'jd_split.md')
+    problems_file = os.path.join(scratch, 'jd_split_problems.md')
+    _util.write(os.path.join(folder, 'jd.md'),
+                '**Role:** Lead\n**Company:** Halloway Labs\n\n---\n\n'
+                '## Duties\n'
+                'AI and ML Models: Develop and train AI models.\n'
+                'Oversees the analytics team.\n'
+                'The team includes analysts and engineers.\n'
+                '## About Us\n'
+                'Halloway Labs is an equal opportunity employer.\n')
+    assert run('jd_sentences.py', '--folder', folder)[0] == 0
+    _util.write(os.path.join(scratch, 'jd_marks.md'),
+                '| Unit ID | Answer | Reason |\n|---------|--------|--------|\n'
+                '| S-001 | keep |  |\n| S-002 | keep |  |\n| S-003 | keep |  |\n'
+                '| S-004 | boilerplate | N5b: "equal opportunity employer" |\n')
+    code, out = run('jd_marks.py', 'apply', '--folder', folder)
+    assert code == 0, out
+
+    # 2026-12-01: a shared beginning is written once as a Head, and a line
+    # with no subject stays without one (no added "The role").
+    good = ('# JD split\n\n'
+            '## S-001\n\nLabel: AI and ML Models\n- 01 develop AI models\n- 02 train AI models\n\n'
+            '## S-002\n\n- 01 oversee the analytics team\n\n'
+            '## S-003\n\nHead: The team includes\n- 01 analysts\n- 02 engineers\n')
+
+    def split(text):
+        _util.write(statements, text)
+        return run('jd_split_check.py', '--folder', folder)
+
+    code, out = split(good)
+    assert code == 0, f'a faithful split failed (oversee/oversees must match): {out}'
+    for text, expect in (
+            (good.replace('## S-002\n\n- 01 oversee the analytics team\n\n', ''), 'no statement for: S-002'),
+            (good + '\n## S-004\n\n- 01 equal opportunity employer\n', 'not kept: S-004'),
+            (good + '\n## S-099\n\n- 01 leads\n', 'not kept: S-099'),
+            (good.replace('- 02 train', '- 02 quickly train'), 'S-001: words not in the unit: quickly'),
+            (good.replace('- 01 oversee', '- 01 The role oversee'), 'S-002: words not in the unit: role'),
+            (good.replace('Label: AI and ML Models\n', ''), 'S-001: unit words in no statement or label: ml'),
+            (good.replace('Label: AI and ML', 'Label: AI'), 'S-001: label is not the start of the unit'),
+            (good.replace('- 01 oversee the analytics team', '- 01'), 'S-002: a blank statement'),
+            (good.replace('- 02 train', '- 03 train'), 'S-001: statements are not numbered 01 to 02'),
+            (good.replace('- 01 develop', '- 1 develop'), 'S-001: statements are not numbered 01 to 02'),
+            (good.replace('- 01 develop', '- S-001-01 develop'), 'a line the form does not allow'),
+            (good + 'Head: The team has\n', 'S-003: a head with no statement'),
+            (good.replace('Head: The team includes', 'Note: The team includes'), 'a line the form does not allow')):
+        code, out = split(text)
+        assert code != 0 and expect in out, f'not refused with "{expect}": {out}'
+        # The rerun gets the problems from a file the check writes.
+        assert expect in _util.read(problems_file), f'problems file lacks "{expect}"'
+    code, out = split(good)
+    assert code == 0 and not os.path.exists(problems_file), f'a pass left the problems file: {out}'
+
+    # The review file quotes each kept unit with its block beneath, and leaves the appendix out.
+    code, out = run('jd_split_review.py', '--folder', folder)
+    review = _util.read(os.path.join(scratch, 'jd_split_review.md'))
+    assert code == 0 and ('### S-003 (L9)\n\n> The team includes analysts and engineers.\n\n'
+                          'Head: The team includes\n- 01 analysts\n- 02 engineers\n') in review, review
+    assert '## Duties' in review and 'S-004' not in review and 'equal opportunity' not in review, review
+
+    # 2026-12-01: negation and modal words must survive the split.
+    for unit, dropped in (('Must not share patient data.', 'must, not'), ('This may include travel.', 'may')):
+        units, _ = jd_split_check.parse('## S-001\n\n- 01 shares patient data\n- 02 This includes travel\n')
+        found = jd_split_check.problems({'S-001': unit}, units)
+        assert any(f'in no statement or label: {dropped}' in p for p in found), f'{unit}: {found}'
+    assert jd_split_check.stem('oversees') == jd_split_check.stem('oversee')
+    assert jd_split_check.stem('goes') == jd_split_check.stem('go')
+    assert jd_split_check.stem('using') == jd_split_check.stem('uses') == jd_split_check.stem('use')
+    assert jd_split_check.stem('defines') == jd_split_check.stem('defined') == jd_split_check.stem('define')
+
+    # The splitter's prompt names the sentences file and the statements file.
+    assert run('jd_sentences.py', '--folder', FIXTURE_APP)[0] == 0
+    code, out = run('dispatch_prompt.py', 'jd-splitter', '--folder', FIXTURE_APP)
+    fixture_scratch = os.path.join(FIXTURE_APP, 'scratch')
+    assert code == 0 and f'JD sentences: {os.path.join(fixture_scratch, "jd_sentences.md")}' in out \
+        and f'Output file: {os.path.join(fixture_scratch, "jd_split.md")}' in out, out
+
+
 def test_jd_rules_slice_by_step():
     """Built 2026-11-18: rules for each step that works on the JD live in
     rules/jd-processing.md, one keyed section per step. A step gets only its

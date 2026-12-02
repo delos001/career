@@ -53,6 +53,8 @@ AGENTS = {
     # The marker fills the answer file jd_marks.py prefill wrote, so it is a
     # required input, not an Output file: the prompt fails when prefill never ran.
     'jd-marker': {'files': ['jd_sentences', 'jd_marks']},
+    # The splitter's output name is a config filenames key, shared with jd_split_check.py.
+    'jd-splitter': {'files': ['jd_sentences'], 'output': 'jd_split_file'},
     'axis-classifier': {'files': ['jd', 'comms?', 'research', 'jd_needs']},
     'qc-role-research': {'files': ['session_log', 'research', 'jd']},
     'qc-role-classify': {'files': ['session_log', 'research', 'jd_needs', 'jd']},
@@ -228,7 +230,9 @@ def build_prompt(agent, src, mode=None, input_file=None, continued=False):
     if spec.get('output'):
         # The agent writes its own block, so its text reaches the next script
         # without the orchestrator copying it.
-        out = os.path.join(src.folder, src.cfg['filenames']['scratch_subdir'], spec['output'])
+        # An output named by a config filenames key resolves through config.
+        name = src.cfg['filenames'].get(spec['output'], spec['output'])
+        out = os.path.join(src.folder, src.cfg['filenames']['scratch_subdir'], name)
         os.makedirs(os.path.dirname(out), exist_ok=True)
         lines.append(f'Output file: {out}')
     return '\n'.join(lines)

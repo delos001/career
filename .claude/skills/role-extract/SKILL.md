@@ -37,6 +37,12 @@ Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-N
 - Run `python scripts/jd_marks.py apply --folder <app_folder>`. It moves the sentences marked as employment conditions, organizational competencies or boilerplate into the appendix of `<scratch>/jd_sentences.md`.
 - On a failure, run Phase 2 again, then this phase once more. If it fails a second time, stop and tell the user which sentences the marking could not be applied to.
 
+## Phase 4 - Split the kept sentences into statements
+
+- Run `python scripts/dispatch_prompt.py jd-splitter --folder <app_folder>` and dispatch the jd-splitter agent with the printed prompt. It writes `<scratch>/jd_split.md`, each kept sentence as single statements.
+- Run `python scripts/jd_split_check.py --folder <app_folder>`. It checks that no sentence was skipped and no word was added or dropped.
+- On a failure, run `python scripts/dispatch_prompt.py jd-splitter --folder <app_folder> --input-file <scratch>/jd_split_problems.md`, dispatch the jd-splitter agent with the printed prompt, then run the check once more. If it fails a second time, stop and tell the user which sentences could not be split.
+
 
 
 
