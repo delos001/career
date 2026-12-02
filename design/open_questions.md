@@ -24,8 +24,6 @@ Two steps: split each kept JD line into requirements, then give each a category 
 
 **Other paths, untested, kept in reserve:** yes/no questions instead of split rules; a trained classifier (SetFit needs only 8 to 16 labeled phrases per category); GLiNER zero-shot span extraction; a hand-labeled reference JD.
 
-**Rejected, do not propose again:** multi-run agreement as the review filter. The user tried it several times: sifting the disagreements was heavy work, and runs that agreed were still wrong.
-
 **Slot form, tested twice.** Definitions in `rules/jd-processing.md` `## SLOTS`.
 - Principles (user): definitions in plain words a person can read cold; no examples or application rules inside a definition; JD phrasing is not a reason to change a definition; definitions are not tuned to an error number.
 - Results on 10 JDs (APP-020 to 029; reviewer agents, unverified): 12% slot errors, then 9% after definition revisions; target 5%. Largest confusions: Function vs Means, Capability vs Function. The agreed stop point was a method change, not more wording.
