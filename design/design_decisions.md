@@ -1052,11 +1052,25 @@ role-extract Phase 4: a new `jd-splitter` agent (the name of the removed one, re
 - **Short numbers:** statements are `- 01`, `- 02` under `## S-NNN`; the full ID (S-001-03) is the unit ID plus the number, built by a script, and written in full only where a statement is cited apart from its block. A letter suffix was ruled out: S-046a already names a semicolon part.
 - **No added "The role":** a line with no subject stays without one. It existed only to make full sentences, and fragments match O*NET's own verb-phrase items better.
 - **Size, APP-029:** kept lines 13,100 characters; full-sentence split 37,512; heads 25,242; short numbers 21,194. Linking words ("is", "the", "includes") stay: the user judged the saving not worth the risk to downstream understanding. No size target.
+- **A slash pair stays one statement** (user, 2026-12-02), whatever the slash means: one concept ("AI/ML"), alternatives ("SAS/R") or both; keeping it whole never loses meaning, splitting it creates false requirements, and the rule needs no judgment. If O*NET matching suffers, its search step replaces the slash in the query text only, by script.
 - **Words a unit may not lose:** not, may, must, should, can. Dropping one changes meaning ("must not share" to "shares", "may include" to "includes"). "will" may be dropped: in a JD "will develop" and "develops" state the same duty (APP-026).
 - **Stemmer:** the suffix is cut before a final "e", so oversee/oversees match; bases of two or three letters are cut, so go/goes and use/using match (APP-026).
 - **File name** `jd_split.md`, matching the step and `jd_split_check.py` (user, over `jd_statements.md`).
-- **Not checked yet: meaning.** All words can be present with the relations between them wrong. `jd_split_review.py` writes `<scratch>/jd_split_review.md`, each unit with its block beneath, for the user to read; meaning-review agents are next (session resume).
+- **Meaning: checked, see `jd-split-meaning-rules-2026-12`.** All words can be present with the relations between them wrong. `jd_split_review.py` writes `<scratch>/jd_split_review.md`, each unit with its block beneath.
 Refs: `role-extract-splitter-2026-12`, `open_questions.md` "Role extraction".
+
+#### jd-split-meaning-rules-2026-12
+The splitter's meaning rules, set over a two-reviewer loop on APP-028, APP-029 and APP-026 (user, 2026-12-02). Rules live in `.claude/agents/jd-splitter.md`, grouped as Lists, Examples and parts, Phrases attached to a statement, Purposes, Requirement wording.
+- **Review method:** two agents review each split independently with one prompt; findings are grouped by cause and split into both-agreed and one-only; Claude checks them before the user sees them. The prompt lists the intended behavior so reviewers do not flag it. Prompt: `temp/jd_split_review/meaning_review_prompt.md`.
+- **Keep a list whole whenever splitting could create a requirement the job did not state:** a choice ("or", "and/or", "any of", "one of"); a slash pair, whatever it means (if O*NET matching suffers, its search step replaces the slash in the query text only); describing words before one noun; words naming one thing; a thing that must be both at once; the span of one thing after "across" and similar words; an example list. Keeping whole never loses meaning; splitting made false gaps. The describing-words rule reversed the earlier "leave dynamic, intuitive split" on reviewer evidence that splitting lets either quality alone satisfy the requirement.
+- **Expand an "and" list,** repeating what the items share; an "including" list joined by "and" names parts and is expanded.
+- **A phrase stays inside the statement it limits** (limits, reasons, conditions, "particularly", how, "with" on a single item, a "to" phrase that is part of the skill). Only who or where the role's work as a whole happens is its own statement.
+- **A purpose is never a fact:** it keeps "to"/"so that"; its subject is what achieves it, or the verb's "-ing" form with its object; a "that" clause after a list is a purpose for each item. `jd_split_check.py` allows "to" for this.
+- **Heads:** the longest shared beginning; a subgroup sharing a longer one gets its own head. Head form kept over full sentences: a blind read of 30 units scored 1 minor miss against 0, at 24-33% less size.
+- **Stop point:** rule changes stopped at about 5 problems per round in about 670 statements (under 1%): 4, 8, 5 over the last three rounds, landing in different places each run. Most are words whose reach the job line leaves ambiguous (a leading "real-time", a trailing "without direct authority"); a rule that picks one reading gets flagged on the other. More rules moved problems rather than removing them.
+- **The registered agent caches its prompt for the session:** edits to `jd-splitter.md` did not reach the registered splitter mid-session (APP-028 S-010 unchanged across two rule changes); a general agent reading the file applied them. Test a rule change in a new session, or by having a general agent read the file.
+- **Not yet known:** whether the split serves retrieval, gap analysis and CV writing.
+Refs: `jd-split-form-2026-12`, `open_questions.md` "Role extraction".
 
 ### gap-analysis
 

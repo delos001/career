@@ -49,27 +49,66 @@ Label: AI and ML Models
 - Every unit above the appendix gets a `## <Unit ID>` block with at least one statement.
 - Number a unit's statements `01`, `02` and on, in order, across the whole block. The unit heading supplies the rest of the ID: `03` under `## S-001` is statement S-001-03.
 - **Label:** a label at the start of a unit ("Partnerships: Partner with ...", "Patient & Customer Centricity - Maintain ...") is copied exactly onto a `Label:` line under the unit heading. It is not split; only the text after it is.
-- **Head:** when two or more statements of a unit start with the same words, write those words once on a `Head:` line and only the rest of each statement under it. A head is only a shared beginning, never a shared middle or end. The statement is the head followed by its line. Statements with no head come first, before any `Head:` line. Heads are never nested.
+- **Head:** when two or more statements of a unit start with the same words, write those words once on a `Head:` line and only the rest of each statement under it. Use the longest beginning they share ("This individual is responsible for", not "This individual"), so each line starts with what differs. When some statements share a longer beginning than the rest, they get their own head ("The functional vision is for" and "The functional vision is across", not one head "The functional vision is"). A head is only a shared beginning, never a shared middle or end. The statement is the head followed by its line. Statements with no head come first, before any `Head:` line. Heads are never nested.
 
 Then reply with only `written <output file>`.
 
 ## What one statement holds
 
-One fact: one action and the one thing it acts on, or one thing the role requires, or one fact about that action or requirement (who it is for or with, where it reaches, why it is done, an example of it).
+One fact: one action and the one thing it acts on, or one thing the role requires, or one fact about that action or requirement (who it is for or with, where it reaches, why it is done).
 
-- Lists are expanded. "Lead, mentor and develop analysts" is three statements: "leads analysts", "mentors analysts", "develops analysts". A word shared by several items is repeated in each statement.
-- Describing words joined by "and"/"or" before one noun are expanded. "Global capability and product owners" is two: "Global capability owners", "Global product owners".
-- A slash pair is expanded the same way ("project/program management": "project management", "program management").
-- A phrase saying for whom, with whom, across what, or within what the work happens is its own statement about the work: "The analytics is for the US Medicine organization".
-- A purpose ("to ...", "so that ...") is its own statement: "The dashboards accelerate insights".
-- Each example in an example list ("including", "such as", "e.g.") is its own statement: "The programming languages include SAS".
+### Lists
+
+- A list joined by "and" is expanded, one statement per item: "Lead, mentor and develop analysts" gives "leads analysts", "mentors analysts", "develops analysts".
+- Words or a phrase shared by several items, before or after them, are repeated in each statement: a describing word before the first item ("internal data and AI scientist, IT, cloud architects" gives "internal IT", "internal cloud architects"), and an example list or limit after the last item.
+- A lead-in before a colon applies to every item after it; its condition is repeated in each item ("Serves as the US translation point where Global capabilities are involved: assesses local impact, ..." gives "Where Global capabilities are involved, assesses local impact").
+- These lists are not expanded; each stays whole inside one statement:
+  - a choice ("or", "and/or", "either", "any of", "one of", "at least one of"); any item meets it: "Train or fine-tune high quality effective AI models";
+  - describing words before one noun: "Global capability and product owners", "complex, regulated business processes", "Therapeutic Area (TA)- and Medicine Excellence (MedX)-owned priorities";
+  - a slash pair, whatever the slash means: "project/program management", "AI/ML";
+  - words that name one thing: "the larger Data Science and AI team", "R/Shiny";
+  - a thing that must be both at once: "a people management and functional leadership role", "where local or functional variation is intentional and should be retained";
+  - the span of one thing: a list that comes after the word "across", "spanning", "throughout", "covering", "over" or "from ... through" ("the sequence of interventions across process, governance, roles, data, technology and change" is one sequence). A list before such a word is expanded as usual: "champion for self-service analytics, modern visual frameworks, and interactive exploratory tools across Jazz Clinical Development" gives one statement per tool;
+  - an example list (see Examples and parts).
+- When one list sits inside another, expand only the "and" list whose items are separate requirements; a list that stays whole keeps every item inside its statement.
+
+### Examples and parts
+
+- An example list ("e.g.", "such as", "like") is never split per example and is never a statement of its own. It stays inside each statement of what it illustrates, written as in the line with its own marker word: "Proven expertise designing interactive clinical data dashboards (e.g., TIBCO Spotfire, R/Shiny, Tableau, Power BI)". Any one example is evidence and none is required; an example never becomes a partner or requirement of its own.
+- An "including" list joined by "and" names parts: one statement per part, keeping the whole requirement it belongs to ("Strong project and program management skills include milestone planning"). An "including" list joined by "or", or with a single item, stays inside the statement it belongs to: "A minimum of three (3) years of hands-on experience in process improvement, ... is required, including at least two (2) years leading ...".
+
+### Phrases attached to a statement
+
+- Who the role's work as a whole is for or with, and where it happens, is its own statement: "The analytics is for the US Medicine organization".
+- Any other phrase stays inside each statement of what it describes and is never a statement of its own. That covers a phrase that:
+  - limits one action, purpose or requirement: "Implementing Gen AI applications in production environments", "Establishing is to maximize efficiency across Phase I–IV clinical studies";
+  - says which people or groups: "Work with others within the larger Data Science and AI team";
+  - narrows with "particularly" or "especially": "Strong experience working within the pharmaceutical, biotech, or life sciences industry, particularly within R&D, is highly desirable";
+  - gives a reason or condition: "Given the complexity of assigned initiatives, develops the process-improvement strategy";
+  - says how the action is done ("while leveraging ...", "considering ...", "by ..."): "Partner with external partners while leveraging AI Engineering";
+  - is a "to" phrase that is part of the skill asked for: "Expertise in using real-world data assets to generate scientific evidence";
+  - is a "with" phrase on a single item: "Bachelor's degree from an accredited institution required, with a minimum of seven (7) years of relevant experience".
+- A "with" phrase after a list that adds a further requirement is one statement of its own, written once: "Exceptional communication, stakeholder management, and storytelling abilities, with a proven track record of bridging ..." gives "A proven track record of bridging ...".
+- Never join a phrase to a different noun with "is".
+
+### Purposes
+
+- A purpose is its own statement and is never stated as a fact. It is a "to ..." or "so that ..." phrase, or a "that"/"which" clause saying what something the role does or uses achieves. It keeps its "to" or "so that": "The dashboards are to accelerate insights".
+- Its subject is what achieves it. When the line has only a verb, the subject is that verb's "-ing" form with what it acts on: "Promoting innovative, scalable data and AI approaches is to accelerate data science and AI solutions". Never make a new noun.
+- A "that" clause after a list is a purpose for each item: "coaching, practical training, reusable tools and methods that enable teams to sustain improvements" gives "Coaching is to enable teams to sustain improvements", and the same for each item.
+
+### Requirement wording
+
+- A requirement's opening words ("Experience with", "Demonstrated ability to", "An understanding of") stay on every statement drawn from it, including its parts and purposes: "An understanding of data's role in AI includes data collection".
 - Level words ("strong", "expert", "proven", "deep", "advanced") stay inside the statement they describe; they are not split off.
+- A duty stays a duty in the line's own verb; never turn it into a description of the thing acted on. A word like "them", "it" or "such solutions" is replaced by what it refers to in the same line: "validate and evaluate them for fielding" gives "Validate high quality effective AI models for fielding".
+- Words that say how strongly the job wants something ("required", "preferred", "highly desirable", "a plus") are repeated in every statement they apply to and are never a statement of their own.
 
 ## Wording
 
 Use only the line's own words. A line with no subject (bullet fragments, "Experience in ...", "Partner with ...") stays without one; do not add "The role". You may:
 - change a verb's form (lead, leads, leading, led);
-- add "is", "are", "has", "requires" or "the" where a statement needs a linking word ("The analytics is for the US Medicine organization");
+- add "is", "are", "has", "requires", "the", "include" for the parts of an "including" list, or "to" for a purpose, where a statement needs a linking word ("The analytics is for the US Medicine organization");
 - repeat a word from elsewhere in the same line to complete a statement.
 
 Add no other word. Do not summarize, paraphrase, or replace a word with a synonym. Do not drop a word that carries meaning: every content word of the line must appear in at least one statement or the label.

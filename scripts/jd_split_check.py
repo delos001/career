@@ -52,7 +52,8 @@ import jd_sentences
 
 # Words the split prompt lets a statement add: the linking words, and
 # "include" from its example-list wording ("The languages include SAS").
-ALLOWED = {'the', 'is', 'are', 'has', 'requires', 'require', 'a', 'an', 'include', 'includes'}
+ALLOWED = {'the', 'is', 'are', 'has', 'requires', 'require', 'a', 'an', 'include', 'includes',
+           'to'}   # "to" writes a "that" clause as a purpose ("The suites are to empower"; 2026-12-02)
 
 # Function words a unit may lose without losing meaning. Negation and modal
 # words (not, may, must, should, can) are not among them: dropping one turns
@@ -85,6 +86,10 @@ def stem(w):
     w = IRREGULAR.get(w, w)
     w = re.sub(r"'s$", '', w)
     for suf in ('ings', 'ing', 'ies', 'ied', 'ed', 's'):
+        # A final s after u, s or i is not a plural: focus, process, analysis
+        # (focus -> focu never matched focusing -> focus; 2026-12-02, APP-026).
+        if suf == 's' and w.endswith(('us', 'ss', 'is')):
+            continue
         if w.endswith(suf) and len(w) - len(suf) >= 2:
             w = w[:-len(suf)] + ('y' if suf in ('ies', 'ied') else '')
             break

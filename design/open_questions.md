@@ -10,7 +10,7 @@ Two steps: split each kept JD line into requirements, then give each a category 
 **Current direction (user, 2026-12-01).** Claude splits each kept line into one-fact statements; a search pulls O*NET candidates; Claude picks one or none; the "none" statements (who the work is for, where, why, how big) go to a small set of our own categories. O*NET is evaluated as one layer, not the whole answer. spaCy and the DenseX model are dropped (`design_decisions.md` `role-extract-splitter-2026-12`).
 
 **Measured so far** (APP-029, 026, 028; reusable scripts in `probes/onet/`, outputs in `temp/onet_probe/`):
-- Splitting: lists expanded, almost no words from outside the line; about 60-65% of facts packaged the same across two runs.
+- Splitting: lists expanded, almost no words from outside the line; about 60-65% of facts packaged the same across two runs. Meaning checked by two reviewers to under 1% of statements wrong (`design_decisions.md` `jd-split-meaning-rules-2026-12`); not yet split on more than these 3 applications.
 - Matching (60 sampled statements, judged blind by one agent, not yet spot-checked by the user): right O*NET item for about half of the statements O*NET should name; "none" right 15 of 15; the same answer in 56 of 60. Embedding-only matching: 20-29%.
 - Of the 16 with no right candidate: 6 have no O*NET item (generative AI, fine-tuning, AI techniques, curating context, iterative delivery, CDISC ADaM), 2 only a specific task or software item, 8 a general item the search ranked 36 to 522, several only a loose fit.
 
@@ -20,7 +20,6 @@ Two steps: split each kept JD line into requirements, then give each a category 
 - Better candidate search: a wider list (top 100 would catch 4 of the 8), or broad activity first, then detail.
 - Whether general items are too broad to tell profile entries apart; then the layer applied to the profile documents, measured on retrieval.
 - Our own categories for the "none" statements. O*NET has nothing for Result, Scope, Bar or Role shape, and covers Setting only partly (its Work Context is working conditions).
-- Whether a slash pair ("AI/ML") is one term or two.
 - The tags to build on: O*NET's, the planned slots, or a mix. Decide before anything is built on the split.
 
 **Other paths, untested, kept in reserve:** yes/no questions instead of split rules; a trained classifier (SetFit needs only 8 to 16 labeled phrases per category); GLiNER zero-shot span extraction; a hand-labeled reference JD.
