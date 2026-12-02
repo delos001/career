@@ -5,7 +5,7 @@ _shared_slicer.py - split a keyed rules file into sections and slice it by key
 Shared parsing for the rules slicers (profile_rules_slice.py, cv_rules_slice.py,
 jd_rules_slice.py).
 A keyed rules file is its opening text plus '## ' sections, each headed
-'## KEY: name' with KEY in upper-case letters. This module knows nothing about
+'## KEY: name' or a bare '## KEY', with KEY in upper-case letters. This module knows nothing about
 what a key means; each slicer passes its own list of valid keys and its own
 shared key (the key whose sections every reader gets).
 
@@ -27,8 +27,9 @@ import re
 # Section parsing
 # ---------------------------------------------------------------------------
 
-# Regex: a keyed section heading, capturing its key.
-_KEYED_RE = re.compile(r'^## ([A-Z]+): ')
+# Regex: a keyed section heading line, '## KEY: name' or a bare '## KEY',
+# capturing its key.
+_KEYED_RE = re.compile(r'^## ([A-Z]+)(?:: .*)?\s*$')
 
 
 def sections(text):
@@ -38,8 +39,9 @@ def sections(text):
     opening, *body = re.split(r'(?m)^(?=## )', text)
     out = []
     for part in body:
-        m = _KEYED_RE.match(part)
-        out.append((m.group(1) if m else None, part.splitlines()[0], part))
+        heading = part.splitlines()[0]
+        m = _KEYED_RE.match(heading)
+        out.append((m.group(1) if m else None, heading, part))
     return opening, out
 
 

@@ -27,15 +27,15 @@ Two steps: split each kept JD line into requirements, then give each a category 
 
 **Rejected, do not propose again:** multi-run agreement as the review filter. The user tried it several times: sifting the disagreements was heavy work, and runs that agreed were still wrong.
 
-**Slot form, tested twice.** Definitions in `rules/jd-processing.md` `## SPLIT: Units and slots`.
+**Slot form, tested twice.** Definitions in `rules/jd-processing.md` `## SLOTS`.
 - Principles (user): definitions in plain words a person can read cold; no examples or application rules inside a definition; JD phrasing is not a reason to change a definition; definitions are not tuned to an error number.
 - Results on 10 JDs (APP-020 to 029; reviewer agents, unverified): 12% slot errors, then 9% after definition revisions; target 5%. Largest confusions: Function vs Means, Capability vs Function. The agreed stop point was a method change, not more wording.
 - Evidence: `temp/slot_test/`.
 
 ### jd-conclusions-agent (raised 2026-11-20, undecided)
-Whether to replace role-extract's splitter, kind labeler, kinds and SPLIT rules with one agent that reads the numbered sentences in `scratch/jd_sentences.md` and writes four conclusions, each quoting exact JD words with the sentence number: (1) ranked needs, required or preferred; (2) results the role exists to achieve; (3) level and scope; (4) the capability behind each need and what would count from another setting.
+Whether one agent should be role-extract's extraction step (the splitter, kinds and SPLIT rules it would have replaced were removed 2026-12-01): it reads the numbered sentences in `scratch/jd_sentences.md` and writes four conclusions, each quoting exact JD words with the sentence number: (1) ranked needs, required or preferred; (2) results the role exists to achieve; (3) level and scope; (4) the capability behind each need and what would count from another setting.
 - Why: the user judges the current process failing. Each new JD needs another split rule, and CVs copied profile entries without rewriting them toward the job's needs or level. A part split on agreed purpose kept failing because whether to split depends on the needs, which are decided later.
 - Agreed so far: keep the JD broken into pieces rather than sending the whole JD; the four conclusions are what downstream steps need; stability is measured on the conclusions, not on wording; the CV writer must see a work-first and a result-first option per need; use JD words only where the profile supports an equivalent.
-- Proposed steps: conclusions agent; script checking each quote matches its sentence; stability test on several JDs; retrieval scores against capability statements; gap analysis weights by rank and judges transferability; CV writer pairs a need with its result and picks the order; retire splitter, labeler, kinds, SPLIT rules.
+- Proposed steps: conclusions agent; script checking each quote matches its sentence; stability test on several JDs; retrieval scores against capability statements; gap analysis weights by rank and judges transferability; CV writer pairs a need with its result and picks the order.
 - Doubts: one large judgment per JD may vary most on long sentences (APP-029 S-001); retrieval, gap analysis and CV writer each need redesign; untested.
 - Evidence: `temp/need_impact_survey.md` (180 result/need clauses across 26 JDs: 113 impact, 52 unsure, 11 need, 4 both; 170 of 180 attached to a work clause).

@@ -919,12 +919,12 @@ Refs: `role-intake-axis-classification`, `builder-sequencing-industry-first`.
 Requirements describe the job, so they are extracted once, next to the other JD-understanding artifacts, and every downstream skill reads the same list. Now in role-extract and `jd_needs.md` (`requirements-in-jd-needs-2026-11`).
 - Each row: the requirement in the JD's own words, its Demand (`ranked-needs-downstream-2026-11`; formerly Type), and a `L<n>` JD line reference.
 - The whole JD is read, not just labeled requirement sections.
-- **Modifier guard (2026-11-05, GitHub #83):** APP-027 dropped "familiarity with", turning a closable requirement into a false gap. Text keeps the JD's words and order (cuts only), and QC fails a row missing a listed modifier (`config.yaml` `requirement_qualifiers`) from the JD clause holding its quote; the clause, not the quote, because the extractor picks the quote. A year count must survive on at least one row split from the clause. Stemming and word order were rejected: the goal is keeping the bar. Add a word to the list when a run drops it.
+- **Modifier guard (2026-11-05, GitHub #83):** APP-027 dropped "familiarity with", turning a closable requirement into a false gap. Text keeps the JD's words and order (cuts only), and QC fails a row missing a listed modifier (`config.yaml` `requirement_qualifiers`) from the JD clause holding its quote; the clause, not the quote, because the extractor picks the quote. A year count must survive on at least one row split from the clause. Stemming and word order were rejected: the goal is keeping the bar. Add a word to the list when a run drops it. Retired 2026-12-01 with `role_extract_qc.py` and `requirement_qualifiers` (`role-extract-splitter-2026-12`).
 - **Off-spec values:** a valid token with decoration is stripped with a warning; a value with no valid token, or two, fails loudly, since guessing would corrupt scoring.
 Refs: `retrieval-architecture-2026-05`, `role-intake-architecture`, `role-intake-research-scope`, `role-intake-artifacts`.
 
 #### role-intake-ranked-needs-2026-11
-Requirements are grouped into needs and ranked by the JD's own signals (GitHub #89). Why: APP-028's "primary focus of this role" paragraph became rows 33 and 34 of 35 and every later step read it last; nothing recorded importance. Now in role-extract.
+Requirements are grouped into needs and ranked by the JD's own signals (GitHub #89). Why: APP-028's "primary focus of this role" paragraph became rows 33 and 34 of 35 and every later step read it last; nothing recorded importance. Now in role-extract. The ranker agent was removed 2026-12-01 (`role-extract-splitter-2026-12`); nothing ranks needs until the extraction redesign.
 - A separate ranker agent: extraction copies words; ranking is judgment over the final numbered rows.
 - Every row lands in exactly one need, so grouping cannot drop a requirement; re-extraction resets the ranking.
 - Grouping follows how the JD groups items; a need the JD never names is `derived`. Each need carries one verbatim quote. The JD sets the count.
@@ -956,10 +956,11 @@ Refs: `role-intake-architecture`, `role-classify-split-2026-11`.
 
 #### role-extract-split-2026-11
 Extracting and ranking requirements moved out of role-classify into role-extract (user, 2026-11-16): turning the JD into a usable form and classifying the job are different work. Ranking moved too, since the classifier reads the job section the ranker writes and two skills writing `jd_needs.md` would collide. role-extract ends with the user confirming `jd_needs.md` section by section; role-classify stops if it has no ranked needs. Agents stay subagents for a clean read of the JD with nothing to anchor on, and to keep their tokens out of the main session. The `role-` prefix stays: bare names would collide with prep and research components.
+- Since 2026-12-01 role-extract ends after marking (Phase 3); nothing writes `jd_needs.md` until the extraction redesign (`role-extract-splitter-2026-12`).
 Refs: `role-classify-split-2026-11`, `requirements-in-jd-needs-2026-11`, `role-intake-critical-requirements-extraction-2026-05`.
 
 #### jd-splitter-one-job-2026-11
-One objective per agent: the extraction agent only splits each unit of `jd_sentences.md` into parts, renamed `jd-splitter` (user, 2026-11-18), so a change to one kind of rule cannot disturb another.
+**Superseded by `role-extract-splitter-2026-12` (2026-12-01): the splitter, its assembler and its QC were removed.** Still in force: Demand by script (`jd_demand.py`), Bar by script (`jd_bar.py`), and prose rules for JD steps in keyed sections of `rules/jd-processing.md`, read through `jd_rules_slice.py`. Was: one objective per agent: the extraction agent only splits each unit of `jd_sentences.md` into parts, renamed `jd-splitter` (user, 2026-11-18), so a change to one kind of rule cannot disturb another.
 - **Demand by script** (`jd_demand.py`): four rules matched the agent on 530 of 533 parts. Word lists in `config.yaml`; revisit only if a miss needs judgment.
 - **Prose rules for JD steps** live in `rules/jd-processing.md`, one `## <KEY>: <name>` section per step, read as slices via `jd_rules_slice.py` and passed by `dispatch_prompt.py`. Agents hold procedure; the rules file holds definitions and criteria.
 - **Splitter inputs:** the units' words only (company and role served a retired category). It stays a subagent: a blank-start read gave the measured stability (1 of 105 units split differently).
@@ -969,7 +970,7 @@ One objective per agent: the extraction agent only splits each unit of `jd_sente
 Refs: `role-extract-split-2026-11`, `requirement-kinds-2026-11`.
 
 #### requirement-kinds-2026-11
-Rows are judged by kind before grouping, so grouping follows what a row is, not shared words. Definitions and tests live in `rules/jd-processing.md` KINDS (built from 741 rows across 23 applications); wording lists illustrate and never limit.
+**Superseded by `role-extract-splitter-2026-12` (2026-12-01): the KINDS rules section and the code that read it were removed.** Was: rows are judged by kind before grouping, so grouping follows what a row is, not shared words. Definitions and tests live in `rules/jd-processing.md` KINDS (built from 741 rows across 23 applications); wording lists illustrate and never limit.
 - Kinds: Function (each a need); Means and Working style (under the function they serve); Setting (own need); Qualification (one group, unranked); and, not ranked, Role shape, Administrative detail, Boilerplate or attitude, Employment condition.
 - **Employment condition is not a Qualification** (user, 2026-11-11): a Qualification is held by the candidate. Travel, location and authorization are checked once, in gap analysis Phase 2; as Qualifications they were checked twice, counted as core, and claimed CV slots nothing could fill.
 - Not ranked rows never reach retrieval or gap analysis; `requirement_kinds.py` removes them in code.
@@ -980,14 +981,14 @@ Refs: `role-classify-split-2026-11`, GitHub #89.
 
 #### requirements-in-jd-needs-2026-11
 Requirements live once, in `jd_needs.md`; `research.md` holds only research. Two copies needed a matching check.
-- Re-extracting replaces the file, so no ranking built on old rows survives. A row the ranker places nowhere stays under `## Requirements` and QC fails it, so nothing vanishes.
-- `requirement_kinds.requirements_table()` is the one reader for retrieval and gap analysis (the same table shape, without Not ranked rows); CV agents read `jd_needs.md` directly.
+- Re-extracting replaces the file, so no ranking built on old rows survives. A row the ranker places nowhere stays under `## Requirements` and QC fails it, so nothing vanishes. (The ranker, its writer and its QC were removed 2026-12-01, `role-extract-splitter-2026-12`.)
+- `requirement_kinds.requirements_table()` (now `jd_extraction_tables.py`) is the one reader for retrieval and gap analysis (the same table shape, without Not ranked rows); CV agents read `jd_needs.md` directly.
 - Every JD reference is `L<n>`, written by script from the quote, so agents never write locations. A quote is kept only when the text was cut from it (an equal quote doubled every read). Cross-section "also" pointers were dropped: untraceable, and repetition is a ranking signal.
 - A modifier on a split clause must survive on at least one row; whether it carries to each part is judged by QC. A list of thought-ending phrases was rejected: endless equivalents.
 Refs: `requirement-kinds-2026-11`, `role-intake-critical-requirements-extraction-2026-05`, GitHub #89.
 
 #### ranked-needs-downstream-2026-11
-Retrieval and gap analysis had run on Type, which records where a row came from, so the job's top need was scored as weak and got no CV slot (Jazz N-01). Decided 2026-11-11; plan in `design/jd_needs_downstream_plan.md`.
+Retrieval and gap analysis had run on Type, which records where a row came from, so the job's top need was scored as weak and got no CV slot (Jazz N-01). Decided 2026-11-11; plan in `design/jd_needs_downstream_plan.md`. The Splitting, Ranker and Ranking points describe agents and scripts removed 2026-12-01 (`role-extract-splitter-2026-12`); the downstream points still hold for existing `jd_needs.md` files.
 - **Demand replaces Type:** `required`, or `preferred` only when the JD marks the row optional. Importance comes from the need's rank.
 - **Splitting:** "or" alternatives are one row, met by any one; examples ("e.g.") are never judged parts. An "and" list splits only into separate skills, standards, systems or credentials; activities under one duty stay one row. Why: a row is what downstream treats as must-meet. An unmet required core row moves go/no-go and is guaranteed a CV entry; a missing standard should count, while covering some activities of a duty is normal and reads as partial. The detector still judges each activity.
 - **Ranker:** finds the role statement by what it says, never position, and lists its key items in a few JD words with lines: every role and verb given the role (means included), role-wide purposes, what the role uses as one item; items over several objects split by area. How-clauses, partners, scope and examples are not items, and an item no row carries makes no need. (User, 2026-11-11/12: the target list for Summit APP-023 defined this; short items replaced copied paragraphs.) What a deliverable supports stays in its item; what it achieves is an outcome.
@@ -1039,6 +1040,7 @@ Neither the spaCy parser nor the DenseX propositionizer splits JD lines into req
 - Claude splitting (`probes/onet/split_prompt.md`), 3 applications, 2 runs: lists expanded, almost no words from outside the line, about 60-65% of facts packaged the same across runs (differences are granularity).
 - Method rule from this work (user, 2026-12-01): no fix or rule for any step until every error is listed, merged by cause and counted.
 - Removal of the installs waits on the path choice: GitHub #100.
+- **Old pipeline removed (2026-12-01):** `jd-splitter`, `jd-needs-ranker`, `qc-role-extract`, `role_extract_assemble.py`, `role_extract_qc.py`, and the SPLIT, KINDS and RANK rule sections. Kept: `jd_demand.py` and `jd_bar.py` for the new split's statements; `jd_extraction_tables.py` as the reader of existing `jd_needs.md` files. The unit definition moved to a SENTENCES section, and the slot definitions to SLOTS.
 Refs: `jd-marking-pass-2026-11`.
 
 ### gap-analysis

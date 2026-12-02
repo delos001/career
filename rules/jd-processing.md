@@ -1,16 +1,17 @@
 # JD processing rules
 
-Rules for each step that works on a job description after role-intake saves it. Each `## ` section is headed `## <KEY>: <name>`; the key names the step that reads it. Steps never read this file whole: `python scripts/jd_rules_slice.py --key <KEY>` prints this opening text and the sections for that key.
+Rules for each step that works on a job description after role-intake saves it. Each `## ` section is headed `## <KEY>`; the key names the step that reads it. Steps never read this file whole: `python scripts/jd_rules_slice.py --key <KEY>` prints this opening text and the sections for that key.
 
 Keys:
 
-- `SPLIT`: splitting each unit of `jd_sentences.md` into parts (the jd-splitter agent, role-extract Phase 2).
-- `RANK`: describing the job, grouping the rows into needs and ranking them (the jd-needs-ranker agent). role-extract's QC reads it too.
-- `KINDS`: the kinds of row. The jd-needs-ranker agent and role-extract's QC read it, and `scripts/jd_extraction_tables.py` reads the kind list and where each kind lands from the `### N. <name>` headings under `## KINDS: Kinds of row`.
+- `SENTENCES`: what a unit is. `scripts/jd_sentences.py` copies it into the header of `jd_sentences.md` (role-extract Phase 1).
+- `SLOTS`: the slot definitions. No step reads them yet.
 
-## SPLIT: Units and slots
+## SENTENCES
 
 **Unit:** one sentence of the job description, or one part of a sentence that has semicolons; each part between semicolons is its own unit (S-046a, S-046b).
+
+## SLOTS
 
 ### Slot definitions
 

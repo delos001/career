@@ -6,7 +6,7 @@ Reads an application's jd.md and writes <app-folder>/scratch/jd_sentences.md:
 the JD as numbered units under their section and subsection headings, so
 every later step works from the same fixed breakdown instead of each agent
 deciding where one requirement ends and the next begins. Used by role-extract
-Phase 1, before the jd-splitter agent runs.
+Phase 1; the jd-marker agent reads it in Phase 2.
 
 A unit is one sentence, or one part of a sentence split at a semicolon
 (S-046a, S-046b). Each unit carries the jd.md line it came from.
@@ -186,18 +186,18 @@ def sentence_id(unit_id):
     return re.match(r'S-\d+', unit_id).group(0)
 
 
-# What a unit is lives in the SPLIT section of the JD rules file, on a line
+# What a unit is lives in the SENTENCES section of the JD rules file, on a line
 # opening '**Unit:** '. The header copies it from there, so the definition is
-# never typed into this script and cannot drift from the rules the splitter reads.
+# never typed into this script and has one home.
 _UNIT_LABEL = '**Unit:** '
 
 
-def unit_definition(split_rules):
-    """Return the unit definition from the SPLIT rules text; raise when it is missing."""
-    for line in split_rules.split('\n'):
+def unit_definition(sentence_rules):
+    """Return the unit definition from the SENTENCES rules text; raise when it is missing."""
+    for line in sentence_rules.split('\n'):
         if line.startswith(_UNIT_LABEL):
             return line[len(_UNIT_LABEL):].strip()
-    raise ValueError(f'the SPLIT rules have no line opening "{_UNIT_LABEL.strip()}"; nothing written')
+    raise ValueError(f'the SENTENCES rules have no line opening "{_UNIT_LABEL.strip()}"; nothing written')
 
 
 # The appendix heading, and each mark's group heading in the order printed.
@@ -257,7 +257,7 @@ def build(folder, repo_root, cfg, marks=None):
 
     The units always come from jd.md, so a rewrite with marks re-derives the
     outline instead of editing the old file. Raises FileNotFoundError or
-    ValueError, writing nothing, when jd.md is missing or empty or the SPLIT
+    ValueError, writing nothing, when jd.md is missing or empty or the SENTENCES
     rules have no unit definition.
     """
     fn = cfg['filenames']
@@ -267,16 +267,16 @@ def build(folder, repo_root, cfg, marks=None):
     unit_list = units(_util.read(jd_path))
     if not unit_list:
         raise ValueError(f'{jd_path} holds no JD text after its headings; nothing written')
-    split_rules = jd_rules_slice.slice_steps(jd_rules_slice.load(repo_root, cfg), ['SPLIT'])
-    definition = unit_definition(split_rules)
+    sentence_rules = jd_rules_slice.slice_steps(jd_rules_slice.load(repo_root, cfg), ['SENTENCES'])
+    definition = unit_definition(sentence_rules)
     dest = os.path.join(folder, fn['scratch_subdir'], fn['jd_sentences_file'])
     return dest, render(unit_list, jd_path, definition, marks), unit_list
 
 
 # ---------------------------------------------------------------------------
 # Reading the file
-# role_extract_assemble.py joins the splitter's parts to this file, so the
-# assembled split carries the units exactly as the splitter saw them.
+# jd_marks.py reads the units back from this file, so the marks apply to the
+# units exactly as the marker saw them.
 # ---------------------------------------------------------------------------
 
 def read(text):

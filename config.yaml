@@ -30,9 +30,8 @@ filenames:
   research_file_template: research_file.md      # in the templates/ folder
   introductions: introductions.yaml            # next to scripts/display/introduce.py
   axis_registry: registry.md                   # in each rules/<axis>/ folder
-  jd_rules_file: jd-processing.md              # in the rules folder; rules for each step that works on the JD, read by section through jd_rules_slice.py; jd_extraction_tables.py parses its KINDS section for the kind list
-  jd_assemble_file: jd_assemble.md             # in <app-folder>/scratch/; role-extract Phase 3 writes it as an outline, one block per unit with its line and heading and each jd-splitter part under its Part ID
-  jd_needs_file: jd_needs.md                  # written into each application folder by role-extract; each requirement's kind and the ranked needs
+  jd_rules_file: jd-processing.md              # in the rules folder; rules for each step that works on the JD, read by section through jd_rules_slice.py
+  jd_needs_file: jd_needs.md                  # in each application folder; the requirements and ranked needs. Nothing writes it since 2026-12-01; retrieval, gap analysis and role-classify read it
   jd_sentences_file: jd_sentences.md           # written into <app-folder>/scratch/ by scripts/jd_sentences.py; the JD as numbered units in outline form, marked units in an appendix
   jd_marks_file: jd_marks.md                   # in <app-folder>/scratch/; scripts/jd_marks.py prefill lists every unit, the jd-marker agent fills each Answer, jd_marks.py apply reads it
   build_issues_log: build_issues.md            # in the design/ folder; appended to on provisional builds
@@ -99,23 +98,6 @@ retrieval_calibration:
   slope_bounds: [0.5, 2.0]  # a fitted slope outside this range means the chunk's scoring is unusable; the merge stops
   max_post_residual: 0.08   # QC fails when anchors still disagree by more than this on average after correction; provisional
 
-# Modifiers that set a requirement's bar (scripts/role_extract_qc.py X2). One
-# case-insensitive regex each; whatever one matches in the JD clause holding a
-# requirement's quote must also appear in the Text of at least one row quoting
-# that clause. Add a word here when a run shows it being dropped.
-requirement_qualifiers:
-  - familiar(?:ity)? with
-  - exposure to
-  - understanding of
-  - ability to
-  - might
-  - a plus
-  - bonus
-  - nice to have
-  - preferred
-  - preferably
-  - ideally
-
 # Abbreviations closed by one period that never end a JD sentence
 # (scripts/jd_sentences.py), matched case-sensitively without the period, so
 # "Dr. Smith" or "Acme Inc. Holdings" stays one unit. Dotted ones ("U.S.",
@@ -124,7 +106,7 @@ requirement_qualifiers:
 sentence_abbreviations: [Dr, Mr, Mrs, Ms, Sr, Jr, Inc, Ltd, Corp, Co, St, Dept, vs]
 
 # Words that mark a requirement optional (scripts/jd_demand.py, which sets
-# Demand; scripts/role_extract_qc.py X1). One case-insensitive regex each; a
+# Demand). One case-insensitive regex each; a
 # part whose own text carries one gets Demand 'preferred'. 'bonus' only as
 # "is/be a bonus": bare 'bonus' also means pay ("eligible for a discretionary
 # bonus", APP-029).
@@ -193,13 +175,6 @@ requirement_preferred_headings:
   - prefer(?:red|ably)?
   - nice to have
   - desirable
-
-# A year count sets a bar too, but a clause can hold one count per requirement
-# ('10 years..., with at least 5 years...'), so it must survive on at least one
-# row quoting that clause rather than on every row. The optional ')' matches
-# the spelled-out form 'seven (7) years' (APP-029); the match starts at the
-# digit because the check wraps the pattern in word boundaries.
-requirement_year_count: \d+(?:-\d+)?\)?\+? years
 
 # Longest axis-classification rationale, in words (scripts/role_classify_qc.py
 # C4). The rationale is reviewer context: the deciding rule criterion and the

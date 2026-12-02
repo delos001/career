@@ -2,9 +2,9 @@
 """
 jd_demand.py - set each JD part's Demand: required or preferred
 
-The jd-splitter agent cuts each unit of jd_sentences.md into
-parts. Demand says how firmly the JD asks for each part, and it is set here by
-rule rather than by the agent: tested 2026-11-18 on nine extractor runs
+A part is a piece of one unit of jd_sentences.md. Demand says how firmly the
+JD asks for each part, and it is set here by rule rather than by an agent:
+tested 2026-11-18 on nine extractor runs
 (APP-024, APP-028, APP-029), these rules matched the agent on 530 of 533 parts,
 and the three misses were a word-list fault since fixed in config.
 
@@ -20,8 +20,8 @@ A part is 'preferred' when, checked in this order:
 Every other part is 'required', including parts with bar words such as
 "familiarity with" or "N years"; how high a bar is, is judged elsewhere.
 
-Called by role_extract_assemble.py once the parts carry their full text and
-heading. No command line: it has no input of its own.
+No caller since the splitter was removed (2026-12-01); kept for the parts the
+next split produces. No command line: it has no input of its own.
 
 Author  : Jason Delosh
 Created : 2026-11-18

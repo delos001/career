@@ -1,23 +1,11 @@
 #!/usr/bin/env python3
 """
-jd_extraction_tables.py - role-extract's table files: their layout, the kinds
-they use, and the rows later skills read (named requirement_kinds.py until
-2026-11-19)
+jd_extraction_tables.py - reads jd_needs.md, the rows later skills use
+(named requirement_kinds.py until 2026-11-19)
 
-jd_needs.md is the one home of a job's requirements. role-extract writes it in
-two steps:
-
-  1. Extraction: the jd-splitter's parts, each with the Part ID it gave, are
-     written to scratch/jd_assemble.md under '## Requirements' with their
-     unit (from jd_sentences.md), text and JD line, as an outline (see
-     render_assemble). Since 2026-11-23 no Demand or Bar is set there;
-     jd_needs.md rows still carry both (jd_demand.py, jd_bar.py).
-  2. Ranking: every row is labeled with a kind from the KINDS section of
-     rules/jd-processing.md (Function, Means, Setting, ...) and jd-needs-ranker groups
-     the rows into ranked needs. The file is rewritten as the job, one heading
-     per need with its rows under it, then the Qualifications and Not ranked
-     rows. A row the ranker placed nowhere stays under '## Requirements', where
-     role_extract_qc.py X3 reports it, so no requirement is lost on rewrite.
+jd_needs.md holds a job's requirements. Nothing writes it since the splitter
+and ranker were removed (2026-12-01); this module reads the files existing
+applications have, for retrieval, gap analysis and role-classify.
 
 Rows on the Not ranked list (boilerplate, role shape, administrative detail)
 have done their job by the end of role-classify; retrieval and gap analysis
@@ -25,16 +13,10 @@ must never score or evaluate them. requirements_table() is the one reader
 those skills use, so every reader filters the same way and sees the same
 '| # | Text | Demand | Source |' table.
 
-The kinds and where each one lands are derived from the rules file at run time,
-not held here: a kind is a '### N. <name>' heading under KINDS_HEADING, and its
-section text says where it goes ('Not ranked list', 'Qualifications group',
-otherwise a need).
+The file ends with a '## Definitions' appendix for a person reviewing it;
+read_needs ignores it.
 
-The file ends with a '## Definitions' appendix: what each Kind, Demand and Bar
-value means, for a person reviewing the file. Kind definitions are copied from
-the rules file (kind_definitions); read_needs ignores the appendix.
-
-jd_needs.md layout (written by render_needs, read by read_needs):
+jd_needs.md layout (read by read_needs):
 
     # JD needs: <Company> | <Role>
 
@@ -67,13 +49,11 @@ jd_needs.md layout (written by render_needs, read by read_needs):
 
 Part ID is the row's permanent number; later skills cite it as CR-NNN. Unit
 ID, Line and Section are the unit the part was split from, its jd.md line and
-its heading, taken from jd_sentences.units() by role_extract_assemble.py; the
-full sentence is not copied onto the row, since Unit ID and Line find it in
+its heading; the full sentence is not copied onto the row, since Unit ID and Line find it in
 jd.md. A row dict also carries 'source' ('L<n> <Section>'), the one JD
 reference later readers use. A need's Quote is found from its quote (jd_ref).
 Files written before 2026-11-18 have five columns ('| Req | Requirement |
-Kind | Demand | JD line |', no unit); they are still read. Before ranking the
-file holds only the H1 and '## Requirements', with the Kind cells empty.
+Kind | Demand | JD line |', no unit); they are still read.
 
 Author  : Jason Delosh
 Created : 2026-11-10
@@ -110,18 +90,6 @@ ALLOWED_DEMANDS = {'required', 'preferred'}
 
 TABLE_HEADER = '| # | Text | Demand | Source |\n|---|------|------|--------|'
 
-# The requirement table in jd_needs.md: which row, where it came from, what it
-# says, then the judgments on it (Demand and Bar by jd_demand.py and
-# jd_bar.py, Kind at ranking; none of them in scratch/jd_assemble.md).
-# Files written before 2026-11-18 have the five-column ROW_HEADER.
-UNIT_ROW_HEADER = ('| Part ID | Unit ID | Line | Section | Requirement | Demand | Bar | Kind |\n'
-                   '|---|---|---|---|---|---|---|---|')
-ROW_HEADER = '| Req | Requirement | Kind | Demand | JD line |\n|---|---|---|---|---|'
-
-# The kinds are the '### N. <name>' headings under this section of
-# rules/jd-processing.md (config filenames.jd_rules_file).
-KINDS_HEADING = '## KINDS: Kinds of row'
-_KIND_HEADING_RE = re.compile(r'^### \d+\.\s+(.+?)\s*$')
 _NEED_HEADING_RE = re.compile(r'^### (N-\d+):\s*(.*?)\s*$')
 # Regex: a table cell separator (a pipe not escaped as \|).
 _CELL_SPLIT_RE = re.compile(r'(?<!\\)\|')
@@ -139,109 +107,7 @@ _SOURCE_QUOTE_RE = re.compile(r'\s*["“]([^"“”]+)["”]')
 
 
 # ---------------------------------------------------------------------------
-# Kinds from the rules file
-# ---------------------------------------------------------------------------
-
-def load_kinds(repo_root, cfg):
-    """Return {kind name: NEED | QUALIFICATIONS | NOT_RANKED} from the rules file."""
-    path = os.path.join(repo_root, cfg['paths']['rules'], cfg['filenames']['jd_rules_file'])
-    kinds, current, body, in_kinds = {}, None, [], False
-
-    def flush():
-        if current:
-            text = ' '.join(body)
-            if 'Not ranked list' in text:
-                kinds[current] = NOT_RANKED
-            elif 'Qualifications group' in text:
-                kinds[current] = QUALIFICATIONS
-            else:
-                kinds[current] = NEED
-
-    for line in _util.read(path).split('\n'):
-        if line.startswith('## '):
-            flush()
-            current, body = None, []
-            in_kinds = line.strip() == KINDS_HEADING
-            continue
-        if not in_kinds:
-            continue
-        m = _KIND_HEADING_RE.match(line)
-        if m:
-            flush()
-            current, body = m.group(1), []
-        elif current:
-            body.append(line)
-    flush()
-    if not kinds:
-        raise ValueError(f'{path} defines no kinds under "{KINDS_HEADING}"')
-    return kinds
-
-
-def kind_definitions(repo_root, cfg):
-    """Return [(kind name, definition)] from the rules file, in file order.
-
-    A kind's definition is the first paragraph under its '### N. <name>'
-    heading in the KINDS_HEADING section, copied as written, so the
-    definitions shown in jd_needs.md never drift from the rules.
-    """
-    path = os.path.join(repo_root, cfg['paths']['rules'], cfg['filenames']['jd_rules_file'])
-    out, in_kinds = [], False
-    current, para, done = None, [], False
-
-    def flush():
-        if current and para:
-            out.append((current, ' '.join(para)))
-
-    for line in _util.read(path).split('\n'):
-        if line.startswith('## '):
-            flush()
-            current, para, done = None, [], False
-            in_kinds = line.strip() == KINDS_HEADING
-            continue
-        if not in_kinds:
-            continue
-        m = _KIND_HEADING_RE.match(line)
-        if m:
-            flush()
-            current, para, done = m.group(1), [], False
-            continue
-        if current is None or done:
-            continue
-        text = line.strip()
-        # The paragraph ends at the first blank line after it, or the first bullet.
-        if text.startswith('- ') or (not text and para):
-            done = True
-        elif text:
-            para.append(text)
-    flush()
-    return out
-
-
-def parse_kind_cell(cell):
-    """Return the kind names in a Kind value, dropping each part's (JD words)."""
-    names = []
-    for part in cell.split(' + '):
-        name = re.sub(r'\s*\(.*\)\s*$', '', part).strip()
-        if name:
-            names.append(name)
-    return names
-
-
-def placement(names, kinds):
-    """Return where a row with these kind names lands (see the constants)."""
-    places = {kinds.get(n) for n in names}
-    if NEED in places:
-        return NEED
-    if QUALIFICATIONS in places:
-        return QUALIFICATIONS
-    return NOT_RANKED
-
-
-# ---------------------------------------------------------------------------
-# Rows and the splitter's table
-# The jd-splitter writes '## Parts' with '| Unit ID | Part ID | Part |' rows,
-# Part 'whole' when the unit is one part. role_extract_assemble.py turns them
-# into rows.
+# Rows
 # ---------------------------------------------------------------------------
 
 def _row(num, text, demand, source, kind=None, unit=None, line=None, section=None, bar=None):
@@ -254,41 +120,6 @@ def _row(num, text, demand, source, kind=None, unit=None, line=None, section=Non
 
 # Regex: a jd_sentences.md unit id (S-046, S-046a).
 UNIT_ID_RE = re.compile(r'^S-\d+[a-z]?$')
-
-
-def parse_parts_table(block):
-    """Return [(unit id, part id, part)] from the jd-splitter's '## Parts' table, in order.
-
-    Raises when the heading or every row is missing, a Unit cell is not a
-    unit id, or a Part ID cell is not a whole number, so a malformed file
-    stops the write instead of losing parts. Whether the Part IDs run 1..N is
-    role_extract_qc.py X1's check, run on the assembled file.
-    """
-    if not re.search(r'(?m)^## Parts[ \t]*$', block):
-        raise ValueError('the splitter output has no "## Parts" heading')
-    parts, bad, bad_ids = [], [], []
-    for line in block.split('\n'):
-        body = line.strip()
-        if not body.startswith('|'):
-            continue
-        cells = [c.strip().replace(r'\|', '|') for c in _CELL_SPLIT_RE.split(body.strip('|'))]
-        if len(cells) < 2 or cells[0] in ('Unit ID', '') or set(cells[0]) <= set('-'):
-            continue
-        if not UNIT_ID_RE.match(cells[0]):
-            bad.append(cells[0])
-            continue
-        if len(cells) < 3 or not cells[1].isdigit():
-            bad_ids.append(f'{cells[0]} {cells[1]!r}')
-            continue
-        # A pipe inside the text would add cells, so the rest is joined back.
-        parts.append((cells[0], int(cells[1]), ' | '.join(cells[2:])))
-    if bad:
-        raise ValueError(f"Unit cells that are not unit ids: {', '.join(bad)}")
-    if bad_ids:
-        raise ValueError(f"rows with no whole-number Part ID: {', '.join(bad_ids)}; rerun the splitter")
-    if not parts:
-        raise ValueError('the splitter output holds no rows under "## Parts"')
-    return parts
 
 
 def optional_word(text, patterns):
@@ -329,7 +160,7 @@ def jd_ref(jd_text, text, source):
     jd.md line, found from the quote. A requirement row passes its text, so a
     quote equal to it is dropped and the text is not stored twice; a need's
     Quote passes '' and keeps its quote. When the quote is not in the JD the
-    cell is returned unchanged, and role_extract_qc.py reports it.
+    cell is returned unchanged.
     """
     quotes = list(_SOURCE_QUOTE_RE.finditer(source))
     if len(quotes) > 1:
@@ -360,7 +191,7 @@ def jd_heading(source):
 
 
 # ---------------------------------------------------------------------------
-# jd_needs.md: path, render, read
+# jd_needs.md: path, read
 # ---------------------------------------------------------------------------
 
 def needs_path(app_folder, cfg):
@@ -370,25 +201,6 @@ def needs_path(app_folder, cfg):
 def _cell(value):
     """Return a table cell value with any pipe escaped."""
     return (value or '').replace('|', r'\|')
-
-
-def _row_table(rows):
-    """Return the requirement table lines for rows, or ['None.'].
-
-    Rows from the jd-splitter carry their unit, so the table gets the
-    eight-column layout (jd_needs.md); a file written before 2026-11-18 has no
-    unit and keeps its five columns when it is rewritten.
-    """
-    if not rows:
-        return ['None.']
-    if any(row.get('unit') for row in rows):
-        return [UNIT_ROW_HEADER] + [
-            f"| {row['num']} | {_cell(row.get('unit'))} | {_cell(row.get('line'))} | "
-            f"{_cell(row.get('section'))} | {_cell(row['text'])} | {_cell(row['demand'])} | "
-            f"{_cell(row.get('bar'))} | {_cell(row.get('kind'))} |" for row in rows]
-    return [ROW_HEADER] + [
-        f"| {row['num']} | {_cell(row['text'])} | {_cell(row.get('kind'))} | "
-        f"{_cell(row['demand'])} | {_cell(row['source'])} |" for row in rows]
 
 
 def _table_row(line):
@@ -412,108 +224,6 @@ def _table_row(line):
         num, text, kind, demand, source = cells
         return _row(int(num), text, demand or None, source or None, kind or None)
     return None
-
-
-def render_requirements(title, rows, definitions=()):
-    """Return the text of a jd_needs.md holding the extracted rows only (before ranking).
-
-    definitions: the lines of the '## Definitions' appendix (built by
-    role_extract_assemble.py), placed last so readers can stop before it.
-    """
-    out = [f'# {title}', '', f'## {UNPLACED}', '']
-    out += _row_table(rows)
-    if definitions:
-        out += [''] + list(definitions)
-    return '\n'.join(out) + '\n'
-
-
-# ---------------------------------------------------------------------------
-# scratch/jd_assemble.md: render, read
-# The splitter's parts joined to scratch/jd_sentences.md, as an outline
-# (2026-11-23; a table until then). One block per unit, in the splitter's
-# order, under '## Requirements':
-#
-#     ### S-003
-#     - Line: L8
-#     - Section: Description
-#     - Part ID 3: <part, in the unit's words>
-#     - Part ID 4: <part>
-#
-# Part ID is the splitter's number, kept as written. No Demand, Bar or Kind.
-# ---------------------------------------------------------------------------
-
-# Regex: a unit block's heading, its Line and Section bullets, and a part bullet.
-_ASSEMBLE_UNIT_RE = re.compile(r'^### (S-\d+[a-z]?)\s*$')
-_ASSEMBLE_FIELD_RE = re.compile(r'^- (Line|Section): (.*?)\s*$')
-_ASSEMBLE_PART_RE = re.compile(r'^- Part ID (\d+): (.*?)\s*$')
-
-
-def render_assemble(title, rows):
-    """Return scratch/jd_assemble.md's text for rows in the splitter's order.
-
-    A unit's parts sit together under one heading; a unit whose parts are not
-    adjacent in `rows` gets a second block, so the order is never changed.
-    """
-    out = [f'# {title}', '', f'## {UNPLACED}']
-    unit = None
-    for row in rows:
-        if row.get('unit') != unit:
-            unit = row.get('unit')
-            out += ['', f'### {unit}', f"- Line: {row.get('line') or ''}",
-                    f"- Section: {row.get('section') or ''}"]
-        out.append(f"- Part ID {row['num']}: {row['text']}")
-    return '\n'.join(out) + '\n'
-
-
-def read_assemble(text):
-    """Return [row dict] from scratch/jd_assemble.md's text, in file order.
-
-    Each row gets its block's unit, Line and Section; Demand, Bar and Kind are
-    None. Lines that are not a unit heading, field or part are ignored; the
-    QC script reports what is missing.
-    """
-    rows, unit, fields = [], None, {}
-    for line in text.split('\n'):
-        m = _ASSEMBLE_UNIT_RE.match(line)
-        if m:
-            unit, fields = m.group(1), {}
-            continue
-        m = _ASSEMBLE_FIELD_RE.match(line)
-        if m and unit:
-            fields[m.group(1)] = m.group(2)
-            continue
-        m = _ASSEMBLE_PART_RE.match(line)
-        if m and unit:
-            rows.append(_row(int(m.group(1)), m.group(2), None, None, unit=unit,
-                             line=fields.get('Line') or None, section=fields.get('Section') or None))
-    return rows
-
-
-def render_needs(title, job_lines, needs, qualifications, not_ranked, unplaced=(), definitions=()):
-    """Return the ranked jd_needs.md text.
-
-    needs: [{'id', 'label', 'signals', 'quote', 'rows': [row dict]}];
-    qualifications, not_ranked, unplaced: [row dict]. Unplaced rows (the ranker
-    named them nowhere) keep a '## Requirements' section so QC can name them.
-    """
-    out = [f'# JD needs: {title}', '', '## The job', '']
-    out += job_lines
-    out += ['', '## Needs', '']
-    for need in needs:
-        out += [f"### {need['id']}: {need['label']}", '',
-                f"- Signals: {need['signals']}",
-                f"- Quote: {need['quote']}", '']
-        out += _row_table(need['rows'])
-        out.append('')
-    sections = [('Qualifications', qualifications), ('Not ranked', not_ranked)]
-    if unplaced:
-        sections.append((UNPLACED, unplaced))
-    for heading, rows in sections:
-        out += [f'## {heading}', '']
-        out += _row_table(rows)
-        out.append('')
-    out += list(definitions)
-    return '\n'.join(out)
 
 
 def read_needs(text):

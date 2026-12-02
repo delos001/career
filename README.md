@@ -141,7 +141,7 @@ flowchart LR
 |---|---|---|---|---|
 | 1 | Role intake | `role-intake` | Job description, recruiter messages | application folder, `jd_raw.txt`, `jd.md`, `session_log.md` |
 | 2 | Role research | `role-research` | `jd.md`, web research | `research.md` |
-| 3 | Role extract | `role-extract` | `jd.md`, `research.md` (Company) | `jd_needs.md` (requirements, kinds, ranked needs) |
+| 3 | Role extract | `role-extract` | `jd.md` | `scratch/jd_sentences.md` (numbered units; conditions and boilerplate set aside). Requirement extraction is being redesigned; nothing writes `jd_needs.md` yet |
 | 4 | Role classify | `role-classify` | `jd.md`, `research.md`, `jd_needs.md`, axis registries | axis classification |
 | 5 | Retrieval | `retrieval` | `jd_needs.md`, `jd.md`, profile slices | `retrieval.md` |
 | 6 | Gap analysis | `gap-analysis` | `retrieval.md`, `jd_needs.md`, `research.md` | `gap_analysis.md`, staged items |
@@ -194,7 +194,7 @@ Every skill that produces a durable artifact is gated by a script and, where jud
 | Skill | Deterministic gate | Judgment gate |
 |---|---|---|
 | `role-research` | `role_research_qc.py` | `qc-role-research` |
-| `role-extract` | `role_extract_qc.py` | `qc-role-extract` |
+| `role-extract` | `jd_marks.py apply` (refuses a malformed mark) | none yet |
 | `role-classify` | `role_classify_qc.py` | `qc-role-classify` |
 | `retrieval` | `retrieval_qc.py` | none needed; all checks were mechanical |
 | `gap-analysis` | `gap_qc.py` | `qc-gap-analysis` |
@@ -236,7 +236,7 @@ career/
 │   ├── skills/                          # one folder per skill; SKILL.md is the authoritative spec
 │   │   ├── role-intake/                 # pipeline: JD ingest, application folder, session log
 │   │   ├── role-research/               # pipeline: industry, company and title research
-│   │   ├── role-extract/                # pipeline: JD requirements and ranked needs
+│   │   ├── role-extract/                # pipeline: JD numbered units and marks
 │   │   ├── role-classify/               # pipeline: five-axis classification
 │   │   ├── retrieval/                   # pipeline: score profile against requirements
 │   │   ├── gap-analysis/                # pipeline: coverage gaps, gap themes, pursue decision
@@ -255,13 +255,12 @@ career/
 │   │   ├── orientation-builder/
 │   │   ├── specialty-builder/
 │   │   └── work-state-builder/
-│   ├── agents/                          # 38 sub-agent definitions, flat
+│   ├── agents/                          # 35 sub-agent definitions, flat
 │   │   ├── company-research.md          # research family (role-research)
 │   │   ├── title-research.md
 │   │   ├── industry-research.md
 │   │   ├── prep-research.md             # research family (interview prep)
-│   │   ├── jd-splitter.md               # splits the JD's units into parts (role-extract)
-│   │   ├── jd-needs-ranker.md           # ranks the JD's needs (role-extract)
+│   │   ├── jd-marker.md                 # marks conditions and boilerplate (role-extract)
 │   │   ├── axis-classifier.md           # five-axis classification (role-classify)
 │   │   ├── retrieval-scorer.md
 │   │   ├── gap-detector.md

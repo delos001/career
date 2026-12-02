@@ -1936,436 +1936,6 @@ def test_leadership_classification_carries_a_valid_tier():
     assert not result('ic', '- Tier: function-lead - r\n')[1], 'ic with a tier passed'
 
 
-def needs_file(*rows, type_='required'):
-    """Return a jd_needs.md text holding (text, unit) rows before ranking."""
-    body = ''.join(f'| {i} | {unit} | L1 | X | {text} | {type_} |  |  |\n'
-                   for i, (text, unit) in enumerate(rows, 1))
-    return ('# JD needs: X | Y\n\n## Requirements\n\n'
-            '| Part ID | Unit ID | Line | Section | Requirement | Demand | Bar | Kind |\n'
-            f'|---|---|---|---|---|---|---|---|\n{body}')
-
-
-def test_requirement_text_keeps_jd_modifiers():
-    """Fixed 2026-11-05 (GitHub #83): the extractor dropped 'familiarity with'
-    from a must-have and nothing compared requirement text with the JD.
-    Modifiers are read from the row's whole unit (since 2026-11-18; before,
-    from the clause holding the extractor's quote).
-    """
-    import role_extract_qc as rxq
-    _, cfg = _config.load()
-    # Units: S-001; S-002a / S-002b (split at the semicolon); S-003.
-    jd = ('Strong knowledge of the industry, including familiarity with drug discovery.\n'
-          "Bachelor's degree required; advanced degree preferred.\n"
-          'Master’s degree with 6 years of experience.\n')
-
-    def result(text, unit):
-        findings = []
-        rxq.check_requirement_text(needs_file((text, unit)), jd, cfg, findings)
-        return findings[0]
-
-    whole ='Knowledge of the industry, including familiarity with drug discovery'
-    assert result(whole, 'S-001')[1]
-    dropped = result('Knowledge of the industry, including drug discovery', 'S-001')
-    assert not dropped[1] and 'familiarity with' in dropped[2], dropped
-    assert result("Bachelor's degree", 'S-002a')[1], "'preferred' from the next unit bound this row"
-    assert not result('Advanced degree required', 'S-002b')[1], 'a swapped modifier passed'
-    assert result("Master's degree with 6 years", 'S-003')[1], 'curly apostrophe broke the match'
-    assert not result("Master's degree with 5 years", 'S-003')[1], 'a changed year count passed'
-    missing = result('Degree', 'S-009')
-    assert not missing[1] and 'not a unit' in missing[2], f'a unit absent from the JD passed: {missing}'
-    assert not result("Bachelor's degree", 'S-003')[1], 'a row checked against the wrong unit passed'
-
-
-def test_requirement_text_cuts_but_never_adds_or_reorders_jd_words():
-    """Added 2026-11-17: X2 said a reworded row passes, so nothing held the
-    extractor to the JD's words. Six runs on APP-028/029 cut non-adjacent words
-    ('Strong facilitation skills'), which is allowed; an added or reordered
-    word now fails.
-    """
-    import role_extract_qc as rxq
-    _, cfg = _config.load()
-    jd = 'Strong executive presence, facilitation, stakeholder-management and internal-consulting skills.\n'
-    quote = 'Strong executive presence, facilitation, stakeholder-management and internal-consulting skills'
-
-    def result(text):
-        findings = []
-        rxq.check_requirement_text(needs_file((text, 'S-001')), jd, cfg, findings)
-        return findings[0]
-
-    assert result('Strong facilitation skills')[1], 'cutting non-adjacent words failed'
-    assert result(quote)[1], 'the whole quote failed'
-    added = result('Strong facilitation and coaching skills')
-    assert not added[1] and "'coaching'" in added[2], f'an added word passed: {added}'
-    assert not result('facilitation and strong executive presence')[1], 'reordered words passed'
-
-
-def test_split_requirement_keeps_each_year_count():
-    """A clause can hold one year count per requirement. Requiring both counts on
-    every row failed a correct split of '10 years..., with at least 5 years...',
-    which left two tests sharing one gap verdict. Each count now needs to survive
-    on some row from the clause, and a count lost from all of them still fails.
-    """
-    import role_extract_qc as rxq
-    _, cfg = _config.load()
-    jd = 'Minimum of 10 years in the industry, with at least 5 years in people management.\n'
-
-    def result(*texts):
-        findings = []
-        rxq.check_requirement_text(needs_file(*((text, 'S-001') for text in texts)), jd, cfg, findings)
-        return findings[0]
-
-    ten = 'Minimum of 10 years in the industry'
-    five = 'with at least 5 years in people management'
-    split = result(ten, five)
-    assert split[1], f'a correct split failed: {split}'
-    assert result(f'{ten}, {five}')[1], 'the whole unit on one row failed'
-    lost = result(ten, 'people management')
-    assert not lost[1] and '5 years' in lost[2], f'a count lost from every row passed: {lost}'
-    assert not result('Minimum of 8 years in the industry', five)[1], 'a changed count passed'
-    # One requirement written twice from the same sentence fails; Medtronic
-    # APP-024 rows 40 and 41 differed only by 'including AWS'.
-    dup = result(ten, f'{ten}, {five}')
-    assert not dup[1] and 'wholly inside' in dup[2], f'an overlapping pair of rows passed: {dup}'
-
-    # A spelled-out count with the digit in parentheses ('seven (7) years',
-    # APP-029) was invisible to the pattern, so a row dropping it passed.
-    findings = []
-    spelled = 'Bachelor\'s degree required, with a minimum of seven (7) years of relevant experience.\n'
-    rxq.check_requirement_text(needs_file(("Bachelor's degree required", 'S-001')), spelled, cfg, findings)
-    assert not findings[0][1] and '7) years' in findings[0][2], f'a dropped spelled-out count passed: {findings[0]}'
-
-
-def test_split_requirement_keeps_modifier_on_some_row():
-    """Otsuka APP-026, 2026-11-10: 'understanding of data ... to be able to be
-    effectively build AI solutions' split correctly into two rows, and C8 failed
-    the second for lacking 'understanding of', which belongs only to the first.
-    A script cannot read whether a modifier carries onto each half, so it needs
-    the modifier on some row from the clause (qc-role-extract judges the rest);
-    a modifier lost from every row still fails.
-    """
-    import role_extract_qc as rxq
-    _, cfg = _config.load()
-    jd = ('Possess a deep understanding of clinical trial data to be able to build '
-          'AI solutions that conform to regulatory compliance.\n')
-
-    def result(*texts):
-        findings = []
-        rxq.check_requirement_text(needs_file(*((text, 'S-001') for text in texts)), jd, cfg, findings)
-        return findings[0]
-
-    first = 'Possess a deep understanding of clinical trial data'
-    second = 'build AI solutions that conform to regulatory compliance'
-    split = result(first, second)
-    assert split[1], f'a correct split failed: {split}'
-    lost = result('Possess clinical trial data', second)
-    assert not lost[1] and 'understanding of' in lost[2], f'a modifier lost from every row passed: {lost}'
-
-
-def test_ranked_needs_cover_every_requirement_once():
-    """Built 2026-11-09 (GitHub #89): the requirement Type records which JD
-    section a row came from, so APP-028's 'primary focus' paragraph ranked last
-    of 35. Needs are now ranked, and every requirement belongs to exactly one, so
-    grouping can never silently drop a requirement the CV must answer.
-    Redesigned 2026-11-10: every requirement carries a kind, the result lives in
-    its own readable file (jd_needs.md), and Not ranked rows (boilerplate, role
-    shape, administrative detail) never reach retrieval or gap analysis.
-    Moved 2026-11-10: jd_needs.md is the requirements' only home, so ranking
-    rewrites the file from its own rows and a row the ranker drops stays on file.
-    """
-    import jd_extraction_tables
-    import role_extract_qc as rxq
-    repo_root, cfg = _config.load()
-    kinds = jd_extraction_tables.load_kinds(repo_root, cfg)
-    # Employment conditions (travel, location, authorization) are checked by
-    # gap analysis's eligibility phase, so they are never a Qualification row
-    # that counts toward go / no-go or claims a CV slot (2026-11-11).
-    assert kinds.get('Employment condition') == jd_extraction_tables.NOT_RANKED, kinds
-    assert kinds.get('Qualification') == jd_extraction_tables.QUALIFICATIONS, kinds
-    research_path = os.path.join(FIXTURE_APP, 'research.md')
-    needs_path = os.path.join(FIXTURE_APP, 'jd_needs.md')
-    jd = _util.read(os.path.join(FIXTURE_APP, 'jd.md'))
-    research = _util.read(research_path)
-    good = _util.read(needs_path)
-    row6 = '| 6 | Familiarity with regulatory submission data packages | Means | preferred | L27 Nice to have |\n'
-    assert row6 in good, 'fixture row 6 changed shape'
-    table_head = jd_extraction_tables.ROW_HEADER + '\n'
-
-    def result(needs_text):
-        findings = []
-        rxq.check_ranked_needs(needs_text, jd, kinds, findings)
-        return findings[0]
-
-    assert result(good)[1], result(good)
-    unplaced = good.replace(row6, '') + '\n## Requirements\n\n' + table_head + row6
-    assert not result(unplaced)[1], 'a requirement left out of every need passed'
-    assert not result(good.replace(table_head + '| 1 |', table_head + row6 + '| 1 |'))[1], 'a requirement in two places passed'
-    assert not result(good.replace('N-03', 'N-05'))[1], 'a gap in the need ids passed'
-    assert not result(good.replace('- Signals: repetition 1, space 10', '- Signals: emphasis'))[1], 'an unknown signal passed'
-    assert not result(good.replace('- Signals: repetition 1, space 10', '- Signals: repetition 1, space'))[1], \
-        'a space signal with no count passed'
-    assert not result(good.replace('- Signals: repetition 1, space 10', '- Signals: priority-words'))[1], 'a retired signal passed'
-    assert not result(good.replace('"Lead and develop a data team of five or more"\n\n',
-                                   '"Hire and develop a data team of five or more"\n\n'))[1], 'a quote absent from the JD passed'
-    assert not result(good.replace('- Leads, does, or both:', '- Leads:'))[1], 'a ranking without the job description passed'
-    # Every JD reference is a jd.md line number, and it must be the right one.
-    assert not result(good.replace('(L17)', '(Responsibilities)'))[1], 'a job line citing no jd.md line passed'
-    assert not result(good.replace('(L17)', '(L18)'))[1], 'a job line citing a blank jd.md line passed'
-    # The lead-or-do line states its answer and what is led, never an argument.
-    assert not result(good.replace('leads; what: a data team', 'leads. It is a leadership role over a data team'))[1], \
-        'a lead-or-do line arguing its answer passed'
-    assert result(good.replace('leads; what:', 'both, mainly doing; what:'))[1], 'an allowed lead-or-do answer failed'
-    assert result(good.replace('what: a data team of five or more', 'what: the enterprise rollout of the data platform'))[1], \
-        'a lead-or-do line naming work, not people, failed'
-    assert not result(good.replace('Quote: L17', 'Quote: L16'))[1], 'a need Quote on the wrong line passed'
-    assert not result(good.replace(row6, row6.replace('L27', 'L26')))[1], 'a row on the wrong line passed'
-    assert not result(good.replace(row6, row6.replace('L27 ', '')))[1], 'a row with no line number passed'
-    # The role statement is short key items, each ending with its line; the
-    # role-statement signal must quote from a line the role statement cites.
-    statement = '- Role statement:\n  - owns the operating model for clinical data (L8)\n'
-    assert statement in good, 'fixture role statement changed shape'
-    assert not result(good.replace(statement, ''))[1], 'a job description with no role statement passed'
-    assert not result(good.replace(statement, statement.replace('(L8)', '(L18)')))[1], \
-        'a role statement item citing a blank line passed'
-    assert not result(good.replace(statement, statement.replace(' (L8)', '')))[1], \
-        'a role statement item with no line passed'
-    # Outcomes the role's work achieves sit on their own job line, each citing its line.
-    outcomes = statement + '- Outcomes:\n  - enable faster study decisions (L8)\n'
-    assert result(good.replace(statement, outcomes))[1], result(good.replace(statement, outcomes))
-    assert not result(good.replace(statement, outcomes.replace(' decisions (L8)', ' decisions')))[1], \
-        'an outcome with no line passed'
-    assert not result(good.replace(statement, outcomes.replace('decisions (L8)', 'decisions (L18)')))[1], \
-        'an outcome citing a blank line passed'
-    # An item may hold its own semicolon (a restatement merged into it).
-    assert result(good.replace(statement, statement.replace('clinical data (L8)', 'clinical data; runs it (L8)')))[1], \
-        'a role statement item holding a semicolon failed'
-    assert not result(good.replace(statement, statement.replace('(L8)', '(L9)')))[1], \
-        'a role-statement need quoting a line the role statement does not cite passed'
-    assert not result(good.replace('- Signals: repetition 2', '- Signals: role-statement, repetition 2'))[1], \
-        'a role-statement signal on a quote outside the role statement passed'
-    assert not result(None)[1], 'a missing needs file passed'
-
-    # Kinds: every row has a known kind, and lands where its kinds put it.
-    # Boilerplate in a need is how it reached the CV before.
-    assert not result(good.replace(row6, row6.replace('| Means |', '| Vibes |')))[1], 'an unknown kind passed'
-    assert not result(good.replace(row6, row6.replace('| Means |', '|  |')))[1], 'a row with no kind passed'
-    boiler_row = row6.replace('| Means |', '| Boilerplate or attitude |')
-    assert not result(good.replace(row6, boiler_row))[1], 'a Not ranked row inside a need passed'
-    moved = good.replace(row6, '').replace('## Not ranked\n\nNone.', '## Not ranked\n\n' + table_head + boiler_row.rstrip())
-    assert result(moved)[1], result(moved)
-    assert not result(moved.replace('Boilerplate or attitude', 'Means'))[1], 'a Means row on the Not ranked list passed'
-    mixed = good.replace(row6, row6.replace('| Means |', '| Boilerplate or attitude (passion) + Means (submission data) |'))
-    assert result(mixed)[1], 'a row with a ranked part was refused a need'
-
-    # Retrieval and gap analysis never see a Not ranked row.
-    import gap_context
-    import gap_qc
-    import retrieval_payload
-    _util.write(needs_path, moved)
-    try:
-        scoring = retrieval_payload.build_scoring_context(FIXTURE_APP, cfg, 'x', 10 ** 7)
-        detector, _ = gap_context.build_context(FIXTURE_APP, repo_root, cfg, 10 ** 7)
-        info = gap_qc._requirement_info(FIXTURE_APP, cfg)
-    finally:
-        _util.write(needs_path, good)
-    assert '| 5 |' in scoring and '| 6 |' not in scoring, 'retrieval scored a Not ranked row'
-    assert '| 5 |' in detector and '| 6 |' not in detector, 'gap analysis was handed a Not ranked row'
-    # The detector judges scope from the job section, not the title's market read.
-    assert 'owns the operating model for clinical data (L8)' in detector.split('# Profile reference sections')[0], \
-        'the gap detector was not handed the role statement'
-    assert 'CR-006' not in info and info['CR-005']['demand'] == 'required', 'gap QC expected a Not ranked row'
-
-    # The needs step reads jd_needs.md rows that already carry kinds; they are
-    # put there by hand, in the fixture's own layout. (2026-11-23: the kinds
-    # step and jd-kind-labeler that once supplied them were removed.)
-    split_rows = [dict(r, kind=None) for r in jd_extraction_tables.all_rows(jd_extraction_tables.read_needs(good))]
-    row_kinds = ['Qualification', 'Function', 'Function', 'Function', 'Means', 'Boilerplate or attitude']
-    code, out = run('role_extract_assemble.py', 'kinds', '--folder', FIXTURE_APP, '--kinds-file', 'x')
-    assert code != 0, 'the removed kinds command still runs'
-    _util.write(needs_path, jd_extraction_tables.render_requirements(
-        'Aldridge Pharma | Director',
-        [dict(r, kind=k) for r, k in zip(sorted(split_rows, key=lambda r: r['num']), row_kinds)]))
-
-    # The assembler rewrites jd_needs.md from the ranker's output, carrying each
-    # row's cells, kind included, over from the file, and leaves research.md
-    # alone.
-    ranker = ('## Ranked Needs\n\n**The job:**\n'
-              '- Role statement:\n  - owns the operating model for clinical data (L8)\n'
-              '- Outcomes:\n  - enable faster study decisions (L8)\n'
-              '- Leads, does, or both: leads; what: a team (L17)\n\n'
-              '| Need | Label | Requirements | Signals | Quote |\n|---|---|---|---|---|\n'
-              '| N-01 | Operating model | 3, 5 | role-statement | About the role "The Director owns the operating model for clinical data across the Aldridge" |\n'
-              '| N-02 | Vendor oversight | 2 | repetition 2 | Requirements "Vendor oversight and contract management across external data providers" |\n'
-              '| N-03 | Leading a data team | 4 | space | Responsibilities "Lead and develop a data team of five or more" |\n')
-    code, out = run('role_extract_assemble.py', 'needs', '--folder', FIXTURE_APP, '--needs-file', write_block('ranker.md', ranker))
-    assert code == 0, out
-    written = _util.read(needs_path)
-    assert result(written)[1], result(written)
-    assert '### N-01: Operating model' in written, written
-    assert '- Outcomes:\n  - enable faster study decisions (L8)' in written, 'the assembler dropped the Outcomes line'
-    # The script sets repetition (distinct JD sections of the need's rows) and
-    # space (words in their distinct JD clauses), whatever the ranker wrote, and
-    # orders by role-statement, repetition, space: Vendor oversight's claimed
-    # 'repetition 2' (one section) is 1, so the team need's 10 words to its 9
-    # put it above, against the ranker's order.
-    assert '### N-01: Operating model\n\n- Signals: role-statement, repetition 2, space 20\n' in written, written
-    assert '### N-02: Leading a data team\n\n- Signals: repetition 1, space 10\n' in written, written
-    assert '### N-03: Vendor oversight\n\n- Signals: repetition 1, space 9\n' in written, written
-    # Rows outside the needs are placed by kind, not by the ranker.
-    assert '## Not ranked\n\n' + table_head + boiler_row.rstrip() in written, 'row 6 was not placed in Not ranked by its kind'
-    assert '## Qualifications\n\n' + table_head + '| 1 |' in written, 'row 1 was not placed in Qualifications by its kind'
-    assert _util.read(research_path) == research, 'the needs step changed research.md'
-    bad = write_block('ranker_bad.md', ranker.replace('| 3, 5 |', '| 3, 5, 9 |'))
-    code, out = run('role_extract_assemble.py', 'needs', '--folder', FIXTURE_APP, '--needs-file', bad)
-    assert code != 0 and 'not in' in out, 'a row the file does not have was written'
-    dropped = write_block('ranker_dropped.md', ranker.replace('| 3, 5 |', '| 3 |'))
-    code, out = run('role_extract_assemble.py', 'needs', '--folder', FIXTURE_APP, '--needs-file', dropped)
-    assert code == 0, out
-    kept = _util.read(needs_path)
-    assert '## Requirements\n\n' + table_head + '| 5 | Direct experience' in kept, 'a row the ranker dropped was lost on rewrite'
-    assert not result(kept)[1], 'a row the ranker dropped passed'
-    _util.write(needs_path, good)
-
-
-def test_requirements_are_extracted_into_jd_needs():
-    """Moved 2026-11-10 (GitHub #89): requirements live in jd_needs.md, written
-    before ranking and checked before any ranking is spent on them. Rebuilt
-    2026-11-18: assemble reads the jd-splitter's '## Parts' (| Unit ID | Text |),
-    fills each 'whole' from its unit, takes the line and heading from the unit,
-    sets Demand by rule, and refuses parts that skip or invent a unit.
-    """
-    import jd_sentences
-    import jd_extraction_tables
-    import role_extract_qc as rxq
-    _, cfg = _config.load()
-    needs_path = os.path.join(FIXTURE_APP, 'scratch', 'jd_assemble.md')
-    research = _util.read(os.path.join(FIXTURE_APP, 'research.md'))
-    assert 'Critical Requirements' not in research, 'research.md still holds requirements'
-    # 2026-11-19: assemble joins the parts to scratch/jd_sentences.md, the file
-    # the splitter read, so it stops when that file is missing.
-    sentences_path = os.path.join(FIXTURE_APP, 'scratch', 'jd_sentences.md')
-    if os.path.exists(sentences_path):
-        os.remove(sentences_path)
-    code, out = run('role_extract_assemble.py', 'requirements', '--folder', FIXTURE_APP,
-                    '--requirements-file', write_block('parts_none.md', '## Parts\n\n| Unit ID | Part ID | Part |\n|---|---|---|\n| S-001 | 1 | whole |\n'))
-    assert code != 0 and 'jd_sentences.md' in out, f'assemble ran without jd_sentences.md: {out}'
-    assert run('jd_sentences.py', '--folder', FIXTURE_APP)[0] == 0
-    units = jd_sentences.read(_util.read(sentences_path))
-    by_text = {u['text']: u for u in units}
-    oversee = by_text['Oversee external data providers, including contracts and performance.']
-    bachelor = by_text["Bachelor's degree in a scientific or quantitative discipline."]
-    nice = by_text['Familiarity with regulatory submission data packages.']
-    rows = []
-    for u in units:
-        if u is oversee:
-            # 2026-11-19: the trailing comma a part can keep is dropped by assemble.
-            rows += [(u['id'], 'Oversee external data providers,'),
-                     (u['id'], 'including contracts and performance.')]
-        else:
-            rows.append((u['id'], 'whole'))
-    # 2026-11-23: the splitter numbers the parts; assemble keeps its Part IDs.
-    table = ('## Parts\n\n| Unit ID | Part ID | Part |\n|---|---|---|\n'
-             + ''.join(f'| {uid} | {n} | {t} |\n' for n, (uid, t) in enumerate(rows, 1)))
-    code, out = run('role_extract_assemble.py', 'requirements', '--folder', FIXTURE_APP,
-                    '--requirements-file', write_block('parts.md', table))
-    assert code == 0, out
-    written = _util.read(needs_path)
-    # 2026-11-23: an outline, one block per unit, not a table.
-    assert written.startswith('# Aldridge Pharma | Director, Clinical Data Strategy\n\n## Requirements\n\n### S-'), \
-        written[:300]
-    assert '|---|' not in written, 'jd_assemble.md is still a table'
-    assert jd_extraction_tables.read_needs('# JD needs: A | B\n')['title'] == 'A | B', 'the older title no longer reads'
-    got = jd_extraction_tables.read_assemble(written)
-    assert len(got) == len(units) + 1, f'{len(got)} rows for {len(units)} units plus one split'
-    by_unit = {}
-    for r in got:
-        by_unit.setdefault(r['unit'], []).append(r)
-    # 'whole' becomes the unit's sentence; the JD line is the unit's line and heading.
-    b = by_unit[bachelor['id']][0]
-    # 2026-11-24: the heading's '## ' mark is not part of the section name.
-    assert (b['text'], b['line'], b['section']) == (bachelor['text'], 'L21', 'Requirements'), b
-    assert b['source'] == 'L21 Requirements', f'later readers lost the JD reference: {b}'
-    # 2026-11-23: the unit heading, Line, Section, then each part under its Part ID.
-    assert (f"### {bachelor['id']}\n- Line: L21\n- Section: Requirements\n"
-            f"- Part ID {b['num']}: {bachelor['text']}\n") in written, 'the unit block is out of order'
-    split_block = (f"### {oversee['id']}\n- Line: L{oversee['line']}\n- Section: {oversee['heading']}\n"
-                   f"- Part ID ")
-    assert split_block in written and written.count(f"### {oversee['id']}\n") == 1, \
-        'a split unit did not keep its parts under one heading'
-    # 2026-11-23: Part ID is the splitter's, kept as written.
-    assert b['num'] == next(n for n, (uid, _) in enumerate(rows, 1) if uid == bachelor['id']), b
-    # 2026-11-23: assemble sets no Demand or Bar.
-    assert all(r['demand'] is None and not r.get('bar') for r in got), 'assemble set a Demand or Bar'
-    assert '- Demand:' not in written and '- Bar:' not in written, 'jd_assemble.md still has Demand or Bar'
-    # 2026-11-18: jd_needs.md ends with a Definitions appendix for a reviewer,
-    # every kind's definition copied from the rules file, never parsed as rows.
-    # 2026-11-23: the assembled split has no Kind, Demand or Bar, so it has
-    # nothing to define and no appendix.
-    repo_root, _ = _config.load()
-    defs = jd_extraction_tables.kind_definitions(repo_root, cfg)
-    assert [n for n, _ in defs] == list(jd_extraction_tables.load_kinds(repo_root, cfg)), defs
-    assert '## Definitions' not in written, 'the assembled split has a Definitions appendix'
-    import role_extract_assemble
-    with_kind = '\n'.join(role_extract_assemble._definitions(repo_root, cfg))
-    for name, text in defs:
-        assert f'- **{name}:** {text}' in with_kind, f'the {name} definition is missing or reworded'
-    assert '- **exposure:** ' in with_kind and '- **preferred:** ' in with_kind, 'Demand or Bar definitions missing'
-    split = by_unit[oversee['id']]
-    assert [r['text'] for r in split] == ['Oversee external data providers', 'including contracts and performance.'], split
-    assert '## Needs' not in written, 're-extraction kept an old ranking'
-    code, out = run('role_extract_qc.py', 'requirements', '--folder', FIXTURE_APP)
-    assert code == 0, out
-
-    # A part naming a unit jd.md does not have, a unit with no part, or a file
-    # that is not the splitter's, stops the write.
-    # 2026-11-23: Part IDs are the splitter's, never renumbered here, so a
-    # splitter that skips a number lands in the file and the check catches it.
-    skipped = table.replace('| 1 | ', '| 0 | ', 1)
-    code, out = run('role_extract_assemble.py', 'requirements', '--folder', FIXTURE_APP,
-                    '--requirements-file', write_block('parts_skip.md', skipped))
-    assert code == 0, out
-    nums = sorted(r['num'] for r in jd_extraction_tables.read_assemble(_util.read(needs_path)))
-    assert nums[0] == 0, f'assemble renumbered the Part IDs: {nums[:3]}'
-    code, out = run('role_extract_qc.py', 'requirements', '--folder', FIXTURE_APP)
-    assert code != 0 and 'X1' in out and 'no gaps' in out, f'a Part ID of 0 passed: {out}'
-    assert run('role_extract_assemble.py', 'requirements', '--folder', FIXTURE_APP,
-               '--requirements-file', write_block('parts.md', table))[0] == 0
-    # A row with no whole-number Part ID stops the write.
-    bachelor_row = next(line for line in table.split('\n') if line.startswith(f"| {bachelor['id']} |"))
-    for bad, why in ((table + f'| S-999 | {len(rows) + 1} | whole |\n', 'S-999'),
-                     (table.replace(bachelor_row + '\n', ''), bachelor['id']),
-                     (table.replace(bachelor_row, f"| {bachelor['id']} | x | whole |"), 'Part ID'),
-                     (table.replace(bachelor_row, f"| {bachelor['id']} | whole |"), 'Part ID'),
-                     (table.replace('## Parts', '## Critical Requirements'), 'Parts')):
-        code, out = run('role_extract_assemble.py', 'requirements', '--folder', FIXTURE_APP,
-                        '--requirements-file', write_block('bad.md', bad))
-        assert code != 0 and why in out, f'a bad splitter file was written ({why}): {out}'
-    piped = {'num': 1, 'unit': 'S-001', 'text': 'SAS | R', 'kind': None, 'demand': 'required', 'source': 'L5 Skills'}
-    back = jd_extraction_tables.all_rows(jd_extraction_tables.read_needs(jd_extraction_tables.render_requirements('X | Y', [piped])))
-    assert back and back[0]['text'] == 'SAS | R' and back[0]['unit'] == 'S-001', f'a pipe in a requirement broke its row: {back}'
-
-    def present(text):
-        findings = []
-        rxq.check_requirements_present(text, cfg['requirement_optional_words'], findings)
-        return findings[0]
-
-    ok = needs_file(('A', 'S-001'), ('B', 'S-002'))
-    assert present(ok)[1], present(ok)
-    assert not present(ok.replace('| 2 | S-002', '| 3 | S-002'))[1], 'a gap in the row numbers passed'
-    assert not present(ok.replace('| 2 | S-002', '| 1 | S-002'))[1], 'a repeated row number passed'
-    assert not present(ok.replace('| required |', '| Knowledge |', 1))[1], 'an unknown Demand passed'
-    assert not present(ok.replace('| S-001 |', '|  |'))[1], 'a row with no Unit ID passed'
-    assert not present(ok.replace('| required |  |', '| required | expert |', 1))[1], 'a Bar outside the two levels passed'
-    # A row whose own text marks it optional must be preferred.
-    optional = needs_file(('Python experience is a plus', 'S-001'))
-    word = present(optional)
-    assert not word[1] and 'a plus' in word[2], f'an optional row marked required passed: {word}'
-    assert present(optional.replace('| required |', '| preferred |'))[1], 'an optional row marked preferred failed'
-    assert present(needs_file(('Python', 'S-001'), type_='preferred'))[1], 'a preferred row with no optional word failed'
-    assert not present(ok.replace('| L1 | X |', '|  | X |', 1))[1], 'a row with no Line passed'
-    assert not present('# JD needs: X | Y\n\n## Requirements\n\nNone.\n')[1], 'an empty extraction passed'
-    assert not present(None)[1], 'a missing jd_needs.md passed'
-
-
 # The confirmed title and company ingest takes, as the test JDs name them.
 JD_IDENT = ('--title', 'Director, Data Operations', '--company', 'Halloway Labs')
 
@@ -2729,16 +2299,16 @@ def test_jd_breaks_into_numbered_units():
     assert old[0]['text'] == 'Defines measures.', old
     assert back['S-003a']['heading'] == 'Duties > Measurement', back['S-003a']
 
-    # 2026-11-19: what a unit is lives in the SPLIT rules, and the file's header
+    # 2026-11-19: what a unit is lives in the SENTENCES rules, and the file's header
     # copies it from there, so the definition has one home outside the script.
     import jd_rules_slice
     repo_root, _ = _config.load()
-    split_rules = jd_rules_slice.slice_steps(jd_rules_slice.load(repo_root, cfg), ['SPLIT'])
-    rule_line = next(line for line in split_rules.split('\n') if line.startswith('**Unit:** '))
+    sentence_rules = jd_rules_slice.slice_steps(jd_rules_slice.load(repo_root, cfg), ['SENTENCES'])
+    rule_line = next(line for line in sentence_rules.split('\n') if line.startswith('**Unit:** '))
     written = _util.read(os.path.join(folder, 'scratch', 'jd_sentences.md'))
     assert f"- **Unit:** {rule_line[len('**Unit:** '):]}" in written, 'the header does not carry the rules file\'s unit definition'
     try:
-        jd_sentences.unit_definition(split_rules.replace('**Unit:** ', '**Units:** '))
+        jd_sentences.unit_definition(sentence_rules.replace('**Unit:** ', '**Units:** '))
         raise AssertionError('rules with no unit definition did not stop the script')
     except ValueError:
         pass
@@ -2845,17 +2415,15 @@ def test_jd_rules_slice_by_step():
     import jd_rules_slice
     repo_root, cfg = _config.load()
     text = jd_rules_slice.load(repo_root, cfg)
-    split = jd_rules_slice.slice_steps(text, ['SPLIT'])
-    assert split.startswith('# JD processing rules') and '## SPLIT: ' in split, split[:200]
-    kinds = jd_rules_slice.slice_steps(text, ['KINDS'])
     heads = lambda s: [ln for ln in s.splitlines() if ln.startswith('## ')]
-    assert '## KINDS: Kinds of row' in heads(kinds) and not any(h.startswith('## SPLIT: ') for h in heads(kinds)), \
-        'the kinds slice carried the split rules'
-    assert not any(h.startswith('## KINDS: ') for h in heads(split)), 'the split slice carried the kind rules'
+    sentences = jd_rules_slice.slice_steps(text, ['SENTENCES'])
+    assert sentences.startswith('# JD processing rules') and heads(sentences) == ['## SENTENCES'], heads(sentences)
+    slots = jd_rules_slice.slice_steps(text, ['SLOTS'])
+    assert heads(slots) == ['## SLOTS'], 'the slots slice carried another step\'s rules'
     planted = text + '\n## RANKX: Ranking\n\nA rank rule.\n'
     for bad, why in ((planted, 'an unknown section key'), (text + '\n## Kinds\n', 'a heading with no key')):
         try:
-            jd_rules_slice.slice_steps(bad, ['SPLIT'])
+            jd_rules_slice.slice_steps(bad, ['SENTENCES'])
         except ValueError:
             continue
         raise AssertionError(f'{why} was accepted')
@@ -3365,52 +2933,12 @@ def test_dispatch_prompts_are_printed_not_composed():
         text = prompt(agent)
         assert 'Company: Aldridge Pharma' in text and jd_path in text, text
         assert 'Fixture job description' not in text, 'JD text was pasted into the prompt'
-    # 2026-11-17: the extractor reads the JD as numbered units, not the raw JD,
-    # and its prompt stops the run when the units were never written.
-    code, out = run('dispatch_prompt.py', 'jd-splitter', '--folder', FIXTURE_APP)
-    assert code != 0 and 'jd_sentences.md' in out, f'the splitter ran without the sentence file: {out}'
-    assert run('jd_sentences.py', '--folder', FIXTURE_APP)[0] == 0
-    text = prompt('jd-splitter')
-    sentences_path = os.path.join(FIXTURE_APP, 'scratch', 'jd_sentences.md')
-    assert f'JD sentences: {sentences_path}' in text and jd_path not in text, text
-    # 2026-11-18: splitting uses only the units' own words, so the extractor
-    # gets no company or role to infer requirements from.
-    assert 'Company:' not in text and 'Role:' not in text, f'the extractor was given company or role: {text}'
-    # 2026-11-18: the split rules moved to rules/jd-processing.md; the splitter
-    # gets only its SPLIT sections, as a file, never the whole rules file.
-    rules_path = os.path.join(FIXTURE_APP, 'scratch', 'rules_split.md')
-    assert f'Rules file: {rules_path}' in text, text
-    rules = _util.read(rules_path)
-    assert '## SPLIT: ' in rules and '"Or" lists stay whole' in rules, rules
-    assert all(h.startswith('## SPLIT: ') or h.startswith('## ALL: ')
-               for h in rules.splitlines() if h.startswith('## ')), f'other steps\' rules reached the splitter:\n{rules}'
     # 2026-11-16: each research agent writes its own block, so the model never
     # re-types the research into a file.
     for agent, name in (('company-research', 'research_company.md'), ('title-research', 'research_role.md'),
                         ('industry-research', 'research_industry.md')):
         text = prompt(agent)
         assert f'Output file: {os.path.join(FIXTURE_APP, "scratch", name)}' in text, text
-    # qc-role-extract gets research.md's Company section only (to judge
-    # boilerplate), never the whole research file. 2026-11-23: the
-    # jd-kind-labeler, which also read it, was removed.
-    company_path = os.path.join(FIXTURE_APP, 'scratch', 'company.md')
-    checker = prompt('qc-role-extract')
-    assert company_path in checker, checker
-    assert os.path.join(FIXTURE_APP, 'research.md') not in checker, 'QC was given the whole research file'
-    company = _util.read(company_path)
-    assert company.startswith('## Company\n') and '## Title' not in company, f'the Company slice is wrong: {company[:200]}'
-    code, out = run('dispatch_prompt.py', 'jd-kind-labeler', '--folder', FIXTURE_APP)
-    assert code != 0, 'the removed kind labeler still has a prompt'
-    ranker = prompt('jd-needs-ranker')
-    assert jd_path in ranker and company_path not in ranker, f'the ranker still gets the Company section: {ranker}'
-    rank_rules = os.path.join(FIXTURE_APP, 'scratch', 'rules_kinds_rank.md')
-    assert os.path.join(FIXTURE_APP, 'jd_needs.md') in ranker and f'Rules file: {rank_rules}' in ranker, ranker
-    # 2026-11-18: the ranking criteria moved from the ranker's own file into the
-    # RANK sections, so QC reads the same rules instead of the ranker's instructions.
-    heads = [ln for ln in _util.read(rank_rules).splitlines() if ln.startswith('## ')]
-    assert any(h.startswith('## RANK: ') for h in heads) and not any(h.startswith('## SPLIT: ') for h in heads), heads
-    assert 'jd-needs-ranker.md' not in _util.read(os.path.join(REPO_ROOT, '.claude', 'agents', 'qc-role-extract.md')), \
-        'QC still reads the ranker file for its rules'
     assert 'Comms' not in prompt('axis-classifier'), 'an absent optional file was listed'
     _util.write(os.path.join(FIXTURE_APP, 'comms.md'), 'A note.')
     assert 'Comms: ' in prompt('axis-classifier')
@@ -3445,7 +2973,7 @@ def test_dispatch_prompts_are_printed_not_composed():
     # The skills use it, and no listed step still hands an agent pasted content.
     skills = os.path.join(REPO_ROOT, '.claude', 'skills')
     for skill, agents in (('role-research', ['<agent>', 'qc-role-research']),
-                          ('role-extract', ['jd-splitter', 'jd-needs-ranker', 'qc-role-extract']),
+                          ('role-extract', ['jd-marker']),
                           ('role-classify', ['axis-classifier', 'qc-role-classify']),
                           ('cv-targeted', ['<agent>', 'cv-architect']), ('gap-analysis', ['qc-gap-analysis'])):
         text = _util.read(os.path.join(skills, skill, 'SKILL.md'))

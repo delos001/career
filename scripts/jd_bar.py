@@ -20,13 +20,13 @@ Set by rule, from word lists in config.yaml, checked in this order:
   4. else no bar.
 A year count is in bar_working_words (2026-11-19): "at least two (2) years
 leading ..." names no working word but only direct evidence meets it.
-role_extract_qc.py X2 separately checks a year count survives the split.
 
 Tested 2026-11-18 on APP-029 (89 rows), APP-028 and APP-024: every level read
 right except two APP-029 rows that the ranker sets aside as Not ranked (a pay
 sentence naming "skills, experience", and a note on experience requirements).
 
-Called by role_extract_assemble.py with Demand. No command line.
+No caller since the splitter was removed (2026-12-01); kept for the parts the
+next split produces. No command line.
 
 Author  : Jason Delosh
 Created : 2026-11-18
