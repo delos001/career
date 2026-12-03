@@ -6,17 +6,18 @@ Writes what the role-intake skill produces - the application folder, jd.md /
 comms.md, and the session log - so the skill does mechanical file-writing
 through a deterministic tool instead of by hand. One subcommand per write point:
 
-  folder    Phase 4 - resolve the company's slug (company_slug.py; a new
+  folder    Phase 3 - resolve the company's slug (company_slug.py; a new
             company needs --slug, asked for before any ID is claimed), take the
             month from today, claim the next APP-NNN (app_id.py) and create its
             folder; print the folder path, the ID, then the slug. Never run on a
             resume: the folder already exists.
-  ingest    Phase 4 - save the JD text unchanged as jd_raw.txt, then write
-            jd.md from it (plus comms.md if supplied) into the folder,
-            headed by the confirmed title and company. Refuses a folder that was never
+  ingest    Phase 4 - save the JD text unchanged as jd_raw.txt and copy it,
+            still unchanged, to jd.md (plus comms.md if supplied), headed by
+            the confirmed title and company. Layout fixes come later, after the
+            user's deletions (ingest/jd_form.py). Refuses a folder that was never
             created. Deletes its input files once saved, but only those inside
             temp/ (Phase 1's working files).
-  init      Phase 6 - write the initial session log (metadata filled in, the
+  init      Phase 10 - write the initial session log (metadata filled in, the
             research date and axis sections marked pending) into the folder.
             --replace rewrites it, refused once research or a later section
             exists.
@@ -53,9 +54,6 @@ import _config
 import _util
 import app_id
 import company_slug
-
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ingest'))
-import jd_unwrap  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -195,9 +193,10 @@ def cmd_ingest(args, repo_root, cfg):
     # edits it afterwards; a re-ingest may pass this same file as its input.
     raw_text = _util.read(args.jd_text_file)
     _util.write(os.path.join(app_folder, cfg['filenames']['jd_raw_file']), raw_text)
-    # Rejoin sentences hard-wrapped across lines before anything cites a jd.md
-    # line number (ingest/jd_unwrap.py; line breaks only, words checked).
-    jd_text, _ = jd_unwrap.unwrap(raw_text)
+    # jd.md starts as the posting unchanged: the user deletes non-posting text
+    # first, and the lines they removed are listed against jd_raw.txt before
+    # any layout fix (design_decisions.md jd-form-at-intake-2026-12).
+    jd_text = raw_text
     # Always prepend the confirmed title and company as an identity header, so
     # every jd.md names its role the same way at the top. A name found somewhere
     # in the JD text does not identify the role, and relabel rewrites these lines.
@@ -226,7 +225,7 @@ def cmd_ingest(args, repo_root, cfg):
 
 
 # ---------------------------------------------------------------------------
-# Subcommand: init  (role-intake Phase 6)
+# Subcommand: init  (role-intake Phase 10)
 # Writes the initial session log into an already-existing application folder.
 # Run after 'ingest'. JD and comms are already on disk; this step only needs
 # their canonical paths (for the session log) plus the confirmed metadata.

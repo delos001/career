@@ -2,7 +2,7 @@
 
 **Used by:** role-intake (creates); role-research (fills the research date); role-classify (fills the axis fields). Downstream skills append their own sections below role-intake's; each writing skill owns its own sections.
 
-One per evaluated job, written to `session_log.md` in the application folder (`python scripts/paths.py app <APP-NNN>`). `scripts/assemble.py` renders the skeleton below: tokens in `{{double braces}}` are substituted. The `{{research_completed_date}}`, `{{role_level}}`, `{{industry}}`, and `{{axis_*}}` tokens are set to a pending marker at `init` (role-intake Phase 6). `role_research_assemble.py complete` fills the date when the user approves the research (role-research Phase 4); `role_classify_assemble.py finalize` fills the rest. All other fields are populated at `init`.
+One per evaluated job, written to `session_log.md` in the application folder (`python scripts/paths.py app <APP-NNN>`). `scripts/assemble.py` renders the skeleton below: tokens in `{{double braces}}` are substituted. The `{{research_completed_date}}`, `{{role_level}}`, `{{industry}}`, and `{{axis_*}}` tokens are set to a pending marker at `init` (role-intake Phase 10). `role_research_assemble.py complete` fills the date when the user approves the research (role-research Phase 4); `role_classify_assemble.py finalize` fills the rest. All other fields are populated at `init`.
 
 ## Skeleton
 

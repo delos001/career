@@ -33,7 +33,7 @@ heading of its own, such as pay, would otherwise fall under the heading above
 it), as its own line '## [added] <heading>' before the given line. It is the
 one change that adds words, so the tag keeps it visibly not from the posting
 and the word check skips it. It shifts every later line number, so it is
-refused once the application's session log exists (role-intake Phase 5 runs
+refused once the application's session log exists (role-intake Phase 8 runs
 before it): later steps cite jd.md lines.
 
 A heading already on its own line is marked; one already marked at the level

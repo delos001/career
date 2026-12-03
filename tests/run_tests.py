@@ -2096,18 +2096,14 @@ def test_jd_reaches_disk_without_being_retyped():
     assert jd_body == _util.read(out), 'jd.md is not the extracted text'
     assert os.path.isfile(out), 'ingest deleted an input file outside temp/'
 
-    # 2026-11-24: ingest rejoins a sentence hard-wrapped across lines (the next
-    # line opens in lower case), before anything cites a jd.md line. A line
-    # opening in upper case, a closed sentence, a blank line and a heading stay.
+    # 2026-12-04: ingest copies the JD unchanged, wrapped lines included; the
+    # user deletes non-posting text before any layout fix (jd-form-at-intake-2026-12).
     wrapped = write_block('wrapped_jd.txt', 'Leads the work across\nmany teams. Owns the\nbudget.\n'
-                                            'Partners with\nClinical teams.\n\nlowercase after a blank.\n'
-                                            '## Duties\nruns the cadence.\n')
+                                            'Partners with\nClinical teams.\n\nlowercase after a blank.\n')
     code, printed = run('assemble.py', 'ingest', '--folder', folder, '--jd-text-file', wrapped, *JD_IDENT)
     assert code == 0, printed
     jd_body = _util.read(os.path.join(folder, 'jd.md')).partition('\n\n---\n\n')[2]
-    assert jd_body.splitlines() == ['Leads the work across many teams. Owns the budget.', 'Partners with',
-                                    'Clinical teams.', '', 'lowercase after a blank.', '## Duties',
-                                    'runs the cadence.'], jd_body
+    assert jd_body == _util.read(wrapped), f'ingest changed the JD text:\n{jd_body}'
 
     # 2026-11-26: ingest saves its input unchanged as jd_raw.txt before any
     # change, so jd.md can be rebuilt after the posting is gone; re-ingesting
@@ -2600,6 +2596,96 @@ def test_ingest_always_writes_the_identity_header():
         code, out = run('assemble.py', 'ingest', '--folder', folder, '--jd-text-file', jd_file, *JD_IDENT)
         assert code == 0, out
         assert _util.read(jd_md) == header + text, f'{name}:\n{_util.read(jd_md)}'
+
+
+def test_jd_removed_lists_every_deleted_or_shortened_line():
+    """Shipped 2026-12-04 (jd-form-at-intake-2026-12): the user deletes
+    non-posting text from jd.md, and jd_removed.py lists every jd_raw.txt line
+    no longer there, so a needed line can be put back. A shortened line counts
+    as removed; blank lines, spacing and the identity header do not.
+    """
+    code, out = run('assemble.py', 'folder', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    raw = 'Apply now\nAbout us\nWe make medicines for rare diseases.\n\nSave job\nLeads the data team.\nJane Roe\n'
+    code, out = run('assemble.py', 'ingest', '--folder', folder, '--jd-text-file', write_block('r.txt', raw),
+                    *JD_IDENT)
+    assert code == 0, out
+    jd_md = os.path.join(folder, 'jd.md')
+    header = _util.read(jd_md).partition('---\n\n')[0] + '---\n\n'
+    _util.write(jd_md, header + 'About us\n  We make medicines.\n\n\nLeads the data team.  \n')
+    code, out = run(os.path.join('ingest', 'jd_removed.py'), '--folder', folder)
+    assert code == 0, out
+    assert out.splitlines()[1:] == ['  L1: Apply now', '  L3: We make medicines for rare diseases.',
+                                    '  L5: Save job', '  L7: Jane Roe'], out
+
+
+def test_jd_form_puts_every_kind_of_layout_problem_into_form():
+    """Shipped 2026-12-04 (jd-form-at-intake-2026-12): jd_form.py fixes a JD's
+    layout by fixed rules in the agreed order, never its words, and shows what
+    it cannot decide. One invented JD carries every kind of problem found in
+    the 26 saved JDs, plus the rare ones put in by hand. A second run of either
+    stage changes nothing.
+    """
+    sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
+    import jd_form
+    raw = ('About Us\n'
+           'Halloway Labs makes medicines for\n'               # odd space; wrapped line
+           'rare diseases. We​ hire\tfast.\n'                  # invisible character; tab
+           '\n'
+           'Duties\n'
+           'Leads the data team.Owns the budget , and the roadmap.. Partners with Clinical, Finance,\n'
+           'Regulatory and Quality teams.\n'                        # glued end; space and doubled mark; capital continuation
+           'Builds dashboards.  Reporting Lines\n'                  # heading glued to the end of a line
+           'Reports to the CFO. Travel Needs: up to 20% travel.\n'  # run-in label after a sentence
+           'Manages vendors.Team Size\n'                            # heading glued with no space
+           '\n'
+           'Requirements\n'
+           'Experience with tools including\n'                      # lead-in missing its colon
+           '\n'
+           '• SQL (Oracle; Postgres)\n'                         # semicolon in brackets
+           '\n'
+           'o Python\n'
+           '* R\n'
+           'SQL (Oracle; Postgres)\n'                               # repeated line
+           'Strong writing • Strong speaking\n'               # list flattened onto one line
+           'Pay is $100,000 a year. Bonus is extra.\n')             # a paragraph: two sentences
+    text, report, _ = jd_form.run('**Role:** R\n**Company:** C\n\n---\n\n' + raw, 'before-headings')
+    flags = {(step, why.split(';')[0].split(':')[0]) for step, _, why in report.flags}
+    assert (5, 'may be one sentence broken across two lines') in flags, report.flags
+    assert (7, 'appears 2 times') in flags and (8, 'a semicolon inside brackets') in flags, report.flags
+    assert jd_form.run(text, 'before-headings')[0] == text, 'a second before-headings run changed the text'
+    # Step 9 stand-in: mark the headings the user would confirm.
+    lines = text.split('\n')
+    for i, line in enumerate(lines):
+        if line in ('About Us', 'Duties', 'Requirements'):
+            lines[i] = '## ' + line
+        elif line in ('Reporting Lines', 'Team Size'):
+            lines[i] = '### ' + line
+    text, _, findings = jd_form.run('\n'.join(lines), 'after-headings')
+    assert not findings, findings
+    assert text == ('**Role:** R\n**Company:** C\n\n---\n\n'
+                    '## About Us\n\n'
+                    'Halloway Labs makes medicines for rare diseases. We hire fast.\n\n'
+                    '## Duties\n\n'
+                    'Leads the data team. Owns the budget, and the roadmap. Partners with Clinical, Finance,\n\n'
+                    '- Regulatory and Quality teams.\n'      # left for the user's join (flagged, step 5)
+                    '- Builds dashboards.\n\n'
+                    '### Reporting Lines\n\n'
+                    '- Reports to the CFO.\n'
+                    '- Travel Needs: up to 20% travel.\n'
+                    '- Manages vendors.\n\n'
+                    '### Team Size\n\n'
+                    '## Requirements\n\n'
+                    'Experience with tools including:\n'
+                    '- SQL (Oracle; Postgres)\n'
+                    '- Python\n'
+                    '- R\n'
+                    '- SQL (Oracle; Postgres)\n'
+                    '- Strong writing\n'
+                    '- Strong speaking\n\n'
+                    'Pay is $100,000 a year. Bonus is extra.\n'), text
+    assert jd_form.run(text, 'after-headings')[0] == text, 'a second after-headings run changed the text'
 
 
 def test_relabel_corrects_company_without_a_new_application():

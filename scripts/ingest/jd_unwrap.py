@@ -8,13 +8,15 @@ of jd.md, and role-extract's units, then sees fragments instead of sentences.
 
 A line is joined to the one above it when the line above has no closing
 punctuation and the line opens in lower case. A continuation opening in upper
-case stays its own line, since it reads the same as a new item; role-intake
-Phase 5 points those out for the user to fix by hand. A blank line or a marked
-heading ('## ' / '### ') is never joined.
+case stays its own line, since it reads the same as a new item; suspect_breaks()
+lists those where the line above ends in a comma or a joining word, for the
+user to rejoin by hand (measured 2026-12-03: 3 of 661 line pairs flagged, 1 a
+real break). A blank line or a marked heading ('## ' / '### ') is never joined.
 
 Moves line breaks only: before returning, it checks that the text with all
-whitespace removed is unchanged, and refuses otherwise. assemble.py ingest runs
-it as it writes jd.md, before any later step cites jd.md line numbers.
+whitespace removed is unchanged, and refuses otherwise. ingest/jd_form.py runs
+it as role-intake's rejoin step, after the user's deletions and before any
+bullet or heading mark is added (design_decisions.md jd-form-at-intake-2026-12).
 
 Author    : Jason Delosh
 Created   : 2026-11-24
@@ -69,6 +71,31 @@ def unwrap(text, start=0):
     if re.sub(r'\s+', '', new_text) != re.sub(r'\s+', '', text):
         raise ValueError('rejoining changed the text itself')
     return new_text, joined
+
+
+# Words that cannot end a finished sentence or item, so a line ending in one
+# most likely runs on into the next. 'including' is left out: a line ending in
+# it introduces a list, and jd_form.py gives it the missing colon.
+_JOINING_WORDS = frozenset(('and', 'or', 'of', 'the', 'to', 'with', 'for', 'in', 'a', 'an', 'on', 'by',
+                            'as', 'at', 'from', 'that', 'which', 'into', 'across'))
+
+
+def suspect_breaks(text, start=0):
+    """Return [(line number, line, next line)] where a line ending in a comma or a
+    joining word is followed directly by a line opening in upper case."""
+    lines = text.split('\n')
+    out = []
+    for i in range(max(start, 0), len(lines) - 1):
+        prev, line = lines[i].strip(), lines[i + 1].strip()
+        if not prev or not line or not line[0].isupper():
+            continue
+        if jd_sentences.heading_mark(prev) or jd_sentences.heading_mark(line):
+            continue
+        last = re.findall(r"[A-Za-z]+", prev)
+        if prev.endswith(',') or (last and last[-1].lower() in _JOINING_WORDS
+                                  and not re.search(r'[.:;!?]$', prev)):
+            out.append((i + 1, prev, line))
+    return out
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,516 @@
+#!/usr/bin/env python3
+"""
+jd_form.py - put a job description's layout into consistent markdown form
+
+role-intake runs this on jd.md after the user has deleted the text that is not
+part of the posting (design_decisions.md jd-form-at-intake-2026-12). It fixes
+layout and punctuation by fixed rules, never words, and lists what it changed
+and what it could not decide, for the user to settle in jd.md.
+
+Two runs, with role-intake's heading step between them:
+
+  before-headings   4 clean characters   (invisible or odd spaces, tabs, extra spaces)
+                    5 rejoin wrapped lines (ingest/jd_unwrap.py)
+                    6 split lines holding several parts (a heading, sentence or item)
+                    7 list repeated lines   (shown only)
+                    8 fix punctuation      (obvious fixes; unclear cases shown)
+  after-headings   10 mark list items '- ' and give a list's lead-in its colon
+                   11 one blank line between blocks
+                   12 check the result      (exit 1 on any finding)
+
+The order is decided in jd-form-at-intake-2026-12: characters are cleaned
+before anything matches on them; rejoining comes before bullets and heading
+marks, which would block it; blank lines are kept as clues until step 11.
+
+Every step checks that the words of the JD are unchanged (list markers aside)
+and refuses otherwise. jd.md's identity header (the lines up to '---') is left
+as it is. Without --write nothing is saved; with it, jd.md is rewritten and the
+full list of changes goes to <folder of jd.md>/scratch/jd_form_report.md.
+
+Author    : Jason Delosh
+Created   : 2026-12-04
+Project   : career
+Usage     : python scripts/ingest/jd_form.py before-headings --jd <app_folder>/jd.md [--write]
+            python scripts/ingest/jd_form.py after-headings  --jd <app_folder>/jd.md [--write]
+Depends   : scripts/_util.py, scripts/jd_sentences.py, scripts/ingest/jd_unwrap.py
+"""
+
+import argparse
+import os
+import re
+import sys
+from collections import Counter
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _util  # noqa: E402
+import jd_sentences  # noqa: E402
+import jd_unwrap  # noqa: E402
+
+
+# ---------------------------------------------------------------------------
+# Shared patterns and helpers
+# ---------------------------------------------------------------------------
+
+# Characters with no visible width, and spaces other than the plain one.
+_INVISIBLE_RE = re.compile('[​‌‍⁠﻿­]')
+_ODD_SPACE_RE = re.compile('[\t  -   　]')
+
+# A list marker at the start of a line: a bullet symbol, star, dash, or the
+# letter o used as a bullet before a capital. Never '**' (bold).
+_MARKER_RE = re.compile(r'^(?:[•●·▪■◦○►➢✓✔–—]|-(?!-)|\*(?!\*)|o(?=\s+[A-Z]))\s*(?=\S)')
+# A numbered item ('1.' or '1)'), kept as it is.
+_NUMBERED_RE = re.compile(r'^\d{1,2}[.)]\s+\S')
+# A bullet symbol inside a line, after some text: a list flattened onto one line.
+_MIDLINE_GLYPH_RE = re.compile(r'(?<=\S)\s*(?=[•●▪■◦►➢✓✔]\s*\S)')
+
+# Small words a title-like line may hold in lower case.
+_SMALL_WORDS = frozenset(('and', 'or', 'of', 'the', 'to', 'for', 'in', 'a', 'an', 'with', 'on', 'at', 'by'))
+# Words a list's lead-in line can end on when its colon is missing.
+_LEAD_IN_ENDS = ('including', 'include', 'includes', 'such as', 'following', 'as follows')
+
+
+def _words(text):
+    """Return the JD's words in order, ignoring list markers, spacing and punctuation."""
+    out = []
+    for line in _INVISIBLE_RE.sub('', text).split('\n'):
+        line = _MARKER_RE.sub('', line.strip())
+        out.extend(re.findall(r'[A-Za-z0-9]+', line))
+    return out
+
+
+def _is_heading(line):
+    return jd_sentences.heading_mark(line.strip()) is not None
+
+
+def _title_like(text, max_words=7):
+    """True for a short phrase with most words capitalised and no sentence end, like a heading."""
+    text = text.strip().rstrip(':').strip()
+    if not text or re.search(r'[.!?;,]$', text):
+        return False
+    words = re.findall(r"[A-Za-z][A-Za-z'’&/-]*", text)
+    if not words or len(words) > max_words:
+        return False
+    return all(w[0].isupper() or w.lower() in _SMALL_WORDS for w in words)
+
+
+def _item_text(line):
+    """A list item's text without its marker; the line itself when it has none."""
+    return _MARKER_RE.sub('', line)
+
+
+class Report:
+    """Changes made and cases left for the user, collected step by step."""
+
+    def __init__(self):
+        self.changes = []   # (step, text)
+        self.counts = Counter()   # (step, kind) -> n, for changes too small to list one by one
+        self.flags = []     # (step, line text, why)
+        self.headings = []  # (jd.md line, heading text, 'line' or 'run-in'), before-headings only
+
+    def change(self, step, text):
+        self.changes.append((step, text))
+
+    def count(self, step, kind, n=1):
+        self.counts[(step, kind)] += n
+
+    def flag(self, step, line, why):
+        self.flags.append((step, line.strip(), why))
+
+
+def _checked(step, before, after):
+    """Return after; raise when a step changed the JD's words."""
+    if _words('\n'.join(before)) != _words('\n'.join(after)):
+        raise ValueError(f'step {step} changed the words of the JD; nothing written')
+    return after
+
+
+# ---------------------------------------------------------------------------
+# Step 4 - clean characters
+# Spaces only: invisible characters go, odd spaces and tabs become plain
+# spaces, runs of spaces become one, lines are trimmed. Blank lines stay, since
+# step 5 reads them as paragraph ends. A run of spaces not after end
+# punctuation may mark something lost in copying ('languages   CQL').
+# ---------------------------------------------------------------------------
+
+def clean_characters(lines, report):
+    out = []
+    for line in lines:
+        new = _INVISIBLE_RE.sub('', line)
+        if new != line:
+            report.count(4, 'invisible characters removed')
+        spaced = _ODD_SPACE_RE.sub(' ', new)
+        if spaced != new:
+            report.count(4, 'tabs or odd spaces made plain')
+        if re.search(r'[^\s.!?:] {2,}\S', spaced.strip()):
+            report.flag(4, spaced, 'several spaces in a row: a word or punctuation mark may be missing here')
+        tidy = re.sub(r' {2,}', ' ', spaced).strip()
+        if tidy != spaced.strip():
+            report.count(4, 'runs of spaces made one')
+        if spaced != spaced.strip():
+            report.count(4, 'lines trimmed')
+        out.append(tidy)
+    return _checked(4, lines, out)
+
+
+# ---------------------------------------------------------------------------
+# Step 5 - rejoin wrapped lines
+# ---------------------------------------------------------------------------
+
+def rejoin(lines, report):
+    new_text, joined = jd_unwrap.unwrap('\n'.join(lines))
+    out = new_text.split('\n')
+    if joined:
+        report.count(5, 'wrapped lines rejoined', joined)
+        before = set(lines)
+        for line in out:
+            if line not in before:
+                report.change(5, f'rejoined: {line}')
+    for _, prev, nxt in jd_unwrap.suspect_breaks(new_text):
+        report.flag(5, f'{prev} / {nxt}', 'may be one sentence broken across two lines; join them if so')
+    return _checked(5, lines, out)
+
+
+# ---------------------------------------------------------------------------
+# Step 6 - split lines holding several parts
+# a. end punctuation glued to the next word ('lifecycle.Compensation') gets a
+#    space, so rules b and c see the sentence end;
+# b. a heading-like phrase ending a line after a sentence ('...outcomes. Duties
+#    & Responsibilities') goes onto its own line;
+# c. a 'Label: text' starting after a sentence mid-line starts a new line;
+# d. a bullet symbol after text on a line starts a new line.
+# ---------------------------------------------------------------------------
+
+_GLUED_RE = re.compile(r'(?<=[a-z0-9)\]][.!?])(?=[A-Z][a-z])')
+_SENTENCE_GAP_RE = re.compile(r'(?<=[.!?])\s+(?=[A-Z])')
+_LABEL_RE = re.compile(r"^([A-Z][^.:!?]{1,60}):\s+\S")
+
+
+def _glued_ok(line, pos):
+    """True when the glue at pos is a sentence end, not a web address, email or dotted abbreviation."""
+    start = line.rfind(' ', 0, pos) + 1
+    end = line.find(' ', pos)
+    token = line[start:end if end != -1 else len(line)]
+    return not ('/' in token or '@' in token or 'www' in token.lower() or token.count('.') > 1)
+
+
+def _split_line(line):
+    """Return the line as one or more lines, per rules a to d."""
+    if _is_heading(line) or not line.strip():
+        return [line]
+    # a. glued sentence ends get their space, right to left so positions stay
+    # valid; a heading-like rest of line then goes onto its own line by rule b.
+    for m in reversed(list(_GLUED_RE.finditer(line))):
+        if _glued_ok(line, m.start()):
+            line = line[:m.start()] + ' ' + line[m.start():]
+    out = []
+    # d. bullet symbols after text start new lines
+    for piece in (p.strip() for p in _MIDLINE_GLYPH_RE.split(line) if p.strip()):
+        # A gap right after an abbreviation ('e.g.', 'Sr.', 'U.S.') is no sentence end.
+        segs = []
+        for seg in _SENTENCE_GAP_RE.split(piece):
+            if segs and jd_sentences._is_abbreviation(segs[-1].split()[-1]):
+                segs[-1] = f'{segs[-1]} {seg}'
+            else:
+                segs.append(seg)
+        cur = segs[0]
+        for k, seg in enumerate(segs[1:], start=1):
+            label = _LABEL_RE.match(seg)
+            if (label and _title_like(label.group(1))) or (k == len(segs) - 1 and _title_like(seg)):
+                out.append(cur)       # c. a label, or b. a heading-like phrase ending the line
+                cur = seg
+            else:
+                cur = f'{cur} {seg}'
+        out.append(cur)
+    return out
+
+
+def split_parts(lines, report):
+    out = []
+    for line in lines:
+        parts = _split_line(line)
+        if len(parts) > 1 or parts[0] != line:
+            report.change(6, f'split: {line[:90]}' + (' ...' if len(line) > 90 else '')
+                          + ''.join(f'\n      -> {p[:90]}' for p in parts))
+        out.extend(parts)
+    return _checked(6, lines, out)
+
+
+# ---------------------------------------------------------------------------
+# Step 7 - list repeated lines
+# Shown only: a repeat may be the posting's own (a list given twice) or a copy
+# mistake, and only the user can tell.
+# ---------------------------------------------------------------------------
+
+def repeated_lines(lines, report):
+    seen, first = Counter(), {}
+    for line in lines:
+        if line.strip() and not _is_heading(line):
+            key = re.sub(r'\s+', ' ', _item_text(line.strip())).lower()
+            seen[key] += 1
+            first.setdefault(key, line.strip())
+    for key, n in seen.items():
+        if n > 1 and len(key.split()) >= 2:
+            report.flag(7, first[key], f'appears {n} times; delete the extra copies if they are not in the posting')
+    return lines
+
+
+# ---------------------------------------------------------------------------
+# Step 8 - fix punctuation
+# Fixed: a doubled mark (',,' '..' but not '...'), ',.' to '.', a space before
+# , ; : . ? ! that ends a clause. Shown: a semicolon inside brackets (it would
+# split the bracket into two units), and brackets left open or closed alone.
+# ---------------------------------------------------------------------------
+
+_PUNCT_FIXES = (
+    (re.compile(r',{2,}'), ','),
+    (re.compile(r';{2,}'), ';'),
+    (re.compile(r':{2,}'), ':'),
+    (re.compile(r'(?<!\.)\.\.(?!\.)'), '.'),
+    (re.compile(r',\.'), '.'),
+    (re.compile(r'(?<=\S) +([,;:.?!])(?=\s|$)'), r'\1'),
+)
+
+
+def fix_punctuation(lines, report):
+    out = []
+    for line in lines:
+        new = line
+        if not _is_heading(line):
+            for pattern, repl in _PUNCT_FIXES:
+                new = pattern.sub(repl, new)
+        if new != line:
+            report.change(8, f'punctuation: {line[:90]}\n      -> {new[:90]}')
+        if re.search(r'\([^)]*;[^)]*\)', new):
+            report.flag(8, new, 'a semicolon inside brackets; change it to a comma if it only separates list words')
+        if new.count('(') != new.count(')'):
+            report.flag(8, new, 'a bracket is opened or closed without its partner')
+        out.append(new)
+    return _checked(8, lines, out)
+
+
+# ---------------------------------------------------------------------------
+# Step 10 - mark list items
+# Every bullet style becomes '- '. Items are told from paragraphs by shape, not
+# by blank lines, which postings use either way (Medable separates every item;
+# Uniquity separates nothing): a line of two or more sentences is a paragraph;
+# two or more one-sentence lines in a row under one heading, blank lines
+# between them or not, are items; a lone one-sentence line stays a paragraph.
+# A paragraph, a heading or a lead-in ends a run. A lead-in is a line ending
+# in a colon; one ending in 'including' / 'such as' and the like before a run
+# gets its missing colon.
+# ---------------------------------------------------------------------------
+
+def _is_paragraph(line):
+    return len([s for s in jd_sentences._sentences(line) if s.strip()]) >= 2
+
+def _is_lead_in(line):
+    return line.rstrip().endswith(':')
+
+
+def _needs_colon(line):
+    low = line.rstrip().lower()
+    return not re.search(r'[.:;!?,]$', low) and low.endswith(_LEAD_IN_ENDS)
+
+
+def mark_lists(lines, report):
+    out = list(lines)
+    # Existing markers become '- '.
+    for i, line in enumerate(out):
+        if line.strip() and not _is_heading(line) and _MARKER_RE.match(line) and not line.startswith('- '):
+            out[i] = '- ' + _item_text(line)
+            report.count(10, 'bullets made "- "')
+    filled = [i for i, line in enumerate(out) if line.strip()]
+    # A lead-in missing its colon, when the next line is text, not a heading.
+    for k, i in enumerate(filled[:-1]):
+        nxt = out[filled[k + 1]]
+        if not _is_heading(out[i]) and _needs_colon(out[i]) and not _is_heading(nxt):
+            report.change(10, f'colon added to lead-in: {out[i][:90]}')
+            out[i] = out[i].rstrip() + ':'
+    # Runs of one-sentence lines, blank lines ignored.
+    runs, cur = [], []
+    for i in filled:
+        line = out[i]
+        if _is_heading(line) or _is_lead_in(line) or (_is_paragraph(_item_text(line)) and not _is_item(line)):
+            if cur:
+                runs.append(cur)
+            cur = []
+        else:
+            cur.append(i)
+    if cur:
+        runs.append(cur)
+    for run in runs:
+        if len(run) < 2:
+            continue
+        for i in run:
+            if not _is_item(out[i]):
+                out[i] = '- ' + out[i]
+                report.count(10, 'lines made list items')
+    return _checked(10, lines, out)
+
+
+# ---------------------------------------------------------------------------
+# Step 11 - one blank line between blocks
+# A block is a heading, a paragraph line, or a list (a lead-in with its items,
+# or items alone). Markdown joins lines that touch into one paragraph, so every
+# line that is not a list item stands alone between blank lines.
+# ---------------------------------------------------------------------------
+
+def _is_item(line):
+    return line.startswith('- ') or bool(_NUMBERED_RE.match(line))
+
+
+def space_blocks(lines, report):
+    body = [l for l in lines if l.strip()]
+    out = []
+    for k, line in enumerate(body):
+        prev = body[k - 1] if k else None
+        joins_prev = prev is not None and _is_item(line) and (_is_item(prev) or _is_lead_in(prev)) \
+            and not _is_heading(prev)
+        if out and not joins_prev:
+            out.append('')
+        out.append(line)
+    if out != lines:
+        report.count(11, 'blank lines set')
+    return _checked(11, lines, out)
+
+
+# ---------------------------------------------------------------------------
+# Step 12 - check the result
+# ---------------------------------------------------------------------------
+
+def check(lines):
+    """Return [(line number in the body, why)] for anything not in the agreed form."""
+    found = []
+    for n, line in enumerate(lines, start=1):
+        if _INVISIBLE_RE.search(line) or _ODD_SPACE_RE.search(line):
+            found.append((n, 'an invisible character, tab or odd space'))
+        if line != line.strip() or '  ' in line:
+            found.append((n, 'extra spaces'))
+        if not _is_heading(line):
+            if any(_glued_ok(line, m.start()) for m in _GLUED_RE.finditer(line)):
+                found.append((n, 'end punctuation with no space after it'))
+            if _MARKER_RE.match(line) and not line.startswith('- '):
+                found.append((n, 'a bullet other than "- "'))
+        prev = lines[n - 2] if n > 1 else ''
+        if not line.strip() and not prev.strip() and n > 1:
+            found.append((n, 'two blank lines in a row'))
+        if line.strip() and prev.strip() and not (_is_item(line) and (_is_item(prev) or _is_lead_in(prev))):
+            found.append((n, 'touches the line above, so markdown would join them'))
+    if lines and (not lines[0].strip() or not lines[-1].strip()):
+        found.append((1, 'blank line at the start or end'))
+    if not any(_is_heading(l) for l in lines):
+        found.append((1, 'no heading is marked'))
+    return found
+
+
+# ---------------------------------------------------------------------------
+# Likely headings
+# Shown after before-headings, for the heading step: a short heading-like line,
+# a short line ending in a colon, or the label opening a 'Label: text' line.
+# Only a list to check; what is a heading stays the user's confirmation.
+# ---------------------------------------------------------------------------
+
+def likely_headings(lines):
+    """Return [(line index, heading text, 'line' or 'run-in')] in JD order."""
+    out = []
+    for i, line in enumerate(lines):
+        text = line.strip()
+        if not text or _is_heading(text) or _MARKER_RE.match(text):
+            continue
+        short = len(text.split()) <= 6 and text[0].isupper() and not re.search(r'[.!?;,]$', text)
+        if _title_like(text, max_words=8) or short or (text.endswith(':') and len(text.split()) <= 8):
+            out.append((i, text.rstrip(':').strip(), 'line'))
+            continue
+        label = _LABEL_RE.match(text)
+        if label and _title_like(label.group(1)):
+            out.append((i, label.group(1).strip(), 'run-in'))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Running
+# ---------------------------------------------------------------------------
+
+BEFORE = (clean_characters, rejoin, split_parts, repeated_lines, fix_punctuation)
+AFTER = (mark_lists, space_blocks)
+
+
+def run(text, stage):
+    """Return (new jd.md text, Report, check findings). Raises ValueError if a step changed words."""
+    lines = text.split('\n')
+    start = jd_sentences._body_start(lines)
+    head, body = lines[:start], lines[start:]
+    while body and not body[-1].strip():
+        body.pop()
+    while body and not body[0].strip():
+        body.pop(0)
+    report = Report()
+    for step in (BEFORE if stage == 'before-headings' else AFTER):
+        body = step(body, report)
+    findings = check(body) if stage == 'after-headings' else []
+    head_text = '\n'.join(head)
+    if head and head_text.strip():
+        # The identity header ends '---'; one blank line, then the JD.
+        head_text = head_text.rstrip('\n') + '\n\n'
+    offset = len(head_text.split('\n')) if head_text else 1
+    if stage == 'before-headings':
+        report.headings = [(i + offset, name, kind) for i, name, kind in likely_headings(body)]
+    return head_text + '\n'.join(body) + '\n', report, [(n + offset - 1, why) for n, why in findings]
+
+
+def _line_of(text, snippet):
+    """1-based line in text holding snippet (or the first part of it), or '?'."""
+    probe = snippet.split(' / ')[0][:60]
+    for n, line in enumerate(text.split('\n'), start=1):
+        if probe and probe in line:
+            return n
+    return '?'
+
+
+def render(report, new_text, findings):
+    out = []
+    if report.counts:
+        out.append('Small changes:')
+        out += [f'  step {s}: {kind}: {n}' for (s, kind), n in sorted(report.counts.items())]
+    if report.changes:
+        out.append('Changes:')
+        out += [f'  step {s}: {t}' for s, t in report.changes]
+    if report.flags:
+        out.append('For you to check in jd.md:')
+        out += [f'  L{_line_of(new_text, line)}: {why}\n      {line[:120]}' for _, line, why in report.flags]
+    if findings:
+        out.append('Not yet in form:')
+        out += [f'  L{n}: {why}' for n, why in findings]
+    if report.headings:
+        out.append('Likely headings (line, then run-in labels opening a line):')
+        out += [f'  L{n}: {name}' + ('  (run-in)' if kind == 'run-in' else '') for n, name, kind in report.headings]
+    return '\n'.join(out) if out else 'Nothing to change.'
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Put a JD into consistent markdown form.')
+    parser.add_argument('stage', choices=('before-headings', 'after-headings'))
+    parser.add_argument('--jd', required=True, help='absolute path to jd.md')
+    parser.add_argument('--write', action='store_true', help='save jd.md and the report; without it, only show')
+    args = parser.parse_args()
+    sys.stdout.reconfigure(encoding='utf-8')
+    if not os.path.isfile(args.jd):
+        print(f'Error: {args.jd} not found', file=sys.stderr)
+        return 1
+    try:
+        new_text, report, findings = run(_util.read(args.jd), args.stage)
+    except ValueError as e:
+        print(f'Error: {e}', file=sys.stderr)
+        return 1
+    text = render(report, new_text, findings)
+    print(text)
+    if args.write:
+        _util.write(args.jd, new_text)
+        report_path = os.path.join(os.path.dirname(args.jd), 'scratch', 'jd_form_report.md')
+        _util.write(report_path, f'# jd_form {args.stage}\n\n```\n{text}\n```\n')
+    return 1 if findings else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
