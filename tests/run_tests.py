@@ -2487,6 +2487,7 @@ def test_jd_split_check_fails_a_lossy_split():
     assert jd_split_check.stem('defines') == jd_split_check.stem('defined') == jd_split_check.stem('define')
     assert jd_split_check.stem('focus') == jd_split_check.stem('focusing')
     assert jd_split_check.stem('process') == jd_split_check.stem('processing')
+    assert jd_split_check.stem('bring') == jd_split_check.stem('bringing')
 
     # The splitter's prompt names the sentences file and the statements file.
     assert run('jd_sentences.py', '--folder', FIXTURE_APP)[0] == 0

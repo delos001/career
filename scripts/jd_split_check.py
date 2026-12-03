@@ -90,7 +90,9 @@ def stem(w):
         # (focus -> focu never matched focusing -> focus; 2026-12-02, APP-026).
         if suf == 's' and w.endswith(('us', 'ss', 'is')):
             continue
-        if w.endswith(suf) and len(w) - len(suf) >= 2:
+        # The rest must keep a vowel, so a base that ends in the suffix is
+        # not cut: bring -> br never matched bringing -> bring (2026-12-03, APP-017).
+        if w.endswith(suf) and len(w) - len(suf) >= 2 and re.search('[aeiouy]', w[:-len(suf)]):
             w = w[:-len(suf)] + ('y' if suf in ('ies', 'ied') else '')
             break
     if len(w) >= 3 and w.endswith('e'):
