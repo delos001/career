@@ -1011,6 +1011,17 @@ The user confirms which `jd.md` lines are headings once, in role-intake, and `jd
 - Hard-wrapped JDs: `assemble.py ingest` rejoins a line continued in lower case (`ingest/jd_unwrap.py`), before any line number is cited, so every reader sees whole sentences.
 - Headings are confirmed on `jd.md` after ingest and before the session log. `jd.md` is no longer word for word; `jd_headings.py` checks the words are unchanged with marks removed. A `jd.md` from before 2026-11-24 reads as headingless until re-marked.
 
+#### jd-form-at-intake-2026-12
+role-intake owns the JD's form: every malformation is fixed when `jd_raw.txt` becomes `jd.md`, and shown to the user there, so `jd.md` reaches every later step as an accurate, consistently formed markdown file (user, 2026-12-03).
+- Form only: no extraction, categorization or meaning assigned at intake; every judgment about what a line means stays in role-extract and later.
+- Words are never changed at intake (a wording fix is meaning work). Punctuation is changed only when the fix is obvious, removes an ambiguity, and leaves the meaning unchanged.
+- The user removes non-posting material first: `jd_raw.txt` is saved unchanged and copied to `jd.md`, and the user gets the `jd.md` link and a short instruction, deleting what is not needed for the role, then says when done. Their judgment of what belongs is faster and surer than a script's or an LLM's. `jd_raw.txt` is never edited; it stays the backup when a posting has expired.
+- The instruction names visible kinds of text to remove, not "what the employer did not write": the user cannot reliably tell who wrote what. It guards against over-removal; conditions such as travel and location should stay, though losing one is low-impact (not in every JD, the user can be asked for them later, and they do not shape the CV).
+- Guard: after the user's edit, a script lists every line removed from `jd_raw.txt`; where a removed line looks needed, the user is asked whether it can be put back.
+- Why: poorly written and formatted JDs pushed malformation handling into the judgment steps, which were then tuned by guess and test (splitter rules, marker rules). Judgment steps should judge, not repair input. The user can only check against the posting at intake, and some nine skills and agents read `jd.md` directly, so a fix applied later (e.g. in `jd_sentences.py`) would leave them reading the broken text.
+- Trigger case: Uniquity APP-012 `jd.md` L23/L24, one sentence on two lines with the second opening in upper case, which `jd_unwrap.py` does not rejoin; the splitter would have received a half-sentence.
+- Broken-line check measured 2026-12-03 on all 26 `jd.md` (661 line pairs; labels one reader, 2 real breaks, so rates are thin): a line ending in a comma or joining word flagged 3 (1 real break, 1 list lead-in missing its colon, 1 stray comma); a spaCy "next line's root is not a verb" signal flagged 323 (about half of all pairs, since requirement bullets are noun phrases) and was rejected.
+
 #### jd-marking-pass-2026-11
 Before any split, role-extract marks each unit of `jd_sentences.md` keep, condition (employment condition), organizational or boilerplate; marked units move to an appendix of that file, so later steps see only units that feed retrieval, gap analysis and CV writing (user, 2026-11-26). Nothing is deleted. Why: boilerplate and conditions came out as activities.
 - One `jd-marker` agent per JD; the decision procedure lives only in the agent file (now a tree, `jd-marker-decision-tree-2026-11`).
