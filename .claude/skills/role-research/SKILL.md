@@ -51,4 +51,4 @@ Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-N
 | A section missing or substantially wrong | Phase 1, then Phase 2 |
 | One claim, hedge or source wrong | Edit that passage in `research.md` directly, showing the before/after first, then run `python scripts/role_research_assemble.py layout --folder <app_folder>` |
 | Session log check fails | Stop and tell the user role-intake's files changed after its check. |
-| Title or company wrong | Run `python scripts/assemble.py relabel --folder <app_folder>` with `--role` and/or `--company` (and `--slug` if it asks for one); the path it prints is `<app_folder>` from then on. Then Phase 1. |
+| Title or company wrong | Run `python scripts/role_intake_assemble.py relabel --folder <app_folder>` with `--role` and/or `--company` (and `--slug` if it asks for one); the path it prints is `<app_folder>` from then on. Then Phase 1. |

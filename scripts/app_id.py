@@ -3,8 +3,8 @@
 app_id.py - next application ID claim
 
 Claims the next application ID (e.g. APP-004) for a new role-intake session
-and prints it. role-intake does not run this directly: `assemble.py folder`
-(Phase 3) calls claim_app_id() and creates the folder in the same call, so the
+and prints it. role-intake does not run this directly: `app_folder.py`
+(Phase 4) calls claim_app_id() and creates the folder in the same call, so the
 ID never exists only in the conversation.
 
 Every evaluated job has a folder under the applications directory, named with

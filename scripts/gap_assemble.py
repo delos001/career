@@ -55,42 +55,6 @@ import jd_extraction_tables
 
 
 # ---------------------------------------------------------------------------
-# Template helpers
-# Pull the fenced skeleton out of templates/gap_analysis.md and fill {{tokens}}.
-# Same pattern as scripts/assemble.py; kept inline here so this script does not
-# import from a sibling assembler.
-# ---------------------------------------------------------------------------
-
-def _skeleton(templates_dir, template_name):
-    """Return the skeleton block from a template file (first fenced block)."""
-    text = _util.read(os.path.join(templates_dir, template_name))
-    # Regex: capture everything between the first ``` fence pair. re.DOTALL
-    # lets '.' span newlines so the whole block is captured.
-    m = re.search(r'```\n(.*?)\n```', text, re.DOTALL)
-    if not m:
-        raise ValueError(f'no fenced skeleton found in template: {template_name}')
-    return m.group(1)
-
-
-def _fill(skeleton, values):
-    """Substitute every {{token}} in a skeleton with its value.
-
-    Raises if any token is missing or any {{...}} remains after substitution -
-    a mismatch is a bug and would otherwise produce a half-filled file.
-    """
-    result = skeleton
-    for token, value in values.items():
-        placeholder = '{{' + token + '}}'
-        if placeholder not in result:
-            raise ValueError(f'token not found in skeleton: {placeholder}')
-        result = result.replace(placeholder, value)
-    leftover = re.findall(r'\{\{.*?\}\}', result)
-    if leftover:
-        raise ValueError(f'unfilled tokens remain: {leftover}')
-    return result
-
-
-# ---------------------------------------------------------------------------
 # Requirements lookup
 # The requirements JSON the skill passes carries only per-run decisions;
 # static fields (text, demand, need) are resolved from jd_needs.md so they are
@@ -487,8 +451,8 @@ def cmd_assemble(args, repo_root, cfg):
 
     # Substitute tokens into the template skeleton.
     templates_dir = os.path.join(repo_root, cfg['paths']['templates'])
-    skeleton = _skeleton(templates_dir, cfg['filenames']['gap_analysis_template'])
-    body = _fill(skeleton, {
+    skeleton = _util.skeleton(templates_dir, cfg['filenames']['gap_analysis_template'])
+    body = _util.fill(skeleton, {
         'company': args.company,
         'role': args.role,
         'app_id': args.app_id,

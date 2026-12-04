@@ -100,7 +100,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Status**: Designed
 - **Inputs**:
   - Rules: `rules/global-rules.md`.
-  - Scripts: `scripts/display/introduce.py`, `scripts/ingest/jd_extract.py`, `scripts/ingest/jd_headings.py`, `scripts/ingest/jd_removed.py`, `scripts/ingest/jd_form.py` (which calls `ingest/jd_unwrap.py`), `scripts/assemble.py` (which calls `app_id.py` and `company_slug.py`), `scripts/role_intake_qc.py`.
+  - Scripts: `scripts/display/introduce.py`, `scripts/ingest/jd_extract.py`, `scripts/ingest/jd_headings.py`, `scripts/ingest/jd_removed.py`, `scripts/ingest/jd_normalize.py` (which calls `ingest/jd_unwrap.py`), `scripts/app_folder.py` (which calls `app_id.py` and `company_slug.py`), `scripts/role_intake_assemble.py`, `scripts/role_intake_qc.py`.
   - Templates: `templates/session_log.md`, `templates/jd_edit_instruction.md` (what the user deletes from `jd.md`).
   - User input: job description (paste / file / URL), role communications (optional), a slug only for a new company, deletions from `jd.md`, the layout cases the script cannot settle, JD heading and title/company confirmation.
 - **Outputs**:
@@ -121,7 +121,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Inputs**:
   - Rules: `rules/global-rules.md`.
   - Agents: `company-research`, `title-research`, `industry-research`, `qc-role-research`.
-  - Scripts: `scripts/display/introduce.py`, `scripts/dispatch_prompt.py`, `scripts/role_research_assemble.py`, `scripts/role_research_qc.py`; `scripts/assemble.py relabel` for a corrected title or company.
+  - Scripts: `scripts/display/introduce.py`, `scripts/dispatch_prompt.py`, `scripts/role_research_assemble.py`, `scripts/role_research_qc.py`; `scripts/role_intake_assemble.py relabel` for a corrected title or company.
   - Templates: `templates/research_file.md`.
   - Files: `jd.md`, `session_log.md`.
   - User input: APP-NNN; approval.
@@ -457,7 +457,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Status**: Designed
 - **Inputs**: Args (`check --folder <app_folder>`). Config via `scripts/_config.py`.
 - **Outputs**: Per-check `PASS`/`FAIL` lines and a `RESULT` line; exit 0 when all pass, 1 otherwise.
-- **Triggers**: Invoked by `role-intake` Phase 7, before the user reviews the files.
+- **Triggers**: Invoked by `role-intake` Phase 12, before the user reviews the files.
 - **Update Triggers**: When `templates/session_log.md` or the application folder naming changes.
 
 #### scripts/role_research_assemble.py
@@ -584,11 +584,11 @@ Schema discipline and reconciliation script details live in `design/design_decis
 ### Roster
 
 **Built** (detailed entries below unless noted):
-- `scripts/ingest/jd_extract.py`, `scripts/app_id.py`, `scripts/display/introduce.py`, `scripts/assemble.py`
-- `scripts/ingest/jd_unwrap.py` (rejoins a JD sentence hard-wrapped across lines when the next line opens in lower case, moving line breaks only, and lists likely breaks before a line opening in upper case; `jd_form.py before-headings` calls it; roster entry only)
-- `scripts/ingest/jd_headings.py` (puts named JD section headings on their own lines, marked `## `, and subheadings marked `### ` (`--subheading`), moving line breaks and adding marks only, except `--add`/`--add-sub`, which insert a heading the posting lacks as `## [added] <heading>` and are refused once the session log exists; refuses a missing or repeated heading; role-intake Phase 8 runs it on `jd.md` once the user confirms the heading list; roster entry only)
-- `scripts/ingest/jd_removed.py` (lists every `jd_raw.txt` line no longer in `jd.md` after the user's deletions, so a needed one can be put back; role-intake Phase 6; roster entry only)
-- `scripts/ingest/jd_form.py` (puts `jd.md` into consistent markdown form by fixed rules, words unchanged: `before-headings` cleans characters, rejoins wrapped lines, splits lines holding several parts, lists repeated lines, fixes obvious punctuation and lists likely headings (role-intake Phase 7); `after-headings` marks list items, sets blank lines and checks the result (Phase 9); roster entry only)
+- `scripts/ingest/jd_extract.py`, `scripts/app_id.py`, `scripts/app_folder.py`, `scripts/display/introduce.py`, `scripts/role_intake_assemble.py`
+- `scripts/ingest/jd_unwrap.py` (rejoins a JD sentence hard-wrapped across lines when the next line opens in lower case, moving line breaks only, and lists likely breaks before a line opening in upper case; `jd_normalize.py before-headings` calls it; roster entry only)
+- `scripts/ingest/jd_headings.py` (puts named JD section headings on their own lines, marked `## `, and subheadings marked `### ` (`--subheading`), moving line breaks and adding marks only, except `--add`/`--add-sub`, which insert a heading the posting lacks as `## [added] <heading>` and are refused once role-research has written `research.md`; refuses a missing or repeated heading; role-intake Phase 9 runs it on `jd.md` once the user confirms the heading list; roster entry only)
+- `scripts/ingest/jd_removed.py` (lists every `jd_raw.txt` line no longer in `jd.md` after the user's deletions; `--restore` puts the lines the user wants back in place, a shortened line in full where it stands, a deleted one after the line that preceded it in `jd_raw.txt`; role-intake Phase 7; roster entry only)
+- `scripts/ingest/jd_normalize.py` (named `jd_form.py` until 2026-12-04; puts `jd.md` into consistent markdown form by fixed rules, words unchanged: `before-headings` cleans characters, rejoins wrapped lines, splits lines holding several parts, lists repeated lines, fixes obvious punctuation and lists likely headings (role-intake Phase 8); `after-headings` marks list items, sets blank lines and checks the result, requiring a marked heading unless `--no-headings` (Phase 10); roster entry only)
 - `scripts/jd_bar.py` (imported module: sets each JD part's Bar, exposure, working or blank, by rule from the `bar_*_words` lists in `config.yaml`; no caller since 2026-12-01; kept for the next split's parts; roster entry only)
 - `scripts/jd_demand.py` (imported module: sets each JD part's Demand by rule from the word lists `requirement_optional_words` and `requirement_preferred_headings` in `config.yaml`; no caller since 2026-12-01; kept for the next split's parts; roster entry only)
 - `scripts/jd_sentences.py` (role-extract Phase 1: breaks `jd.md` into numbered units, one per sentence or semicolon part, under their headings (only lines marked `## ` or `### ` by `jd_headings.py`, at the marked level), each with its `jd.md` line; writes `<scratch>/jd_sentences.md` as an outline, one `- <Unit ID> (L<line>) <text>` line per unit, marked units in an appendix when `jd_marks.py apply` rewrites it; roster entry only)
@@ -636,11 +636,11 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### scripts/ingest/jd_extract.py
 
-- **Purpose**: Extract job-description or role-communication text from a .txt/.md/.docx/.pdf file or an http(s) URL and write it to a file (`--out`), which role-intake Phase 4 passes to `assemble.py ingest` unchanged, so the text is never re-typed by the model.
+- **Purpose**: Extract job-description or role-communication text from a .txt/.md/.docx/.pdf file or an http(s) URL and write it to a file (`--out`), which role-intake Phase 5 passes to `role_intake_assemble.py ingest` unchanged, so the text is never re-typed by the model.
 - **Status**: Designed
 - **Inputs**: User input (path or URL); `--out` file path. Deps: python-docx, pypdf, requests, beautifulsoup4.
 - **Outputs**: The `--out` file; only its path and character count to stdout (the JD is not echoed); errors to stderr with exit 1 (fails loudly on empty extraction, writing nothing).
-- **Triggers**: Invoked by `role-intake` Phase 1.
+- **Triggers**: Invoked by `role-intake` Phases 1 and 3.
 - **Update Triggers**: When a new source type must be supported.
 
 #### scripts/app_id.py
@@ -649,7 +649,16 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Status**: Designed
 - **Inputs**: Config: `config.yaml` (applications path, APP-NNN scheme) via `scripts/_config.py`. Filesystem: the configured applications folder.
 - **Outputs**: Next APP-NNN to stdout; an empty marker file `.app_ids/APP-NNN` in the applications folder.
-- **Triggers**: Imported by `scripts/assemble.py folder` (role-intake Phase 3), which claims the ID and creates the folder in one call.
+- **Triggers**: Imported by `scripts/app_folder.py` (role-intake Phase 4), which claims the ID and creates the folder in one call.
+- **Update Triggers**: When the application folder naming convention changes.
+
+#### scripts/app_folder.py
+
+- **Purpose**: Set up a new application's identity in one call (`--company`, plus `--slug` for a company with no recorded slug): resolve the slug via `company_slug.py` (a new company stops for `--slug` before any ID is claimed), take the month from today, claim the APP-NNN via `app_id.py`, and create the folder. Split out of `assemble.py` 2026-12-04, since claiming an ID and creating a folder is not writing role-intake's files.
+- **Status**: Designed
+- **Inputs**: Args (`--company`, `--slug`). Config: `config.yaml` (applications path, `naming.application_stem`) via `scripts/_config.py`.
+- **Outputs**: The `personal/applications/<SLUG>_APP-NNN_YYYY-MM/` folder; the folder path, the APP-NNN and the slug to stdout, one per line.
+- **Triggers**: Invoked by `role-intake` Phase 4. Never on a resume.
 - **Update Triggers**: When the application folder naming convention changes.
 
 #### scripts/display/introduce.py
@@ -661,13 +670,13 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Triggers**: Invoked at Phase 0 of any skill with a yaml entry.
 - **Update Triggers**: When a new skill needs an intro (add a yaml entry).
 
-#### scripts/assemble.py
+#### scripts/role_intake_assemble.py
 
-- **Purpose**: Write role-intake's artifacts deterministically rather than by hand. Subcommands: `folder` (Phase 4; takes the company, resolves its slug via `company_slug.py` (a new company needs `--slug`, asked before any ID is claimed), takes the month from today, claims the APP-NNN via `app_id.py` and creates its folder in one call), `ingest` (Phase 4; `--folder`, `--title`, `--company`; saves the JD text unchanged as `jd_raw.txt` and copies it, still unchanged, to `jd.md`, plus `comms.md`, `jd.md` always headed by `**Role:**` and `**Company:**` lines, refuses a folder never created, then deletes its input files if they sit in `temp/`), `init` (Phase 10; `--folder`; reads the APP-NNN and month from the folder name; `--replace` rewrites the log, refused once research or a later section exists), `relabel` (a title, company or slug corrected in role-intake or role-research: rewrites the labels in place, keeps the APP-NNN, renames the folder on a slug change, refuses a folder later skills have written to; a slug change for a recorded company replaces its registry slug and is refused while another application uses the old one). Every write is section-scoped; `role_research_assemble.py` and `role_classify_assemble.py` import its section helpers.
+- **Purpose**: Write role-intake's artifacts deterministically rather than by hand. Writes into the folder `app_folder.py` created. Subcommands: `ingest` (Phase 4; `--folder`, `--title`, `--company`; saves the JD text unchanged as `jd_raw.txt` and copies it, still unchanged, to `jd.md`, plus `comms.md`, `jd.md` always headed by `**Role:**` and `**Company:**` lines, refuses a folder never created, then deletes its input files if they sit in `temp/`), `init` (Phase 10; `--folder`; reads the APP-NNN and month from the folder name; `--replace` rewrites the log, refused once research or a later section exists), `relabel` (a title, company or slug corrected in role-intake or role-research: rewrites the labels in place, keeps the APP-NNN, renames the folder on a slug change, refuses a folder later skills have written to; a slug change for a recorded company replaces its registry slug and is refused while another application uses the old one). Every write is section-scoped. The template and section helpers it uses (`skeleton`, `fill`, `replace_section`) live in `scripts/_util.py`, shared with the other assemble scripts.
 - **Status**: Designed
 - **Inputs**: Skill-passed args (company, title, dates, sources, paths) and the Phase 1 text files. Config: `config.yaml` (paths, filenames, naming patterns) via `scripts/_config.py`. Templates: `session_log.md` (read as the structure source).
-- **Outputs**: the `personal/applications/<SLUG>_APP-NNN_YYYY-MM/` folder and, inside it, `jd_raw.txt`, `jd.md`, `comms.md` and `session_log.md`. Paths echoed to stdout.
-- **Triggers**: Invoked by `role-intake` Phases 4 to 6, and `relabel` in Phase 8 and by `role-research`.
+- **Outputs**: inside the application folder, `jd_raw.txt`, `jd.md`, `comms.md` and `session_log.md`. Paths echoed to stdout.
+- **Triggers**: Invoked by `role-intake` Phases 5 and 11, and `relabel` in Phase 13 and by `role-research`.
 - **Update Triggers**: When `templates/session_log.md` changes shape; when the role-intake phase structure changes.
 
 #### scripts/session_log.py

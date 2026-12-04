@@ -332,7 +332,8 @@ career/
 │   ├── cv_rules_slice.py                # ALL rules plus one CV drafting step's sections
 │   ├── jd_rules_slice.py                # ALL rules plus one JD-processing step's sections
 │   ├── app_id.py, company_slug.py       # ID and slug allocation
-│   ├── assemble.py, session_log.py      # artifact assembly from templates
+│   ├── app_folder.py                    # new application folder (slug, ID, folder)
+│   ├── role_intake_assemble.py, session_log.py  # artifact assembly from templates
 │   ├── profile_slice.py                 # addressed slice extraction (no whole-doc loads)
 │   ├── retrieval_payload.py             # chunk the corpus for the scorer
 │   ├── retrieval_score_merge.py         # merge per-chunk scores

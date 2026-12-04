@@ -64,7 +64,7 @@ import _util
 # Template block extraction and token filling
 # The template defines three labeled sections (File shell, Round block,
 # Interviewer block), each carrying one fenced block. _block pulls the fence
-# under a named '## ' heading; _fill substitutes {{tokens}} strictly.
+# under a named '## ' heading; _util.fill substitutes {{tokens}} strictly.
 # ---------------------------------------------------------------------------
 
 def _block(template_text, section_heading):
@@ -80,24 +80,6 @@ def _block(template_text, section_heading):
     if not m:
         raise ValueError(f'no fenced block under "## {section_heading}" in template')
     return m.group(1)
-
-
-def _fill(skeleton, values):
-    """Substitute every {{token}} in a skeleton with its value.
-
-    Raises if any token is missing or any {{...}} remains after substitution -
-    a mismatch is a bug and would otherwise produce a half-filled file.
-    """
-    result = skeleton
-    for token, value in values.items():
-        placeholder = '{{' + token + '}}'
-        if placeholder not in result:
-            raise ValueError(f'token not found in skeleton: {placeholder}')
-        result = result.replace(placeholder, value)
-    leftover = re.findall(r'\{\{.*?\}\}', result)
-    if leftover:
-        raise ValueError(f'unfilled tokens remain: {leftover}')
-    return result
 
 
 def _load_template(repo_root, cfg):
@@ -147,7 +129,7 @@ def _render_interviewers(interviewers, interviewer_block):
     note space exists when names arrive late.
     """
     if not interviewers:
-        return _fill(interviewer_block, {'interviewer': 'TBD'})
+        return _util.fill(interviewer_block, {'interviewer': 'TBD'})
     parts = []
     for person in interviewers:
         name = (person.get('name') or '').strip()
@@ -155,7 +137,7 @@ def _render_interviewers(interviewers, interviewer_block):
         if not name:
             raise ValueError('interviewer entry missing name')
         label = f'{name} ({title})' if title else name
-        parts.append(_fill(interviewer_block, {'interviewer': label}))
+        parts.append(_util.fill(interviewer_block, {'interviewer': label}))
     return '\n\n'.join(parts)
 
 
@@ -291,7 +273,7 @@ def cmd_init(args, repo_root, cfg):
         raise ValueError(f'already exists, refusing to overwrite: {out_path} '
                          f'(use add-round to append a section)')
     template = _load_template(repo_root, cfg)
-    shell = _fill(_block(template, 'File shell'), {
+    shell = _util.fill(_block(template, 'File shell'), {
         'app_id': args.app_id,
         'company': args.company,
         'role': args.role,
@@ -335,7 +317,7 @@ def cmd_add_round(args, repo_root, cfg):
     number =str(_next_round_number(artifact))
 
     template = _load_template(repo_root, cfg)
-    section = _fill(_block(template, 'Round block'), {
+    section = _util.fill(_block(template, 'Round block'), {
         'number': number,
         'stage': payload['stage'],
         'date': payload['date'],

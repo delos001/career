@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-jd_form.py - put a job description's layout into consistent markdown form
+jd_normalize.py - put a job description into consistent markdown form (named jd_form.py until 2026-12-04)
 
 role-intake runs this on jd.md after the user has deleted the text that is not
 part of the posting (design_decisions.md jd-form-at-intake-2026-12). It fixes
@@ -9,29 +9,30 @@ and what it could not decide, for the user to settle in jd.md.
 
 Two runs, with role-intake's heading step between them:
 
-  before-headings   4 clean characters   (invisible or odd spaces, tabs, extra spaces)
-                    5 rejoin wrapped lines (ingest/jd_unwrap.py)
-                    6 split lines holding several parts (a heading, sentence or item)
-                    7 list repeated lines   (shown only)
-                    8 fix punctuation      (obvious fixes; unclear cases shown)
-  after-headings   10 mark list items '- ' and give a list's lead-in its colon
-                   11 one blank line between blocks
-                   12 check the result      (exit 1 on any finding)
+  before-headings   clean characters     (invisible or odd spaces, tabs, extra spaces)
+                    rejoin wrapped lines (ingest/jd_unwrap.py)
+                    split lines holding several parts (a heading, sentence or item)
+                    list repeated lines  (shown only)
+                    fix punctuation      (obvious fixes; unclear cases shown)
+  after-headings    mark list items '- ' and give a list's lead-in its colon
+                    one blank line between blocks
+                    check the result     (exit 1 on any finding)
 
 The order is decided in jd-form-at-intake-2026-12: characters are cleaned
 before anything matches on them; rejoining comes before bullets and heading
-marks, which would block it; blank lines are kept as clues until step 11.
+marks, which would block it; blank lines are kept as clues until the
+blank-line step.
 
 Every step checks that the words of the JD are unchanged (list markers aside)
 and refuses otherwise. jd.md's identity header (the lines up to '---') is left
 as it is. Without --write nothing is saved; with it, jd.md is rewritten and the
-full list of changes goes to <folder of jd.md>/scratch/jd_form_report.md.
+full list of changes goes to <folder of jd.md>/scratch/jd_normalize_report.md.
 
 Author    : Jason Delosh
 Created   : 2026-12-04
 Project   : career
-Usage     : python scripts/ingest/jd_form.py before-headings --jd <app_folder>/jd.md [--write]
-            python scripts/ingest/jd_form.py after-headings  --jd <app_folder>/jd.md [--write]
+Usage     : python scripts/ingest/jd_normalize.py before-headings --jd <app_folder>/jd.md [--write]
+            python scripts/ingest/jd_normalize.py after-headings  --jd <app_folder>/jd.md [--write]
 Depends   : scripts/_util.py, scripts/jd_sentences.py, scripts/ingest/jd_unwrap.py
 """
 
@@ -66,6 +67,12 @@ _MIDLINE_GLYPH_RE = re.compile(r'(?<=\S)\s*(?=[•●▪■◦►➢✓✔]\s*\S
 
 # Small words a title-like line may hold in lower case.
 _SMALL_WORDS = frozenset(('and', 'or', 'of', 'the', 'to', 'for', 'in', 'a', 'an', 'with', 'on', 'at', 'by'))
+# Step names, as the report and errors show them. The steps run in this order,
+# so the report lists them in this order too.
+CLEAN, REJOIN, SPLIT, REPEATS, PUNCTUATION = (
+    'clean characters', 'rejoin wrapped lines', 'split lines', 'repeated lines', 'fix punctuation')
+LISTS, BLANKS = 'mark list items', 'blank lines'
+
 # Words a list's lead-in line can end on when its colon is missing.
 _LEAD_IN_ENDS = ('including', 'include', 'includes', 'such as', 'following', 'as follows')
 
@@ -121,15 +128,15 @@ class Report:
 def _checked(step, before, after):
     """Return after; raise when a step changed the JD's words."""
     if _words('\n'.join(before)) != _words('\n'.join(after)):
-        raise ValueError(f'step {step} changed the words of the JD; nothing written')
+        raise ValueError(f'the {step} step changed the words of the JD; nothing written')
     return after
 
 
 # ---------------------------------------------------------------------------
-# Step 4 - clean characters
+# Clean characters
 # Spaces only: invisible characters go, odd spaces and tabs become plain
 # spaces, runs of spaces become one, lines are trimmed. Blank lines stay, since
-# step 5 reads them as paragraph ends. A run of spaces not after end
+# the rejoin step reads them as paragraph ends. A run of spaces not after end
 # punctuation may mark something lost in copying ('languages   CQL').
 # ---------------------------------------------------------------------------
 
@@ -138,41 +145,41 @@ def clean_characters(lines, report):
     for line in lines:
         new = _INVISIBLE_RE.sub('', line)
         if new != line:
-            report.count(4, 'invisible characters removed')
+            report.count(CLEAN, 'invisible characters removed')
         spaced = _ODD_SPACE_RE.sub(' ', new)
         if spaced != new:
-            report.count(4, 'tabs or odd spaces made plain')
+            report.count(CLEAN, 'tabs or odd spaces made plain')
         if re.search(r'[^\s.!?:] {2,}\S', spaced.strip()):
-            report.flag(4, spaced, 'several spaces in a row: a word or punctuation mark may be missing here')
+            report.flag(CLEAN, spaced, 'several spaces in a row: a word or punctuation mark may be missing here')
         tidy = re.sub(r' {2,}', ' ', spaced).strip()
         if tidy != spaced.strip():
-            report.count(4, 'runs of spaces made one')
+            report.count(CLEAN, 'runs of spaces made one')
         if spaced != spaced.strip():
-            report.count(4, 'lines trimmed')
+            report.count(CLEAN, 'lines trimmed')
         out.append(tidy)
-    return _checked(4, lines, out)
+    return _checked(CLEAN, lines, out)
 
 
 # ---------------------------------------------------------------------------
-# Step 5 - rejoin wrapped lines
+# Rejoin wrapped lines
 # ---------------------------------------------------------------------------
 
 def rejoin(lines, report):
     new_text, joined = jd_unwrap.unwrap('\n'.join(lines))
     out = new_text.split('\n')
     if joined:
-        report.count(5, 'wrapped lines rejoined', joined)
+        report.count(REJOIN, 'wrapped lines rejoined', joined)
         before = set(lines)
         for line in out:
             if line not in before:
-                report.change(5, f'rejoined: {line}')
+                report.change(REJOIN, f'rejoined: {line}')
     for _, prev, nxt in jd_unwrap.suspect_breaks(new_text):
-        report.flag(5, f'{prev} / {nxt}', 'may be one sentence broken across two lines; join them if so')
-    return _checked(5, lines, out)
+        report.flag(REJOIN, f'{prev} / {nxt}', 'may be one sentence broken across two lines; join them if so')
+    return _checked(REJOIN, lines, out)
 
 
 # ---------------------------------------------------------------------------
-# Step 6 - split lines holding several parts
+# Split lines holding several parts
 # a. end punctuation glued to the next word ('lifecycle.Compensation') gets a
 #    space, so rules b and c see the sentence end;
 # b. a heading-like phrase ending a line after a sentence ('...outcomes. Duties
@@ -230,14 +237,14 @@ def split_parts(lines, report):
     for line in lines:
         parts = _split_line(line)
         if len(parts) > 1 or parts[0] != line:
-            report.change(6, f'split: {line[:90]}' + (' ...' if len(line) > 90 else '')
+            report.change(SPLIT, f'split:{line[:90]}' + (' ...' if len(line) > 90 else '')
                           + ''.join(f'\n      -> {p[:90]}' for p in parts))
         out.extend(parts)
-    return _checked(6, lines, out)
+    return _checked(SPLIT, lines, out)
 
 
 # ---------------------------------------------------------------------------
-# Step 7 - list repeated lines
+# List repeated lines
 # Shown only: a repeat may be the posting's own (a list given twice) or a copy
 # mistake, and only the user can tell.
 # ---------------------------------------------------------------------------
@@ -251,12 +258,12 @@ def repeated_lines(lines, report):
             first.setdefault(key, line.strip())
     for key, n in seen.items():
         if n > 1 and len(key.split()) >= 2:
-            report.flag(7, first[key], f'appears {n} times; delete the extra copies if they are not in the posting')
+            report.flag(REPEATS, first[key], f'appears {n} times; delete the extra copies if they are not in the posting')
     return lines
 
 
 # ---------------------------------------------------------------------------
-# Step 8 - fix punctuation
+# Fix punctuation
 # Fixed: a doubled mark (',,' '..' but not '...'), ',.' to '.', a space before
 # , ; : . ? ! that ends a clause. Shown: a semicolon inside brackets (it would
 # split the bracket into two units), and brackets left open or closed alone.
@@ -280,17 +287,17 @@ def fix_punctuation(lines, report):
             for pattern, repl in _PUNCT_FIXES:
                 new = pattern.sub(repl, new)
         if new != line:
-            report.change(8, f'punctuation: {line[:90]}\n      -> {new[:90]}')
+            report.change(PUNCTUATION, f'punctuation:{line[:90]}\n      -> {new[:90]}')
         if re.search(r'\([^)]*;[^)]*\)', new):
-            report.flag(8, new, 'a semicolon inside brackets; change it to a comma if it only separates list words')
+            report.flag(PUNCTUATION, new, 'a semicolon inside brackets; change it to a comma if it only separates list words')
         if new.count('(') != new.count(')'):
-            report.flag(8, new, 'a bracket is opened or closed without its partner')
+            report.flag(PUNCTUATION, new, 'a bracket is opened or closed without its partner')
         out.append(new)
-    return _checked(8, lines, out)
+    return _checked(PUNCTUATION, lines, out)
 
 
 # ---------------------------------------------------------------------------
-# Step 10 - mark list items
+# Mark list items
 # Every bullet style becomes '- '. Items are told from paragraphs by shape, not
 # by blank lines, which postings use either way (Medable separates every item;
 # Uniquity separates nothing): a line of two or more sentences is a paragraph;
@@ -319,13 +326,13 @@ def mark_lists(lines, report):
     for i, line in enumerate(out):
         if line.strip() and not _is_heading(line) and _MARKER_RE.match(line) and not line.startswith('- '):
             out[i] = '- ' + _item_text(line)
-            report.count(10, 'bullets made "- "')
+            report.count(LISTS, 'bullets made "- "')
     filled = [i for i, line in enumerate(out) if line.strip()]
     # A lead-in missing its colon, when the next line is text, not a heading.
     for k, i in enumerate(filled[:-1]):
         nxt = out[filled[k + 1]]
         if not _is_heading(out[i]) and _needs_colon(out[i]) and not _is_heading(nxt):
-            report.change(10, f'colon added to lead-in: {out[i][:90]}')
+            report.change(LISTS, f'colon added to lead-in: {out[i][:90]}')
             out[i] = out[i].rstrip() + ':'
     # Runs of one-sentence lines, blank lines ignored.
     runs, cur = [], []
@@ -345,12 +352,12 @@ def mark_lists(lines, report):
         for i in run:
             if not _is_item(out[i]):
                 out[i] = '- ' + out[i]
-                report.count(10, 'lines made list items')
-    return _checked(10, lines, out)
+                report.count(LISTS, 'lines made list items')
+    return _checked(LISTS, lines, out)
 
 
 # ---------------------------------------------------------------------------
-# Step 11 - one blank line between blocks
+# One blank line between blocks
 # A block is a heading, a paragraph line, or a list (a lead-in with its items,
 # or items alone). Markdown joins lines that touch into one paragraph, so every
 # line that is not a list item stands alone between blank lines.
@@ -371,16 +378,19 @@ def space_blocks(lines, report):
             out.append('')
         out.append(line)
     if out != lines:
-        report.count(11, 'blank lines set')
-    return _checked(11, lines, out)
+        report.count(BLANKS, 'blank lines set')
+    return _checked(BLANKS, lines, out)
 
 
 # ---------------------------------------------------------------------------
-# Step 12 - check the result
+# Check the result
 # ---------------------------------------------------------------------------
 
-def check(lines):
-    """Return [(line number in the body, why)] for anything not in the agreed form."""
+def check(lines, need_heading=True):
+    """Return [(line number in the body, why)] for anything not in the agreed form.
+
+    need_heading is False when the user confirmed the posting has no headings.
+    """
     found = []
     for n, line in enumerate(lines, start=1):
         if _INVISIBLE_RE.search(line) or _ODD_SPACE_RE.search(line):
@@ -399,7 +409,7 @@ def check(lines):
             found.append((n, 'touches the line above, so markdown would join them'))
     if lines and (not lines[0].strip() or not lines[-1].strip()):
         found.append((1, 'blank line at the start or end'))
-    if not any(_is_heading(l) for l in lines):
+    if need_heading and not any(_is_heading(l) for l in lines):
         found.append((1, 'no heading is marked'))
     return found
 
@@ -436,7 +446,7 @@ BEFORE = (clean_characters, rejoin, split_parts, repeated_lines, fix_punctuation
 AFTER = (mark_lists, space_blocks)
 
 
-def run(text, stage):
+def run(text, stage, need_heading=True):
     """Return (new jd.md text, Report, check findings). Raises ValueError if a step changed words."""
     lines = text.split('\n')
     start = jd_sentences._body_start(lines)
@@ -448,7 +458,7 @@ def run(text, stage):
     report = Report()
     for step in (BEFORE if stage == 'before-headings' else AFTER):
         body = step(body, report)
-    findings = check(body) if stage == 'after-headings' else []
+    findings = check(body, need_heading) if stage == 'after-headings' else []
     head_text = '\n'.join(head)
     if head and head_text.strip():
         # The identity header ends '---'; one blank line, then the JD.
@@ -460,10 +470,14 @@ def run(text, stage):
 
 
 def _line_of(text, snippet):
-    """1-based line in text holding snippet (or the first part of it), or '?'."""
-    probe = snippet.split(' / ')[0][:60]
+    """1-based line in text holding snippet (or the first part of it), or '?'.
+
+    Spaces are collapsed on both sides: a flagged line can be recorded before
+    its run of spaces is made one, while the text searched has it made one.
+    """
+    probe = re.sub(r'\s+', ' ', snippet.split(' / ')[0]).strip()[:60]
     for n, line in enumerate(text.split('\n'), start=1):
-        if probe and probe in line:
+        if probe and probe in re.sub(r'\s+', ' ', line):
             return n
     return '?'
 
@@ -472,10 +486,10 @@ def render(report, new_text, findings):
     out = []
     if report.counts:
         out.append('Small changes:')
-        out += [f'  step {s}: {kind}: {n}' for (s, kind), n in sorted(report.counts.items())]
+        out += [f'  {s}: {kind}: {n}' for (s, kind), n in report.counts.items()]
     if report.changes:
         out.append('Changes:')
-        out += [f'  step {s}: {t}' for s, t in report.changes]
+        out += [f'  {s}: {t}' for s, t in report.changes]
     if report.flags:
         out.append('For you to check in jd.md:')
         out += [f'  L{_line_of(new_text, line)}: {why}\n      {line[:120]}' for _, line, why in report.flags]
@@ -493,13 +507,15 @@ def main():
     parser.add_argument('stage', choices=('before-headings', 'after-headings'))
     parser.add_argument('--jd', required=True, help='absolute path to jd.md')
     parser.add_argument('--write', action='store_true', help='save jd.md and the report; without it, only show')
+    parser.add_argument('--no-headings', action='store_true',
+                        help='after-headings only: the user confirmed the posting has no headings, so none is required')
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding='utf-8')
     if not os.path.isfile(args.jd):
         print(f'Error: {args.jd} not found', file=sys.stderr)
         return 1
     try:
-        new_text, report, findings = run(_util.read(args.jd), args.stage)
+        new_text, report, findings = run(_util.read(args.jd), args.stage, not args.no_headings)
     except ValueError as e:
         print(f'Error: {e}', file=sys.stderr)
         return 1
@@ -507,8 +523,8 @@ def main():
     print(text)
     if args.write:
         _util.write(args.jd, new_text)
-        report_path = os.path.join(os.path.dirname(args.jd), 'scratch', 'jd_form_report.md')
-        _util.write(report_path, f'# jd_form {args.stage}\n\n```\n{text}\n```\n')
+        report_path = os.path.join(os.path.dirname(args.jd), 'scratch', 'jd_normalize_report.md')
+        _util.write(report_path, f'# jd_normalize {args.stage}\n\n```\n{text}\n```\n')
     return 1 if findings else 0
 
 

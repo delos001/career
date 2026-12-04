@@ -1,23 +1,19 @@
 #!/usr/bin/env python3
 """
-assemble.py - role-intake artifact assembler
+role_intake_assemble.py - role-intake artifact assembler (named assemble.py until 2026-12-04)
 
-Writes what the role-intake skill produces - the application folder, jd.md /
-comms.md, and the session log - so the skill does mechanical file-writing
-through a deterministic tool instead of by hand. One subcommand per write point:
+Writes what the role-intake skill produces - jd_raw.txt, jd.md, comms.md and
+the session log - into the application folder that app_folder.py created, so
+the skill does mechanical file-writing through a deterministic tool instead of
+by hand. One subcommand per write point:
 
-  folder    Phase 3 - resolve the company's slug (company_slug.py; a new
-            company needs --slug, asked for before any ID is claimed), take the
-            month from today, claim the next APP-NNN (app_id.py) and create its
-            folder; print the folder path, the ID, then the slug. Never run on a
-            resume: the folder already exists.
-  ingest    Phase 4 - save the JD text unchanged as jd_raw.txt and copy it,
+  ingest    Phase 5 - save the JD text unchanged as jd_raw.txt and copy it,
             still unchanged, to jd.md (plus comms.md if supplied), headed by
             the confirmed title and company. Layout fixes come later, after the
-            user's deletions (ingest/jd_form.py). Refuses a folder that was never
+            user's deletions (ingest/jd_normalize.py). Refuses a folder that was never
             created. Deletes its input files once saved, but only those inside
-            temp/ (Phase 1's working files).
-  init      Phase 10 - write the initial session log (metadata filled in, the
+            temp/ (the working files of Phases 1 and 3).
+  init      Phase 11 - write the initial session log (metadata filled in, the
             research date and axis sections marked pending) into the folder.
             --replace rewrites it, refused once research or a later section
             exists.
@@ -26,8 +22,7 @@ through a deterministic tool instead of by hand. One subcommand per write point:
             role-intake and role-research.
 
 research.md is written by the role-research skill (role_research_assemble.py)
-and the pending sections by role-classify (role_classify_assemble.py); both
-import this file's section helpers.
+and the pending sections by role-classify (role_classify_assemble.py).
 
 Nothing repo-dependent is hardcoded here. Folder locations, filenames, and naming
 patterns come from config.yaml (via _config); the artifact structures come from
@@ -38,10 +33,9 @@ re-runs and sections added by downstream skills are not clobbered.
 Author    : Jason Delosh
 Created   : 2026-05-14
 Project   : career
-Usage     : python scripts/assemble.py folder   --company ... [--slug ...]
-            python scripts/assemble.py ingest   --folder ... --jd-text-file ... --title ... --company ... [--comms-text-file ...]
-            python scripts/assemble.py init     --folder ... --company ... --role ... [--level ...] [--industry ...] --start-date ... --jd-source ... [--comms-source ...] [--replace]
-            python scripts/assemble.py relabel  --folder ... [--company ... [--slug ...]] [--role ...]
+Usage     : python scripts/role_intake_assemble.py ingest  --folder ... --jd-text-file ... --title ... --company ... [--comms-text-file ...]
+            python scripts/role_intake_assemble.py init     --folder ... --company ... --role ... [--level ...] [--industry ...] --start-date ... --jd-source ... [--comms-source ...] [--replace]
+            python scripts/role_intake_assemble.py relabel  --folder ... [--company ... [--slug ...]] [--role ...]
 Depends   : pyyaml (via _config)
 """
 
@@ -52,89 +46,20 @@ import sys
 
 import _config
 import _util
-import app_id
 import company_slug
 
 
 # ---------------------------------------------------------------------------
 # Shared helpers
-# Small utilities used by more than one subcommand: pulling the skeleton out
-# of a template, substituting {{tokens}}, and replacing a single Markdown
-# section in place. UTF-8 read/write live in scripts/_util.py.
+# Template filling and section replacement live in scripts/_util.py.
 # ---------------------------------------------------------------------------
-
-def _skeleton(templates_dir, template_name):
-    """Return the skeleton block from a template file in the templates folder.
-
-    Each template documents its artifact in prose and carries the actual skeleton
-    inside the first fenced code block. This pulls out the text between the first
-    pair of triple-backtick fences.
-    """
-    text = _util.read(os.path.join(templates_dir, template_name))
-    # Regex: capture everything between the first ``` fence and the next one.
-    # re.DOTALL lets '.' span newlines so the whole block is captured.
-    m = re.search(r'```\n(.*?)\n```', text, re.DOTALL)
-    if not m:
-        raise ValueError(f'no fenced skeleton found in template: {template_name}')
-    return m.group(1)
-
-
-def _fill(skeleton, values):
-    """Substitute every {{token}} in a skeleton with its value.
-
-    'values' maps token name -> replacement text. Every token in the skeleton
-    must be supplied, and no {{...}} may remain afterwards - a mismatch is a bug,
-    so it raises rather than writing a half-filled file.
-    """
-    result = skeleton
-    for token, value in values.items():
-        placeholder = '{{' + token + '}}'
-        if placeholder not in result:
-            raise ValueError(f'token not found in skeleton: {placeholder}')
-        result = result.replace(placeholder, value)
-    # Any {{...}} left over means the caller missed a token.
-    leftover = re.findall(r'\{\{.*?\}\}', result)
-    if leftover:
-        raise ValueError(f'unfilled tokens remain: {leftover}')
-    return result
-
-
-def _replace_section(text, heading, new_section):
-    """Replace one Markdown '## heading' section in text with new_section.
-
-    Finds the line '## <heading>' and replaces from there up to (but not
-    including) the next '## ' heading, or end of file if it is the last section.
-    This keeps every write section-scoped: other sections - including any a
-    downstream skill added - are untouched. Raises if the heading is absent.
-    """
-    # Regex: match the '## heading' line and everything after it, lazily, up to
-    # the next '## ' line or the end of the string.
-    pattern = re.compile(
-        r'^##[ ]' + re.escape(heading) + r'[ \t]*\n.*?(?=^##[ ]|\Z)',
-        re.DOTALL | re.MULTILINE,
-    )
-    if not pattern.search(text):
-        raise ValueError(f'section not found: ## {heading}')
-    # Normalise to one trailing blank line so sections stay visually separated.
-    # Replacement via lambda so a section holding a backslash (a Windows path)
-    # is not read as a regex replacement template.
-    replacement = new_section.rstrip() + '\n\n'
-    return pattern.sub(lambda _m: replacement, text)
-
-
-def _app_folder(args, repo_root, cfg):
-    """Return the application folder path named by slug, APP-NNN, and month."""
-    stem = cfg['naming']['application_stem'].format(
-        slug=args.slug.lower(), app_id=args.app_id, ym=args.ym)
-    return os.path.join(repo_root, cfg['paths']['applications'], stem)
-
 
 def _existing_folder(folder):
     """Return an application folder's absolute path; raise if it was never created."""
     folder = os.path.abspath(folder)
     if not os.path.isdir(folder):
         raise FileNotFoundError(
-            f'application folder not found (run the folder step first): {folder}')
+            f'application folder not found (run app_folder.py first): {folder}')
     return folder
 
 
@@ -152,35 +77,12 @@ def _stem_ids(folder, cfg):
 
 
 # ---------------------------------------------------------------------------
-# Subcommand: folder  (role-intake Phase 3)
-# Claims the next APP-NNN and creates its application folder in one call, so the
-# ID never exists only in the conversation and nothing later creates the folder
-# as a side effect. Every call is a new application; a resume finds its folder
-# with paths.py and never runs this.
-# ---------------------------------------------------------------------------
-
-def cmd_folder(args, repo_root, cfg):
-    # Slug first: a new company with no --slug stops here, before an ID is claimed.
-    args.slug, is_new = company_slug.choose(repo_root, cfg, args.company, args.slug)
-    if is_new:
-        company_slug.record(repo_root, cfg, args.company, args.slug)
-    args.ym = _util.today_iso()[:7]
-    args.app_id = app_id.claim_app_id()
-    app_folder = _app_folder(args, repo_root, cfg)
-    # A fresh claim cannot have a folder yet; one existing means something is wrong.
-    os.makedirs(app_folder, exist_ok=False)
-    print(app_folder)
-    print(args.app_id)
-    print(args.slug)
-
-
-# ---------------------------------------------------------------------------
-# Subcommand: ingest  (role-intake Phase 4)
+# Subcommand: ingest  (role-intake Phase 5)
 # Writes the JD (and comms if present) into the application folder. Run this
 # before 'init' so raw inputs are persisted before the session log is written -
 # if the session closes between the two calls the inputs survive and the run
 # can be resumed from the session-log step. The folder must already exist:
-# a missing one means the folder step was skipped.
+# a missing one means app_folder.py was skipped.
 # ---------------------------------------------------------------------------
 
 def cmd_ingest(args, repo_root, cfg):
@@ -209,7 +111,7 @@ def cmd_ingest(args, repo_root, cfg):
         comms_path = os.path.join(app_folder, comms_file_name)
         _util.write(comms_path, _util.read(args.comms_text_file))
 
-    # The inputs are Phase 1's working files; once saved they have no further
+    # The inputs are the working files of Phases 1 and 3; once saved they have no further
     # use. Only files inside temp/ are removed, so a file passed from anywhere
     # else is never deleted.
     temp_dir = os.path.abspath(os.path.join(repo_root, cfg['paths']['temp'])) + os.sep
@@ -225,7 +127,7 @@ def cmd_ingest(args, repo_root, cfg):
 
 
 # ---------------------------------------------------------------------------
-# Subcommand: init  (role-intake Phase 10)
+# Subcommand: init  (role-intake Phase 11)
 # Writes the initial session log into an already-existing application folder.
 # Run after 'ingest'. JD and comms are already on disk; this step only needs
 # their canonical paths (for the session log) plus the confirmed metadata.
@@ -271,8 +173,8 @@ def cmd_init(args, repo_root, cfg):
     comms_source_value = args.comms_source or ''
 
     templates_dir = os.path.join(repo_root, cfg['paths']['templates'])
-    skeleton = _skeleton(templates_dir, cfg['filenames']['session_log_template'])
-    body = _fill(skeleton, {
+    skeleton = _util.skeleton(templates_dir, cfg['filenames']['session_log_template'])
+    body = _util.fill(skeleton, {
         'company': args.company,
         'role': args.role,
         'ym': ym,
@@ -340,7 +242,7 @@ def cmd_relabel(args, repo_root, cfg):
         raise FileNotFoundError(f'application folder not found: {folder}')
 
     # Only role-intake's and role-research's files may be present.
-    own = {fn['jd_file'], fn['comms_file'], fn['session_log_file'], fn['research_file'],
+    own = {fn['jd_file'], fn['jd_raw_file'], fn['comms_file'], fn['session_log_file'], fn['research_file'],
            fn['scratch_subdir']}
     later = sorted(set(os.listdir(folder)) - own)
     if later:
@@ -433,15 +335,8 @@ def main():
     parser = argparse.ArgumentParser(description='role-intake artifact assembler')
     sub = parser.add_subparsers(dest='command', required=True)
 
-    p_folder = sub.add_parser('folder', help='Phase 4: claim the next APP-NNN and create its folder; '
-                                             'prints the folder path, the APP-NNN, then the slug')
-    p_folder.add_argument('--company', required=True, help='the confirmed company name')
-    p_folder.add_argument('--slug', default=None,
-                          help='only for a company with no recorded slug; recorded for reuse')
-    p_folder.set_defaults(func=cmd_folder)
-
     p_ingest = sub.add_parser('ingest', help='Phase 5: write JD + comms into the application folder')
-    p_ingest.add_argument('--folder', required=True, help='the application folder printed by the folder step')
+    p_ingest.add_argument('--folder', required=True, help='the application folder printed by app_folder.py')
     p_ingest.add_argument('--jd-text-file', required=True,
                           help='path to a file holding the extracted JD text')
     p_ingest.add_argument('--comms-text-file', default=None,
@@ -452,7 +347,7 @@ def main():
                           help='confirmed company; written as the jd.md Company header line')
     p_ingest.set_defaults(func=cmd_ingest)
 
-    p_init = sub.add_parser('init', help='Phase 6: write initial session log (run after ingest); '
+    p_init = sub.add_parser('init', help='Phase 11: write initial session log (run after ingest); '
                                          'the APP-NNN and month come from the folder name')
     p_init.add_argument('--folder', required=True, help='the application folder')
     p_init.add_argument('--company', required=True)

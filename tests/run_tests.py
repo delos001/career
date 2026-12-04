@@ -1944,8 +1944,8 @@ def test_application_folder_is_created_on_purpose():
     """Shipped 2026-11-16: the application folder was never created by a step of
     its own; the first scratch write made it as a side effect, before ingest. And
     the APP-NNN, claimed several steps earlier, lived only in the conversation
-    until then, kept from a second claim by an instruction. Now `assemble.py
-    folder` claims the ID and creates the folder in one call, and ingest refuses
+    until then, kept from a second claim by an instruction. Now `app_folder.py`
+    claims the ID and creates the folder in one call, and ingest refuses
     a folder that was never created.
     """
     import company_slug
@@ -1955,25 +1955,25 @@ def test_application_folder_is_created_on_purpose():
     claimed = lambda: len(os.listdir(claims)) if os.path.isdir(claims) else 0
     jd = write_block('jd.txt', 'Director, Data Operations at Halloway Labs.\n')
     missing = os.path.join(RUN_DIR, 'applications', f'halloway_APP-009_{ym}')
-    code, out = run('assemble.py', 'ingest', '--folder', missing, '--jd-text-file', jd, *JD_IDENT)
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', missing, '--jd-text-file', jd, *JD_IDENT)
     assert code != 0 and 'folder' in out, f'ingest ran with no application folder:\n{out}'
 
     # A company with no recorded slug stops before any ID is claimed.
     before = claimed()
-    code, out = run('assemble.py', 'folder', '--company', 'Halloway Labs')
+    code, out = run('app_folder.py', '--company', 'Halloway Labs')
     assert code != 0 and '--slug' in out, f'a new company ran with no slug:\n{out}'
-    assert claimed() == before, 'a stopped folder step still claimed an ID'
+    assert claimed() == before, 'a stopped app_folder.py still claimed an ID'
 
-    code, out = run('assemble.py', 'folder', '--company', 'Halloway Labs', '--slug', 'halloway')
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
     assert code == 0, out
     folder, app_id, slug = out.splitlines()[:3]
     assert re.fullmatch(r'APP-\d{3}', app_id) and slug == 'halloway', out
     assert os.path.isdir(folder) and folder.endswith(f'halloway_{app_id}_{ym}'), out
     assert company_slug.lookup(root, cfg, 'Halloway Labs') == 'halloway', 'the new slug was not recorded'
-    code, out = run('assemble.py', 'ingest', '--folder', folder, '--jd-text-file', jd, *JD_IDENT)
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file', jd, *JD_IDENT)
     assert code == 0 and os.path.isfile(os.path.join(folder, 'jd.md')), out
     # init reads the APP-NNN and month from the folder name, not from the caller.
-    code, out = run('assemble.py', 'init', '--folder', folder, '--company', 'Halloway Labs',
+    code, out = run('role_intake_assemble.py', 'init', '--folder', folder, '--company', 'Halloway Labs',
                     '--role', 'Director, Data Operations', '--start-date', '2026-02-03',
                     '--jd-source', 'pasted')
     assert code == 0, out
@@ -1982,7 +1982,7 @@ def test_application_folder_is_created_on_purpose():
         f'# Session Log: Halloway Labs | Director, Data Operations | {ym}'), log
 
     # A known company reuses its slug; each call is a new application.
-    code, out = run('assemble.py', 'folder', '--company', 'halloway labs')
+    code, out = run('app_folder.py', '--company', 'halloway labs')
     assert code == 0, out
     assert out.splitlines()[1] != app_id and out.splitlines()[2] == 'halloway', out
     assert os.path.isdir(out.splitlines()[0]), out
@@ -1993,20 +1993,20 @@ def test_role_intake_checks_its_own_handoff():
     nothing checking its folder, jd.md or session log. role_intake_qc.py now
     checks them before the user reviews the paths.
     """
-    code, out = run('assemble.py', 'folder', '--company', 'Halloway Labs', '--slug', 'halloway')
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
     assert code == 0, out
     folder = out.splitlines()[0]
     jd = write_block('jd.txt', 'Director, Data Operations at Halloway Labs.\n')
-    code, out = run('assemble.py', 'ingest', '--folder', folder, '--jd-text-file', jd, *JD_IDENT)
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file', jd, *JD_IDENT)
     assert code == 0, out
     # The source records where the JD came from. Its copy in the application
     # folder is already named by 'JD file:', and a folder path goes stale when
     # relabel renames the folder (APP-029, 2026-11-17).
-    code, out = run('assemble.py', 'init', '--folder', folder, '--company', 'Halloway Labs',
+    code, out = run('role_intake_assemble.py', 'init', '--folder', folder, '--company', 'Halloway Labs',
                     '--role', 'Director, Data Operations', '--start-date', '2026-02-03',
                     '--jd-source', os.path.join(folder, 'jd.md'))
     assert code != 0 and 'came from' in out, f'init recorded the folder copy as the JD source:\n{out}'
-    code, out = run('assemble.py', 'init', '--folder', folder, '--company', 'Halloway Labs',
+    code, out = run('role_intake_assemble.py', 'init', '--folder', folder, '--company', 'Halloway Labs',
                     '--role', 'Director, Data Operations', '--start-date', '2026-02-03',
                     '--jd-source', 'pasted')
     assert code == 0, out
@@ -2024,7 +2024,7 @@ def test_role_intake_checks_its_own_handoff():
 
     # A wrong session log is rewritten with --replace while role-intake still owns
     # it; once research exists, replacing it would drop later work.
-    init = ('assemble.py', 'init', '--folder', folder, '--company', 'Halloway Labs',
+    init = ('role_intake_assemble.py', 'init', '--folder', folder, '--company', 'Halloway Labs',
             '--role', 'Director, Data Operations', '--start-date', '2026-02-03',
             '--jd-source', 'https://example.com/jd')
     code, out = run(*init)
@@ -2052,8 +2052,8 @@ def test_role_intake_checks_its_own_handoff():
     # 2026-11-24: reordered to after ingest, so headings are always marked on
     # jd.md itself, and before the session log, so a resume reruns them.
     headings = phase_of('jd_headings.py', '--write', 'Reply with corrections or "confirmed"')
-    ingest = phase_of('assemble.py ingest')
-    init = phase_of('assemble.py init')
+    ingest = phase_of('role_intake_assemble.py ingest')
+    init = phase_of('role_intake_assemble.py init')
     assert None not in (headings, ingest, init) and ingest < headings < init, \
         'role-intake does not confirm the JD headings after ingest and before the session log'
     # Within the phase, the user confirms before the write ('--write' also
@@ -2087,10 +2087,10 @@ def test_jd_reaches_disk_without_being_retyped():
     code, printed = run(os.path.join('ingest', 'jd_extract.py'), empty, '--out', out + '.empty')
     assert code != 0 and not os.path.exists(out + '.empty'), f'an empty extraction was written:\n{printed}'
 
-    code, printed = run('assemble.py', 'folder', '--company', 'Halloway Labs', '--slug', 'halloway')
+    code, printed = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
     assert code == 0, printed
     folder = printed.splitlines()[0]
-    code, printed = run('assemble.py', 'ingest', '--folder', folder, '--jd-text-file', out, *JD_IDENT)
+    code, printed = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file', out, *JD_IDENT)
     assert code == 0, printed
     jd_body = _util.read(os.path.join(folder, 'jd.md')).partition('\n\n---\n\n')[2]
     assert jd_body == _util.read(out), 'jd.md is not the extracted text'
@@ -2100,7 +2100,7 @@ def test_jd_reaches_disk_without_being_retyped():
     # user deletes non-posting text before any layout fix (jd-form-at-intake-2026-12).
     wrapped = write_block('wrapped_jd.txt', 'Leads the work across\nmany teams. Owns the\nbudget.\n'
                                             'Partners with\nClinical teams.\n\nlowercase after a blank.\n')
-    code, printed = run('assemble.py', 'ingest', '--folder', folder, '--jd-text-file', wrapped, *JD_IDENT)
+    code, printed = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file', wrapped, *JD_IDENT)
     assert code == 0, printed
     jd_body = _util.read(os.path.join(folder, 'jd.md')).partition('\n\n---\n\n')[2]
     assert jd_body == _util.read(wrapped), f'ingest changed the JD text:\n{jd_body}'
@@ -2111,18 +2111,18 @@ def test_jd_reaches_disk_without_being_retyped():
     raw_path = os.path.join(folder, 'jd_raw.txt')
     assert _util.read(raw_path) == _util.read(wrapped), 'jd_raw.txt is not the ingested text unchanged'
     built = _util.read(os.path.join(folder, 'jd.md'))
-    code, printed = run('assemble.py', 'ingest', '--folder', folder, '--jd-text-file', raw_path, *JD_IDENT)
+    code, printed = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file', raw_path, *JD_IDENT)
     assert code == 0, printed
     assert _util.read(os.path.join(folder, 'jd.md')) == built, 'jd.md rebuilt from jd_raw.txt differs'
     assert _util.read(raw_path) == _util.read(wrapped), 're-ingesting from jd_raw.txt changed it'
 
-    # An input file in temp/ is deleted once saved, so Phase 1 files do not pile up.
+    # An input file in temp/ is deleted once saved, so Phase 1 and 3 files do not pile up.
     root, cfg = _config.load()
     staged = os.path.join(root, cfg['paths']['temp'], 'intake', 'run_tests_jd.txt')
     try:
         _util.write(staged, _util.read(out))
         os.remove(os.path.join(folder, 'jd.md'))
-        code, printed = run('assemble.py', 'ingest', '--folder', folder, '--jd-text-file', staged, *JD_IDENT)
+        code, printed = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file', staged, *JD_IDENT)
         assert code == 0, printed
         assert os.path.isfile(os.path.join(folder, 'jd.md')), 'jd.md not written'
         assert not os.path.exists(staged), 'the temp input file was left behind'
@@ -2197,7 +2197,8 @@ def test_jd_headings_go_on_their_own_lines_with_words_unchanged():
 
     # 2026-11-24: --add inserts a heading the posting lacks, tagged '[added]',
     # so text with no heading (pay) is not filed under the heading above it.
-    # It is refused once the session log exists, since it shifts line numbers.
+    # It shifts line numbers, so it is refused once role-research has written
+    # research.md; role-intake's own corrections after the session log still add.
     import jd_sentences
     add_dir = os.path.join(RUN_DIR, 'add_heading')
     paid = os.path.join(add_dir, 'jd.md')
@@ -2212,7 +2213,10 @@ def test_jd_headings_go_on_their_own_lines_with_words_unchanged():
     assert code != 0 and 'already added' in printed, f'a heading was added twice:\n{printed}'
     _util.write(os.path.join(add_dir, 'session_log.md'), '# log\n')
     code, printed = run(script, paid, '--add', 'Benefits', '4')
-    assert code != 0 and 'refused' in printed, f'--add ran after the session log existed:\n{printed}'
+    assert code == 0, f'--add was refused with only the session log there:\n{printed}'
+    _util.write(os.path.join(add_dir, 'research.md'), '# Research\n')
+    code, printed = run(script, paid, '--add', 'Benefits', '4')
+    assert code != 0 and 'refused' in printed, f'--add ran after research.md existed:\n{printed}'
 
     # On jd.md the identity header written by ingest is not searched (review of
     # #93): a missed heading named "Company" must not cut '**Company:** ...'.
@@ -2584,7 +2588,7 @@ def test_ingest_always_writes_the_identity_header():
     varied by application, and relabel could not correct a line that was never
     written. ingest now always writes both lines.
     """
-    code, out = run('assemble.py', 'folder', '--company', 'Halloway Labs', '--slug', 'halloway')
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
     assert code == 0, out
     folder = out.splitlines()[0]
     jd_md = os.path.join(folder, 'jd.md')
@@ -2593,7 +2597,7 @@ def test_ingest_always_writes_the_identity_header():
     for name, text in (('named.txt', 'Director, Data Operations\nHALLOWAY LABS is hiring.\n'),
                        ('unnamed.txt', 'We are hiring.\n')):
         jd_file = write_block(name, text)
-        code, out = run('assemble.py', 'ingest', '--folder', folder, '--jd-text-file', jd_file, *JD_IDENT)
+        code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file', jd_file, *JD_IDENT)
         assert code == 0, out
         assert _util.read(jd_md) == header + text, f'{name}:\n{_util.read(jd_md)}'
 
@@ -2604,11 +2608,11 @@ def test_jd_removed_lists_every_deleted_or_shortened_line():
     no longer there, so a needed line can be put back. A shortened line counts
     as removed; blank lines, spacing and the identity header do not.
     """
-    code, out = run('assemble.py', 'folder', '--company', 'Halloway Labs', '--slug', 'halloway')
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
     assert code == 0, out
     folder = out.splitlines()[0]
     raw = 'Apply now\nAbout us\nWe make medicines for rare diseases.\n\nSave job\nLeads the data team.\nJane Roe\n'
-    code, out = run('assemble.py', 'ingest', '--folder', folder, '--jd-text-file', write_block('r.txt', raw),
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file', write_block('r.txt', raw),
                     *JD_IDENT)
     assert code == 0, out
     jd_md = os.path.join(folder, 'jd.md')
@@ -2620,15 +2624,43 @@ def test_jd_removed_lists_every_deleted_or_shortened_line():
                                     '  L5: Save job', '  L7: Jane Roe'], out
 
 
-def test_jd_form_puts_every_kind_of_layout_problem_into_form():
-    """Shipped 2026-12-04 (jd-form-at-intake-2026-12): jd_form.py fixes a JD's
+def test_jd_removed_puts_chosen_lines_back_in_place():
+    """Shipped 2026-12-04: the user only says which removed lines go back, and
+    jd_removed.py --restore puts them there. A shortened line gets its whole
+    text back in place; a deleted line goes right after the line that came
+    before it in jd_raw.txt, or first when nothing did. A line still in jd.md
+    is refused.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    raw = 'Apply now\nAbout us\nWe make medicines for rare diseases.\n\nSave job\nLeads the data team.\nJane Roe\n'
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', raw), *JD_IDENT)
+    assert code == 0, out
+    jd_md = os.path.join(folder, 'jd.md')
+    header = _util.read(jd_md).partition('---\n\n')[0] + '---\n\n'
+    _util.write(jd_md, header + 'About us\n  We make medicines.\n\n\nLeads the data team.  \n')
+    script = os.path.join('ingest', 'jd_removed.py')
+    code, out = run(script, '--folder', folder, '--restore', 'L2')
+    assert code != 0 and 'L2' in out, f'a line still in jd.md was restored:\n{out}'
+    code, out = run(script, '--folder', folder, '--restore', 'L1', 'L3', '5')
+    assert code == 0, out
+    assert _util.read(jd_md) == header + ('Apply now\nAbout us\nWe make medicines for rare diseases.\nSave job'
+                                          '\n\n\nLeads the data team.  \n'), _util.read(jd_md)
+    code, out = run(script, '--folder', folder)
+    assert out.splitlines()[1:] == ['  L7: Jane Roe'], out
+
+
+def test_jd_normalize_puts_every_kind_of_layout_problem_into_form():
+    """Shipped 2026-12-04 (jd-form-at-intake-2026-12): jd_normalize.py fixes a JD's
     layout by fixed rules in the agreed order, never its words, and shows what
     it cannot decide. One invented JD carries every kind of problem found in
     the 26 saved JDs, plus the rare ones put in by hand. A second run of either
     stage changes nothing.
     """
     sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
-    import jd_form
+    import jd_normalize
     raw = ('About Us\n'
            'Halloway Labs makes medicines for\n'               # odd space; wrapped line
            'rare diseases. We​ hire\tfast.\n'                  # invisible character; tab
@@ -2650,11 +2682,12 @@ def test_jd_form_puts_every_kind_of_layout_problem_into_form():
            'SQL (Oracle; Postgres)\n'                               # repeated line
            'Strong writing • Strong speaking\n'               # list flattened onto one line
            'Pay is $100,000 a year. Bonus is extra.\n')             # a paragraph: two sentences
-    text, report, _ = jd_form.run('**Role:** R\n**Company:** C\n\n---\n\n' + raw, 'before-headings')
+    text, report, _ = jd_normalize.run('**Role:** R\n**Company:** C\n\n---\n\n' + raw, 'before-headings')
     flags = {(step, why.split(';')[0].split(':')[0]) for step, _, why in report.flags}
-    assert (5, 'may be one sentence broken across two lines') in flags, report.flags
-    assert (7, 'appears 2 times') in flags and (8, 'a semicolon inside brackets') in flags, report.flags
-    assert jd_form.run(text, 'before-headings')[0] == text, 'a second before-headings run changed the text'
+    assert (jd_normalize.REJOIN, 'may be one sentence broken across two lines') in flags, report.flags
+    assert (jd_normalize.REPEATS, 'appears 2 times') in flags, report.flags
+    assert (jd_normalize.PUNCTUATION, 'a semicolon inside brackets') in flags, report.flags
+    assert jd_normalize.run(text, 'before-headings')[0] == text, 'a second before-headings run changed the text'
     # Step 9 stand-in: mark the headings the user would confirm.
     lines = text.split('\n')
     for i, line in enumerate(lines):
@@ -2662,7 +2695,7 @@ def test_jd_form_puts_every_kind_of_layout_problem_into_form():
             lines[i] = '## ' + line
         elif line in ('Reporting Lines', 'Team Size'):
             lines[i] = '### ' + line
-    text, _, findings = jd_form.run('\n'.join(lines), 'after-headings')
+    text, _, findings = jd_normalize.run('\n'.join(lines), 'after-headings')
     assert not findings, findings
     assert text == ('**Role:** R\n**Company:** C\n\n---\n\n'
                     '## About Us\n\n'
@@ -2685,25 +2718,38 @@ def test_jd_form_puts_every_kind_of_layout_problem_into_form():
                     '- Strong writing\n'
                     '- Strong speaking\n\n'
                     'Pay is $100,000 a year. Bonus is extra.\n'), text
-    assert jd_form.run(text, 'after-headings')[0] == text, 'a second after-headings run changed the text'
+    assert jd_normalize.run(text, 'after-headings')[0] == text, 'a second after-headings run changed the text'
+
+    # A posting with no headings: required unless the user confirmed there are none.
+    plain = '**Role:** R\n**Company:** C\n\n---\n\nLeads the data team.\n'
+    assert (1 + 5, 'no heading is marked') in jd_normalize.run(plain, 'after-headings')[2], 'a JD with no heading passed'
+    assert not jd_normalize.run(plain, 'after-headings', need_heading=False)[2], 'a confirmed no-heading JD failed'
+
+    # A flagged line whose run of spaces falls early still gets its line number.
+    spaced = '**Role:** R\n**Company:** C\n\n---\n\nUses SQL   CQL daily.\n'
+    new, report, _ = jd_normalize.run(spaced, 'before-headings')
+    assert 'L6: several spaces' in jd_normalize.render(report, new, []), jd_normalize.render(report, new, [])
 
 
 def test_relabel_corrects_company_without_a_new_application():
     """Shipped 2026-11-16: a title or company corrected after the folder existed
     was routed back to Phase 2, and running forward repeated Phase 3, which
-    claims a new APP-NNN and makes a second folder. `assemble.py relabel` fixes
+    claims a new APP-NNN and makes a second folder. `role_intake_assemble.py relabel` fixes
     the labels in place and keeps the APP-NNN; it refuses a folder later skills
     have written to, since their files carry the old labels too.
     """
-    code, out = run('assemble.py', 'relabel', '--folder', FIXTURE_APP, '--company', 'Halloway Labs',
+    code, out = run('role_intake_assemble.py', 'relabel', '--folder', FIXTURE_APP, '--company', 'Halloway Labs',
                     '--slug', 'halloway')
     assert code != 0 and 'jd_needs.md' in out, f'relabel ran over later skills\' files:\n{out}'
 
     for name in ('jd_needs.md', 'gap_analysis.md'):
         os.remove(os.path.join(FIXTURE_APP, name))
+    # Every application saved since 2026-12-04 holds jd_raw.txt, written by
+    # ingest; relabel must accept it as role-intake's own file.
+    _util.write(os.path.join(FIXTURE_APP, 'jd_raw.txt'), 'The posting as saved.\n')
     jd_path = os.path.join(FIXTURE_APP, 'jd.md')
     _util.write(jd_path, '**Company:** Aldridge Pharma\n\n---\n\n' + _util.read(jd_path))
-    code, out = run('assemble.py', 'relabel', '--folder', FIXTURE_APP, '--company', 'Halloway Labs',
+    code, out = run('role_intake_assemble.py', 'relabel', '--folder', FIXTURE_APP, '--company', 'Halloway Labs',
                     '--slug', 'halloway', '--role', 'Director, Data Operations')
     assert code == 0, out
     moved = os.path.join(RUN_DIR, 'applications', 'halloway_APP-001_2026-01')
@@ -2719,7 +2765,7 @@ def test_relabel_corrects_company_without_a_new_application():
     # when no other application uses the old one.
     import company_slug
     root, cfg = _config.load()
-    code, out = run('assemble.py', 'relabel', '--folder', moved, '--slug', 'hlw')
+    code, out = run('role_intake_assemble.py', 'relabel', '--folder', moved, '--slug', 'hlw')
     assert code == 0, out
     renamed = os.path.join(RUN_DIR, 'applications', 'hlw_APP-001_2026-01')
     assert out.splitlines()[0] == renamed and os.path.isdir(renamed), out
@@ -2727,10 +2773,10 @@ def test_relabel_corrects_company_without_a_new_application():
     assert 'halloway' not in company_slug._load(company_slug._registry_path(root, cfg)), 'old slug left behind'
 
     # Another application using the slug blocks the change, naming that folder.
-    code, out = run('assemble.py', 'folder', '--company', 'Halloway Labs')
+    code, out = run('app_folder.py', '--company', 'Halloway Labs')
     assert code == 0, out
     other = os.path.basename(out.splitlines()[0])
-    code, out = run('assemble.py', 'relabel', '--folder', renamed, '--slug', 'hal')
+    code, out = run('role_intake_assemble.py', 'relabel', '--folder', renamed, '--slug', 'hal')
     assert code != 0 and other in out, f'a shared slug was changed:\n{out}'
     assert os.path.isdir(renamed) and company_slug.lookup(root, cfg, 'Halloway Labs') == 'hlw', 'a refused relabel changed something'
 

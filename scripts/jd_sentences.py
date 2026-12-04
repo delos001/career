@@ -20,7 +20,7 @@ so the main body holds only the units later steps parse.
 
 Headings are never guessed. A section heading is a line marked '## ' and a
 subheading one marked '### ', which only scripts/ingest/jd_headings.py writes,
-for the headings and levels the user confirmed in role-intake Phase 8 (a
+for the headings and levels the user confirmed in role-intake Phase 9 (a
 heading the user added, tagged '[added] ', is named without the tag). Every
 other non-empty line is JD text, however short. (Until 2026-11-24 a short line
 with no full stop was taken as a heading, which silently dropped short
@@ -129,7 +129,7 @@ def _sentences(text):
 def _body_start(lines):
     """Return the index of the first JD line after the identity header.
 
-    assemble.py ingest writes '**Role:** / **Company:**' then a '---' rule
+    role_intake_assemble.py ingest writes '**Role:** / **Company:**' then a '---' rule
     before the verbatim JD; a file without the header starts at line 1.
     """
     for i, line in enumerate(lines[:6]):

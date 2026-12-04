@@ -47,7 +47,6 @@ import sys
 
 import _config
 import _util
-from assemble import _fill, _replace_section, _skeleton
 from role_research_qc import (BLOCK_PREFIX, LEGACY_HEADINGS, RESEARCH_BLOCKS, _MARKER_RE, _SOURCE_ENTRY_RE,
                               _metadata_fields, research_heading)
 
@@ -197,8 +196,8 @@ def cmd_research(args, repo_root, cfg):
     if not os.path.exists(research_file):
         # First write: render the whole file from the template.
         templates_dir = os.path.join(repo_root, cfg['paths']['templates'])
-        skeleton = _skeleton(templates_dir, cfg['filenames']['research_file_template'])
-        body = _fill(skeleton, {
+        skeleton = _util.skeleton(templates_dir, cfg['filenames']['research_file_template'])
+        body = _util.fill(skeleton, {
             'company': meta['Company'],
             'role': meta['Role'],
             'app_id': meta['APP-NNN'],
@@ -211,9 +210,9 @@ def cmd_research(args, repo_root, cfg):
         # Re-run: replace only the research sections, so a current-state
         # refresh does not clobber anything else.
         text = _util.read(research_file)
-        text = _replace_section(text, 'Company', company_block)
-        text = _replace_section(text, research_heading(text, 'Title'), role_block)
-        text = _replace_section(text, 'Industry', industry_block)
+        text = _util.replace_section(text, 'Company', company_block)
+        text = _util.replace_section(text, research_heading(text, 'Title'), role_block)
+        text = _util.replace_section(text, 'Industry', industry_block)
         _util.write(research_file, _layout(text))
     # New research is not approved research.
     _set_completed(session_log, PENDING)

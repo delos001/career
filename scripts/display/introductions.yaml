@@ -4,26 +4,25 @@
 role-intake: |
   # role-intake - start a new application
 
-  Takes in the job description and any recruiter messages, creates the
-  application's folder, saves the job description there, marks its section
-  headings, and starts the session log.
-
-  Steps:
-    1. Read in the job description - paste it, or give a .txt / .docx / .pdf
-       path or a URL - and any recruiter messages.
-    2. Confirm the role title and company.
-    3. Create the application folder.
-    4. Save the job description; you get its path to review.
-    5. Confirm the job description's section headings. Text copied from a
-       job board often loses its line breaks, so headings run into the text
-       around them.
-    6. Start the session log.
-
-  Next: role-research researches the industry, company and title.
+  The process takes in the job description and any role-related communications, creates the application's folder and the session log.
 
   Have ready: the job description, and any recruiter / hiring-manager messages.
-  Keep the original job posting open until you approve the saved files at the
-  end; you may be asked which lines are headings and where each section starts.
+  Keep the original job posting open until you approve the saved files at the end: you will compare against it when deleting text, checking the layout and confirming the headings.
+
+  Steps:
+    1. Read in the job description - paste it, or give a .txt / .docx / .pdf path or a URL.
+    2. Confirm the role title and company.
+    3. Add any recruiter or hiring-manager messages.
+    4. Create the application folder.
+    5. The job description and any communications are saved and a working file of the job description is created.
+    6. You open the working copy and delete anything that is not part of the job posting, such as website menus, other job listings or page footers.
+    7. You are shown each line you deleted, one at a time, and can put back any that should stay.
+    8. The layout is tidied by fixed rules; you check anything the rules can't decide.
+    9. You confirm the headings, which are then formatted.
+   10. The session log is created.
+   11. Final approval is requested.
+
+  Next: role-research researches the industry, company and title.
 
 role-research: |
   # role-research - research the industry, company and title

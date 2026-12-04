@@ -33,8 +33,8 @@ heading of its own, such as pay, would otherwise fall under the heading above
 it), as its own line '## [added] <heading>' before the given line. It is the
 one change that adds words, so the tag keeps it visibly not from the posting
 and the word check skips it. It shifts every later line number, so it is
-refused once the application's session log exists (role-intake Phase 8 runs
-before it): later steps cite jd.md lines.
+refused once role-research has written the application's research file:
+the skills from there on cite jd.md lines.
 
 A heading already on its own line is marked; one already marked at the level
 asked for is left as it is, so a re-run to add a missed heading changes only
@@ -224,9 +224,9 @@ def main():
                         help='a heading or subheading that appears more than once: use its Nth occurrence; '
                              'repeat for each one (a subheading is also named with --subheading)')
     parser.add_argument('--add', action='append', nargs=2, default=[], metavar=('HEADING', 'LINE'),
-                        help='add a section heading the posting lacks, before line LINE; new applications only')
+                        help='add a section heading the posting lacks, before line LINE; refused once research.md exists')
     parser.add_argument('--add-sub', action='append', nargs=2, default=[], metavar=('HEADING', 'LINE'),
-                        help='add a subheading the posting lacks, before line LINE; new applications only')
+                        help='add a subheading the posting lacks, before line LINE; refused once research.md exists')
     parser.add_argument('--write', action='store_true',
                         help='save the change; without it the script only prints the before/after')
     args = parser.parse_args()
@@ -261,13 +261,15 @@ def main():
                 adds.append((heading.strip(), int(n), mark))
     if not headings and not adds:
         parser.error('give at least one --heading, --subheading, --nth or --add')
-    # An added line shifts every later line number, and later steps cite jd.md
-    # lines, so adding is for a new application only: before its session log.
+    # An added line shifts every later line number, and the skills after
+    # role-intake cite jd.md lines, so adding is refused once the first of them
+    # (role-research) has written its file. role-intake's own corrections,
+    # which can come after its session log, may still add.
     if adds:
         _, cfg = _config.load()
-        log = os.path.join(os.path.dirname(os.path.abspath(args.file)), cfg['filenames']['session_log_file'])
-        if os.path.isfile(log):
-            problems.append(f'--add refused: {log} exists, so later steps may cite this file\'s line numbers')
+        research = os.path.join(os.path.dirname(os.path.abspath(args.file)), cfg['filenames']['research_file'])
+        if os.path.isfile(research):
+            problems.append(f'--add refused: {research} exists, so later steps may cite this file\'s line numbers')
     both = set(args.heading) & set(args.subheading)
     if both:
         parser.error(f'named as both a heading and a subheading: {", ".join(sorted(both))}')

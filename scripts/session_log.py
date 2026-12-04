@@ -83,7 +83,7 @@ def _replace_or_append_section(text, heading, new_section_body):
     """
     # Regex: the '## heading' line and everything after it, lazily, up to
     # the next '## ' line or end of string. Identical pattern to the
-    # _replace_section helper in scripts/assemble.py.
+    # replace_section helper in scripts/_util.py.
     pattern = re.compile(
         r'^##[ ]' + re.escape(heading) + r'[ \t]*\n.*?(?=^##[ ]|\Z)',
         re.DOTALL | re.MULTILINE,

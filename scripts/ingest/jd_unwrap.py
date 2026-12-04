@@ -14,7 +14,7 @@ user to rejoin by hand (measured 2026-12-03: 3 of 661 line pairs flagged, 1 a
 real break). A blank line or a marked heading ('## ' / '### ') is never joined.
 
 Moves line breaks only: before returning, it checks that the text with all
-whitespace removed is unchanged, and refuses otherwise. ingest/jd_form.py runs
+whitespace removed is unchanged, and refuses otherwise. ingest/jd_normalize.py runs
 it as role-intake's rejoin step, after the user's deletions and before any
 bullet or heading mark is added (design_decisions.md jd-form-at-intake-2026-12).
 
@@ -22,7 +22,7 @@ Author    : Jason Delosh
 Created   : 2026-11-24
 Project   : career
 Usage     : python scripts/ingest/jd_unwrap.py <file> [--write]
-            (assemble.py ingest calls unwrap() directly)
+            (ingest/jd_normalize.py before-headings calls unwrap() directly)
 Depends   : scripts/_util.py; scripts/jd_sentences.py (heading marks, body start)
 """
 
@@ -75,7 +75,7 @@ def unwrap(text, start=0):
 
 # Words that cannot end a finished sentence or item, so a line ending in one
 # most likely runs on into the next. 'including' is left out: a line ending in
-# it introduces a list, and jd_form.py gives it the missing colon.
+# it introduces a list, and jd_normalize.py gives it the missing colon.
 _JOINING_WORDS = frozenset(('and', 'or', 'of', 'the', 'to', 'with', 'for', 'in', 'a', 'an', 'on', 'by',
                             'as', 'at', 'from', 'that', 'which', 'into', 'across'))
 

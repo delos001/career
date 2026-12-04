@@ -6,7 +6,7 @@ One per evaluated job, written to `gap_analysis.md` in the application folder (`
 
 A **current-state document**: re-running gap-analysis overwrites the file. The session log carries the durable cross-run record (recommendation, QC verdict).
 
-`scripts/assemble.py gap-analysis` renders the skeleton below: tokens in `{{double braces}}` are substituted. Per-record blocks (Eligibility Flags, Requirements, Language-Shift Cases, Partial-Match Cases) are rendered from structured inputs the skill passes to the script.
+`scripts/gap_assemble.py assemble` renders the skeleton below: tokens in `{{double braces}}` are substituted. Per-record blocks (Eligibility Flags, Requirements, Language-Shift Cases, Partial-Match Cases) are rendered from structured inputs the skill passes to the script.
 
 ## Skeleton
 

@@ -2,8 +2,8 @@
 """
 _util.py - shared I/O and date helpers for the career repo's scripts
 
-UTF-8 text read/write, JSON loading, and date formatting helpers used by
-multiple scripts. Lives alongside _config.py as a sibling helper module; the
+UTF-8 text read/write, JSON loading, date formatting, and template filling
+helpers used by multiple scripts. Lives alongside _config.py as a sibling helper module; the
 leading underscore signals "imported, never invoked directly."
 
 Consolidating these helpers here keeps each script's own file focused on its
@@ -67,6 +67,67 @@ def today_ym():
 def today_iso():
     """Return the current date as YYYY-MM-DD."""
     return datetime.date.today().strftime('%Y-%m-%d')
+
+
+# ---------------------------------------------------------------------------
+# Template filling and section replacement
+# Used by the <skill>_assemble.py scripts. Each template documents its artifact
+# in prose and carries the skeleton in its first fenced block; skeleton() pulls
+# it out, fill() substitutes {{tokens}} strictly, and replace_section() rewrites
+# one '## ' section in place so writes stay section-scoped.
+# ---------------------------------------------------------------------------
+
+def skeleton(templates_dir, template_name):
+    """Return the skeleton block (first fenced block) from a template file."""
+    text = read(os.path.join(templates_dir, template_name))
+    # Regex: capture everything between the first ``` fence and the next one.
+    # re.DOTALL lets '.' span newlines so the whole block is captured.
+    m = re.search(r'```\n(.*?)\n```', text, re.DOTALL)
+    if not m:
+        raise ValueError(f'no fenced skeleton found in template: {template_name}')
+    return m.group(1)
+
+
+def fill(skeleton_text, values):
+    """Substitute every {{token}} in a skeleton with its value.
+
+    'values' maps token name -> replacement text. Every token must be in the
+    skeleton and no {{...}} may remain afterwards - a mismatch is a bug, so it
+    raises rather than writing a half-filled file.
+    """
+    result = skeleton_text
+    for token, value in values.items():
+        placeholder = '{{' + token + '}}'
+        if placeholder not in result:
+            raise ValueError(f'token not found in skeleton: {placeholder}')
+        result = result.replace(placeholder, value)
+    # Any {{...}} left over means the caller missed a token.
+    leftover = re.findall(r'\{\{.*?\}\}', result)
+    if leftover:
+        raise ValueError(f'unfilled tokens remain: {leftover}')
+    return result
+
+
+def replace_section(text, heading, new_section):
+    """Replace one Markdown '## heading' section in text with new_section.
+
+    Replaces from the line '## <heading>' up to (not including) the next '## '
+    heading, or end of file. Other sections, including any a downstream skill
+    added, are untouched. Raises if the heading is absent.
+    """
+    # Regex: the '## heading' line and everything after it, lazily, up to the
+    # next '## ' line or the end of the string.
+    pattern = re.compile(
+        r'^##[ ]' + re.escape(heading) + r'[ \t]*\n.*?(?=^##[ ]|\Z)',
+        re.DOTALL | re.MULTILINE,
+    )
+    if not pattern.search(text):
+        raise ValueError(f'section not found: ## {heading}')
+    # Normalise to one trailing blank line so sections stay visually separated.
+    # Replacement via lambda so a section holding a backslash (a Windows path)
+    # is not read as a regex replacement template.
+    replacement = new_section.rstrip() + '\n\n'
+    return pattern.sub(lambda _m: replacement, text)
 
 
 # ---------------------------------------------------------------------------

@@ -4,7 +4,7 @@ role_intake_qc.py - deterministic QC for the role-intake skill's hand-off
 
 Checks what role-intake leaves behind before the user reviews it and runs
 role-research: the application folder, jd.md / comms.md, and the session log.
-Every one of these is written by assemble.py from confirmed values, so a
+Every one of these is written by role_intake_assemble.py from confirmed values, so a
 failure here means an interrupted run or a hand edit, not a judgment call.
 The research file and its checks belong to role_research_qc.py, which held
 this file's name until research became its own skill (2026-11-16).

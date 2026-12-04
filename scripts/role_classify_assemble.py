@@ -32,7 +32,6 @@ import sys
 import _config
 import _util
 import jd_extraction_tables
-from assemble import _replace_section
 from role_research_qc import _metadata_fields, _section_body
 
 
@@ -116,9 +115,9 @@ def cmd_finalize(args, cfg):
             text = re.sub(rf'(?m)^- {field}: .*$', lambda _m: f'- {field}: {value}', text)
 
     gaps_section = f'## Axis Gaps\n\n{gaps_content}'
-    text = _replace_section(text, 'Axis Classification',
-                            f'## Axis Classification\n\n{classification_body}')
-    text = _replace_section(text, 'Axis Gaps', gaps_section)
+    text = _util.replace_section(text, 'Axis Classification',
+                                 f'## Axis Classification\n\n{classification_body}')
+    text = _util.replace_section(text, 'Axis Gaps', gaps_section)
     _util.write(log, text)
     print(log)
 
