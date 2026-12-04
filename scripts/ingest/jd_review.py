@@ -6,19 +6,22 @@ jd_normalize.py before-headings flags what a fixed rule cannot settle: a line
 that may be broken in two, two sentences that may be missing their full stop, a
 repeated line, a bracket left open. The jd-form-reviewer agent gives each
 flag a verdict: fix (with an exact edit), dismiss (a false alarm) or ask (only
-the user can tell from the posting). The user approves or rejects each proposed
-fix, or makes their own change; asks go to the user as before; dismissals are
-never shown, only recorded (jd-form-review-2026-12).
+the user can tell from the posting, with the edits they could choose as
+options). The user approves or rejects each proposed fix, picks an option for
+each question or leaves the line as it is, or makes their own change;
+dismissals are never shown, only recorded (jd-form-review-2026-12).
 
   items  write the flags not yet answered, each with the lines around it, as
          numbered items (R-001 ...) for the agent. 'Nothing to review.' when none.
-  show   check the agent's verdicts (one per item, a known verdict, every fix an
-         edit this script can apply to jd.md as it stands) and print the proposed
-         fixes as before/after lines, then the questions. Exit 1, listing what is
-         wrong, when the verdicts cannot be used.
-  apply  apply the fixes the user approved, record every item as answered, log
-         each fix and the user's answer to the cross-application review log, and
-         print the questions with their current line numbers.
+  show   check the agent's verdicts (one per item, a known verdict, every fix
+         and option an edit this script can apply to jd.md as it stands) and
+         print the proposed fixes, then the questions with their options, as
+         before/after lines. Exit 1, listing what is wrong, when the verdicts
+         cannot be used.
+  apply  apply the approved fixes and chosen options together, record every
+         item as answered, log each fix and the user's answer to the
+         cross-application review log, and list the items left for the user's
+         own change with their current line numbers.
 
 Edits change line breaks and punctuation only. Before writing, apply checks that
 the words of jd.md are unchanged, except a 'delete L<n>' or 'delete L<a>-L<b>'
@@ -34,7 +37,7 @@ Created   : 2026-12-04
 Project   : career
 Usage     : python scripts/ingest/jd_review.py items --folder <app_folder>
             python scripts/ingest/jd_review.py show  --folder <app_folder>
-            python scripts/ingest/jd_review.py apply --folder <app_folder> [--approve R-001 ...] [--reject R-002 ...] [--own R-003 ...]
+            python scripts/ingest/jd_review.py apply --folder <app_folder> [--approve R-001 ...] [--choose R-004:A ...] [--reject R-002 ...] [--own R-003 ...]
 Depends   : scripts/_config.py, scripts/_util.py, scripts/ingest/jd_normalize.py
 """
 
@@ -53,6 +56,8 @@ import jd_normalize  # noqa: E402
 
 APPROVALS_TO_DROP = 20
 VERDICTS = ('fix', 'dismiss', 'ask')
+# A question's options are lettered in the order the agent gives them.
+_LETTERS = 'ABCD'
 
 
 # ---------------------------------------------------------------------------
@@ -78,11 +83,6 @@ def _read_rows(path):
         return []
     with open(path, encoding='utf-8', newline='') as f:
         return list(csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE))
-
-
-def _squash(text):
-    """Spaces collapsed: a flag can be recorded before its run of spaces is made one."""
-    return re.sub(r'\s+', ' ', text).strip()
 
 
 def _key(step, why, text):
@@ -135,7 +135,7 @@ def _copies(lines, first, why):
 def _under(lines, first):
     """'Under: ...' for a copy starting at line first: the nearest likely heading above it.
 
-    Headings are not marked until Phase 9, so this is jd_normalize.py's
+    Headings are not marked until Phase 10, so this is jd_normalize.py's
     likely-heading guess (whole lines only, not 'Label: text' run-ins).
     """
     start = _body_start(lines)
@@ -156,11 +156,12 @@ def items(folder):
     for row in _read_rows(p['flags']):
         if _key(row['step'], row['why'], row['text']) in answered:
             continue
-        if not row['line'].isdigit():
+        near = int(row['line']) if row['line'].isdigit() else None
+        first = jd_normalize.locate(lines, row['step'], row['text'], near) if near else None
+        if first is None:
             unplaced.append(row['text'][:100])
             continue
         n += 1
-        first = int(row['line'])
         if row['step'] == jd_normalize.REPEATS:
             spans = _copies(lines, first, row['why']) or [(first, first)]
         else:
@@ -350,7 +351,12 @@ _VERDICT_RE = re.compile(r'^\s*(R-\d{3})\s*\|\s*(\w+)\s*\|\s*(.*)$')
 
 
 def _load_verdicts(p):
-    """Return (items, verdicts, problems). verdicts: {id: (verdict, edit or question, reason)}."""
+    """Return (items, verdicts, problems).
+
+    verdicts: {id: (verdict, text, rest)}: for fix, the edit and the reason;
+    for ask, the question and its list of option edits (A, B ... in order,
+    possibly none); for dismiss, the reason and ''.
+    """
     problems = []
     if not os.path.isfile(p['items']):
         return {}, {}, ['no items file; run items first']
@@ -369,7 +375,10 @@ def _load_verdicts(p):
             problems.append(f'{rid}: "{verdict}" is not fix, dismiss or ask')
             continue
         parts = [s.strip() for s in rest.split(' | ')]
-        verdicts[rid] = (verdict, parts[0], ' | '.join(parts[1:]))
+        if verdict == 'ask':
+            verdicts[rid] = (verdict, parts[0], [s for s in parts[1:] if s])
+        else:
+            verdicts[rid] = (verdict, parts[0], ' | '.join(parts[1:]))
     for rid in its:
         if rid not in verdicts:
             problems.append(f'{rid}: no verdict')
@@ -378,20 +387,22 @@ def _load_verdicts(p):
             problems.append(f'{rid}: not an item')
     jd_lines = _util.read(p['jd']).split('\n')
     for rid, it in its.items():
-        first = _squash(jd_normalize.first_line(it['step'], it['text']))
-        if it['line'] > len(jd_lines) or first not in _squash(jd_lines[it['line'] - 1]):
+        if jd_normalize.locate(jd_lines, it['step'], it['text'], it['line']) != it['line']:
             problems.append(f'{rid}: L{it["line"]} of jd.md has changed since the items were written; run items again')
-    for rid, (verdict, edit, _) in verdicts.items():
-        if verdict != 'fix':
-            continue
-        parsed = _parse_edit(edit)
-        if not parsed:
-            problems.append(f'{rid}: the edit "{edit}" is not one of the allowed forms')
-            continue
-        try:
-            _apply_edit(jd_lines, *parsed)
-        except ValueError as e:
-            problems.append(f'{rid}: {e}')
+    for rid, (verdict, text, rest) in verdicts.items():
+        edits = [('', text)] if verdict == 'fix' else list(zip(_LETTERS, rest)) if verdict == 'ask' else []
+        if verdict == 'ask' and len(rest) > len(_LETTERS):
+            problems.append(f'{rid}: more than {len(_LETTERS)} options')
+        for letter, edit in edits:
+            where = f'{rid} option {letter}' if letter else rid
+            parsed = _parse_edit(edit)
+            if not parsed:
+                problems.append(f'{where}: the edit "{edit}" is not one of the allowed forms')
+                continue
+            try:
+                _apply_edit(jd_lines, *parsed)
+            except ValueError as e:
+                problems.append(f'{where}: {e}')
     # Each fix applies on its own; check they also apply together, as the user may approve them all.
     fixes = [_parse_edit(v[1]) for v in verdicts.values() if v[0] == 'fix']
     if not problems and fixes:
@@ -402,8 +413,15 @@ def _load_verdicts(p):
     return its, verdicts, problems
 
 
-def _lines_of(lines, nums):
-    return [f'    L{n}: {lines[n - 1]}' for n in nums if 1 <= n <= len(lines)]
+def _before_after(lines, edit, indent):
+    """The lines an edit touches as they are now and as they would be, one per output line."""
+    kind, g = _parse_edit(edit)
+    nums = _edit_lines(kind, g)
+    after = _apply_edit(lines, kind, g)
+    out = [f'{indent}now:'] + [f'{indent}  L{n}: {lines[n - 1]}' for n in nums if 1 <= n <= len(lines)]
+    out.append(f'{indent}after:')
+    out.append(f'{indent}  (deleted)' if kind == 'delete-line' else f'{indent}  L{nums[0]}: {after[nums[0] - 1]}')
+    return out
 
 
 def show(folder):
@@ -419,20 +437,14 @@ def show(folder):
     dismissed = sum(1 for v in verdicts.values() if v[0] == 'dismiss')
     print(f'Proposed fixes ({len(fixes)}):')
     for rid, (_, edit, reason) in fixes:
-        kind, g = _parse_edit(edit)
-        nums = _edit_lines(kind, g)
-        after = _apply_edit(lines, kind, g)
         print(f'  {rid}: {reason}')
-        print('    now:')
-        print('\n'.join('  ' + s for s in _lines_of(lines, nums)))
-        print('    after:')
-        if kind == 'delete-line':
-            print('      (deleted)')
-        else:
-            print(f'      L{nums[0]}: {after[nums[0] - 1]}')
+        print('\n'.join(_before_after(lines, edit, '    ')))
     print(f'Questions ({len(asks)}):')
-    for rid, (_, question, _) in asks:
+    for rid, (_, question, options) in asks:
         print(f'  {rid} (L{its[rid]["line"]}): {question}')
+        for letter, edit in zip(_LETTERS, options):
+            print(f'    option {letter}:')
+            print('\n'.join(_before_after(lines, edit, '      ')))
     print(f'Dismissed as false alarms: {dismissed} (not shown)')
     if _tally(p['log']):
         print(_tally(p['log']))
@@ -457,27 +469,51 @@ def _tally(log_path):
             f'none rejected or replaced.')
 
 
-def apply(folder, approve, reject, own):
+def _chosen(choose, verdicts):
+    """Return ({id: option edit} for --choose 'R-004:A' answers, [errors])."""
+    out, errors = {}, []
+    for answer in choose:
+        rid, _, letter = answer.partition(':')
+        v = verdicts.get(rid)
+        options = v[2] if v and v[0] == 'ask' else []
+        letter = letter.strip().upper()
+        at = _LETTERS.index(letter) if len(letter) == 1 and letter in _LETTERS else -1
+        if not options or at < 0 or at >= len(options):
+            errors.append(answer)
+        else:
+            out[rid] = options[at]
+    return out, errors
+
+
+def apply(folder, approve, choose, reject, own):
     p = _paths(folder)
     its, verdicts, problems = _load_verdicts(p)
     if problems:
         print('The verdicts cannot be used:', file=sys.stderr)
         print('\n'.join(f'  {x}' for x in problems), file=sys.stderr)
         return 1
+    # Every fix is approved, rejected or left for the user's own change; every
+    # question gets an option, is left as it is (--reject) or left for the
+    # user's own change.
     fixes = {r for r, v in verdicts.items() if v[0] == 'fix'}
-    named = approve + reject + own
-    wrong = [r for r in named if r not in fixes]
+    asks = {r for r, v in verdicts.items() if v[0] == 'ask'}
+    options, bad_choices = _chosen(choose, verdicts)
+    chose = [a.partition(':')[0] for a in choose]
+    named = approve + chose + reject + own
+    wrong = [r for r in approve if r not in fixes] + [r for r in reject + own if r not in fixes | asks]
     dup = sorted({r for r in named if named.count(r) > 1})
-    missing = sorted(fixes - set(named))
-    if wrong or dup or missing:
-        for label, ids in (('not a proposed fix', wrong), ('given more than one answer', dup),
-                           ('proposed fix with no answer', missing)):
+    missing = sorted((fixes | asks) - set(named))
+    if wrong or bad_choices or dup or missing:
+        for label, ids in (('not a proposed fix or question', wrong),
+                           ('not a question and one of its option letters', bad_choices),
+                           ('given more than one answer', dup), ('left with no answer', missing)):
             if ids:
                 print(f'Error: {label}: {" ".join(ids)}', file=sys.stderr)
         return 1
 
+    edits = [verdicts[r][1] for r in approve] + list(options.values())
     try:
-        lines = _apply_all(_util.read(p['jd']).split('\n'), [_parse_edit(verdicts[r][1]) for r in approve])
+        lines = _apply_all(_util.read(p['jd']).split('\n'), [_parse_edit(e) for e in edits])
     except ValueError as e:
         print(f'Error: {e}; nothing written', file=sys.stderr)
         return 1
@@ -497,20 +533,19 @@ def apply(folder, approve, reject, own):
     out = ['date\tapplication\titem\tcheck\tedit\tanswer']
     out += ['\t'.join(r[c] for c in ('date', 'application', 'item', 'check', 'edit', 'answer')) for r in log]
     app = os.path.basename(os.path.normpath(folder))
-    for rid, answer in [(r, 'approved') for r in approve] + [(r, 'rejected') for r in reject] + [(r, 'own') for r in own]:
-        out.append('\t'.join((_util.today_iso(), app, rid, its[rid]['step'], verdicts[rid][1], answer)))
+    # Only proposed fixes are logged: the log decides when the approval step
+    # for fixes can be dropped.
+    answers = [(r, 'approved') for r in approve] + [(r, 'rejected') for r in reject] + [(r, 'own') for r in own]
+    for rid, answer in answers:
+        if rid in fixes:
+            out.append('\t'.join((_util.today_iso(), app, rid, its[rid]['step'], verdicts[rid][1], answer)))
     _util.write(p['log'], '\n'.join(out) + '\n')
 
-    print(f'Applied {len(approve)} fix(es); {len(reject)} rejected; {len(own)} left for the user\'s own change.')
-    asks = [(r, v) for r, v in verdicts.items() if v[0] == 'ask']
-    if asks:
-        print(f'Questions ({len(asks)}):')
-        for rid, (_, question, _) in asks:
-            first = _squash(jd_normalize.first_line(its[rid]['step'], its[rid]['text']))
-            body = _body_start(lines)
-            n = next((k for k, l in enumerate(lines[body:], body + 1) if first and first in _squash(l)),
-                     its[rid]['line'])
-            print(f'  {rid} (L{n}): {question}')
+    print(f'Applied {len(approve)} fix(es) and {len(options)} chosen option(s); '
+          f'{len(reject)} left as they are; {len(own)} left for the user\'s own change.')
+    for rid in own:
+        n = jd_normalize.locate(lines, its[rid]['step'], its[rid]['text'], its[rid]['line'])
+        print(f'  Own change: {rid} (L{n if n else "?"})')
     if _tally(p['log']):
         print(_tally(p['log']))
     return 0
@@ -525,9 +560,12 @@ def main():
     parser.add_argument('command', choices=('items', 'show', 'apply'))
     parser.add_argument('--folder', required=True, help='absolute path to the application folder')
     parser.add_argument('--approve', nargs='*', default=[], help='apply: proposed fixes the user approved')
-    parser.add_argument('--reject', nargs='*', default=[], help='apply: proposed fixes the user rejected')
+    parser.add_argument('--choose', nargs='*', default=[],
+                        help='apply: the option the user chose for a question, as <id>:<letter> (R-004:A)')
+    parser.add_argument('--reject', nargs='*', default=[],
+                        help='apply: proposed fixes the user rejected, and questions left as they are')
     parser.add_argument('--own', nargs='*', default=[],
-                        help='apply: proposed fixes the user replaced with a change of their own')
+                        help='apply: fixes and questions the user will settle with a change of their own')
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding='utf-8')
     if not os.path.isfile(os.path.join(args.folder, _config.load()[1]['filenames']['jd_file'])):
@@ -537,7 +575,7 @@ def main():
         return items(args.folder)
     if args.command == 'show':
         return show(args.folder)
-    return apply(args.folder, args.approve, args.reject, args.own)
+    return apply(args.folder, args.approve, args.choose, args.reject, args.own)
 
 
 if __name__ == '__main__':

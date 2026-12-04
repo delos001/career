@@ -7,7 +7,7 @@ the session log - into the application folder that app_folder.py created, so
 the skill does mechanical file-writing through a deterministic tool instead of
 by hand. One subcommand per write point:
 
-  ingest    Phase 5 - save the messages as comms.md, each opened by a line
+  ingest    Phase 6 - save the messages as comms.md, each opened by a line
             naming its source (--comms, once per message), and save the JD text
             unchanged as jd_raw.txt and copy it to jd.md, headed by the
             confirmed title and company, leaving out a job site's page label near the top (config
@@ -17,8 +17,9 @@ by hand. One subcommand per write point:
             --jd-text-file only comms.md is written (a messages fix). Refuses a
             folder that was never created. Deletes its input files once saved,
             but only those inside temp/ (the working files of Phases 1 and 3).
-  init      Phase 11 - write the initial session log (metadata filled in, the
-            research date and axis sections marked pending) into the folder.
+  init      Phase 5 - write the initial session log (metadata filled in, the
+            research date and axis sections marked pending) into the folder,
+            before ingest, so the sources are on disk if the run stops.
             --replace rewrites it, refused once research or a later section
             exists.
   relabel   Correction - fix the company and/or title in place, keeping the
@@ -81,7 +82,7 @@ def _stem_ids(folder, cfg):
 
 
 # ---------------------------------------------------------------------------
-# Subcommand: ingest  (role-intake Phase 5)
+# Subcommand: ingest  (role-intake Phase 6)
 # Writes the JD (and comms if present) into the application folder. It runs
 # before the session log is written, so the JD survives a stopped run and a
 # resume picks up from the deletion step. The folder must already exist: a
@@ -183,7 +184,7 @@ def _save_jd(args, app_folder, cfg):
 
 
 # ---------------------------------------------------------------------------
-# Subcommand: init  (role-intake Phase 11)
+# Subcommand: init  (role-intake Phase 5)
 # Writes the initial session log into an already-existing application folder.
 # Run after 'ingest'. JD and comms are already on disk; this step only needs
 # their canonical paths (for the session log) plus the confirmed metadata.
@@ -325,10 +326,12 @@ def cmd_relabel(args, repo_root, cfg):
 
     # jd.md identity header: the Role and Company lines ingest wrote before its
     # '---' rule. A jd.md written before 2026-11-17 may carry one line or none;
-    # a line it lacks is not added.
+    # a line it lacks is not added. The session log is written before jd.md, so
+    # a run stopped between the two has no jd.md; ingest later heads it with
+    # the corrected labels.
     jd_path = os.path.join(folder, fn['jd_file'])
-    jd = _util.read(jd_path)
-    head, sep, body = jd.partition('\n\n---\n\n')
+    jd = _util.read(jd_path) if os.path.isfile(jd_path) else None
+    head, sep, body = (jd or '').partition('\n\n---\n\n')
     if sep and re.fullmatch(r'(\*\*(Role|Company):\*\* .+\n?)+', head + '\n'):
         if args.role:
             head = re.sub(r'(?m)^(\*\*Role:\*\* ).*$', lambda m: m.group(1) + args.role, head)
@@ -374,7 +377,8 @@ def cmd_relabel(args, repo_root, cfg):
     _util.write(log_path, log)
     if research is not None:
         _util.write(research_path, research)
-    _util.write(jd_path, jd)
+    if jd is not None:
+        _util.write(jd_path, jd)
     if target != folder:
         os.rename(folder, target)
     print(target)
@@ -391,7 +395,7 @@ def main():
     parser = argparse.ArgumentParser(description='role-intake artifact assembler')
     sub = parser.add_subparsers(dest='command', required=True)
 
-    p_ingest = sub.add_parser('ingest', help='Phase 5: write JD + comms into the application folder')
+    p_ingest = sub.add_parser('ingest', help='Phase 6: write JD + comms into the application folder')
     p_ingest.add_argument('--folder', required=True, help='the application folder printed by app_folder.py')
     p_ingest.add_argument('--jd-text-file', default=None,
                           help='path to a file holding the extracted JD text; leave out to save messages only')
@@ -403,7 +407,7 @@ def main():
                           help='confirmed company; written as the jd.md Company header line (with --jd-text-file)')
     p_ingest.set_defaults(func=cmd_ingest)
 
-    p_init = sub.add_parser('init', help='Phase 11: write initial session log (run after ingest); '
+    p_init = sub.add_parser('init', help='Phase 5: write initial session log (run before ingest); '
                                          'the APP-NNN and month come from the folder name')
     p_init.add_argument('--folder', required=True, help='the application folder')
     p_init.add_argument('--company', required=True)

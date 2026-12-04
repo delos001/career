@@ -20,7 +20,7 @@ so the main body holds only the units later steps parse.
 
 Headings are never guessed. A section heading is a line marked '## ' and a
 subheading one marked '### ', which only scripts/ingest/jd_headings.py writes,
-for the headings and levels the user confirmed in role-intake Phase 9 (a
+for the headings and levels the user confirmed in role-intake Phase 10 (a
 heading the user added, tagged '[added] ', is named without the tag). Every
 other non-empty line is JD text, however short. (Until 2026-11-24 a short line
 with no full stop was taken as a heading, which silently dropped short

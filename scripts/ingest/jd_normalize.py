@@ -10,7 +10,7 @@ and what it could not decide, for the reviewer agent (ingest/jd_review.py).
 Two runs, with role-intake's heading step between them:
 
   before-headings   clean characters     (invisible or odd spaces, tabs, extra spaces)
-                    rejoin wrapped lines (ingest/jd_unwrap.py)
+                    rejoin wrapped lines
                     split lines holding several parts (a heading, sentence or item)
                     list repeated lines  (flagged only)
                     fix punctuation      (obvious fixes; unclear cases flagged)
@@ -28,9 +28,10 @@ blank-line step.
 
 Every step checks that the words of the JD are unchanged (list markers aside)
 and refuses otherwise. jd.md's identity header (the lines up to '---') is left
-as it is. Without --write nothing is saved; with it, jd.md is rewritten and the
-full list of changes goes to the scratch report file (config
-filenames.jd_normalize_report_file).
+as it is. Without --write nothing is saved and the full report is printed;
+with it, jd.md is rewritten, the full report goes to the scratch report file
+(config filenames.jd_normalize_report_file), and only a one-line count and
+what the next step reads (lines not yet in form, likely headings) is printed.
 
 What a fixed rule cannot settle is flagged, not decided: with --write,
 before-headings also writes every flag (step, jd.md line, why, line text) to
@@ -43,7 +44,7 @@ Created   : 2026-12-04
 Project   : career
 Usage     : python scripts/ingest/jd_normalize.py before-headings --jd <app_folder>/jd.md [--write]
             python scripts/ingest/jd_normalize.py after-headings  --jd <app_folder>/jd.md [--write]
-Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py, scripts/ingest/jd_unwrap.py
+Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py
 """
 
 import argparse
@@ -58,7 +59,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _config  # noqa: E402
 import _util  # noqa: E402
 import jd_sentences  # noqa: E402
-import jd_unwrap  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -79,6 +79,15 @@ _MIDLINE_GLYPH_RE = re.compile(r'(?<=\S)\s*(?=[•●▪■◦►➢✓✔]\s*\S
 
 # Small words a title-like line may hold in lower case.
 _SMALL_WORDS = frozenset(('and', 'or', 'of', 'the', 'to', 'for', 'in', 'a', 'an', 'with', 'on', 'at', 'by'))
+# Words that cannot end a finished sentence or item. A line ending in one most
+# likely runs on into the next (rejoin), and a capital after one is not a new
+# sentence (missing full stops). One list for both since 2026-12-04; merging
+# the two lists changed no flag on the 26 saved JDs.
+_JOINING_WORDS = frozenset('''a an the and or nor but with without in into of on onto to for as at by
+from within via using including include includes like across such than per over under
+between among through toward towards about around after before during their our your its
+his her this that these those which any all each every both either neither more most less
+other another new key strong deep proven excellent advanced'''.split())
 # Step names, as the report and errors show them. The steps run in this order,
 # so the report lists them in this order too.
 CLEAN, REJOIN, SPLIT, REPEATS, PUNCTUATION = (
@@ -186,19 +195,64 @@ def clean_characters(lines, report):
 
 # ---------------------------------------------------------------------------
 # Rejoin wrapped lines
+# Some postings arrive hard-wrapped: one sentence broken over several lines
+# ('...with the potential to deliver' / 'transformative benefits'). A line is
+# joined to the one above when the line above has no closing punctuation and
+# the line opens in lower case. A continuation opening in upper case reads the
+# same as a new item, so it stays its own line and is flagged when the line
+# above ends in a comma or a joining word (measured 2026-12-03: 3 of 661 line
+# pairs flagged, 1 a real break). A blank line, a marked heading or a line
+# opening with a web address or email is never joined. Merged from
+# ingest/jd_unwrap.py 2026-12-04.
 # ---------------------------------------------------------------------------
 
+# Regex: the end of a line that closes a sentence (end punctuation, then any
+# closing quote or bracket).
+_LINE_CLOSED_RE = re.compile(r'[.!?]["\')\]]*$')
+# Regex: a line opening with a web address or email, which is lower case
+# without continuing anything ('Remote' / 'www.uniquity.com', Uniquity APP-012).
+_ADDRESS_START_RE = re.compile(r'(?:https?://|www\.|[\w.+-]+@[\w-]+\.)', re.IGNORECASE)
+
+
+def _continues(prev, line):
+    """True when 'line' continues the sentence 'prev' left open."""
+    prev, line = prev.strip(), line.strip()
+    return (bool(prev) and bool(line) and not _is_heading(prev) and not _is_heading(line)
+            and line[0].islower() and not _ADDRESS_START_RE.match(line)
+            and not _LINE_CLOSED_RE.search(prev))
+
+
+def _may_be_broken(prev, line):
+    """True when 'prev' ends in a comma or a joining word and 'line' opens in upper case.
+
+    A lead-in word ('including') is left out: a line ending in it introduces
+    a list, and mark_lists gives it the missing colon.
+    """
+    prev, line = prev.strip(), line.strip()
+    if not prev or not line or not line[0].isupper() or _is_heading(prev) or _is_heading(line):
+        return False
+    last = re.findall(r'[A-Za-z]+', prev)
+    return prev.endswith(',') or bool(last and last[-1].lower() in _JOINING_WORDS
+                                      and last[-1].lower() not in _LEAD_IN_ENDS
+                                      and not re.search(r'[.:;!?]$', prev))
+
+
 def rejoin(lines, report):
-    new_text, joined = jd_unwrap.unwrap('\n'.join(lines))
-    out = new_text.split('\n')
-    if joined:
-        report.count(REJOIN, 'wrapped lines rejoined', joined)
-        before = set(lines)
-        for line in out:
-            if line not in before:
-                report.change(REJOIN, f'rejoined: {line}')
-    for prev, nxt in jd_unwrap.suspect_breaks(new_text):
-        report.flag(REJOIN, f'{prev} / {nxt}', 'may be one sentence broken across two lines; join them if so')
+    out = []
+    for line in lines:
+        if out and _continues(out[-1], line):
+            out[-1] = f'{out[-1].rstrip()} {line.strip()}'
+            report.count(REJOIN, 'wrapped lines rejoined')
+        else:
+            out.append(line)
+    before = set(lines)
+    for line in out:
+        if line not in before:
+            report.change(REJOIN, f'rejoined: {line}')
+    for prev, nxt in zip(out, out[1:]):
+        if _may_be_broken(prev, nxt):
+            report.flag(REJOIN, f'{prev.strip()} / {nxt.strip()}',
+                        'may be one sentence broken across two lines; join them if so')
     return _checked(REJOIN, lines, out)
 
 
@@ -359,11 +413,6 @@ def fix_punctuation(lines, report):
 # saved JDs 2026-12-04: 15 flags, none real (jd-form-review-2026-12).
 # ---------------------------------------------------------------------------
 
-_JOINING_WORDS = frozenset('''a an the and or nor but with without in into of on onto to for as at by
-from within via using including include includes like across such than per over under
-between among through toward towards about around after before during their our your its
-his her this that these those any all each every both either neither more most less
-other another new key strong deep proven excellent advanced'''.split())
 _STOP_RE = re.compile(r"(?<![\w'’])([a-z][a-z\-]*)\s+([A-Z][a-z]+)\s+[a-z]")
 _LABEL_START_RE = re.compile(r'^\s*(?:- )?[^:.]{1,60}(?::| - )\s')
 
@@ -529,21 +578,23 @@ def likely_headings(lines):
 # Running
 # ---------------------------------------------------------------------------
 
-BEFORE = (clean_characters, rejoin, split_parts, repeated_lines, fix_punctuation, missing_stops)
-
-
 def broken_headings(lines, report):
     """Flag two heading-like lines on adjacent lines: a title or heading may be broken in two.
 
     Measured on the 26 saved JDs 2026-12-04: 64 pairs, one real (a job title on
     two lines); the rest are short list items, name lists and a board label above
     the first heading. The reviewer agent decides (jd-form-review-2026-12).
+    Flags only; runs last, on the lines every other step has settled.
     """
     found = [(i, text) for i, text, kind in likely_headings(lines) if kind == 'line']
     for (a, ta), (b, tb) in zip(found, found[1:]):
         if b == a + 1:
             report.flag(BROKEN_HEADINGS, f'{ta} / {tb}',
                         'two short heading-like lines in a row; may be one line broken in two')
+    return lines
+
+
+BEFORE = (clean_characters, rejoin, split_parts, repeated_lines, fix_punctuation, missing_stops, broken_headings)
 # Characters are cleaned again: the user may have typed into jd.md since
 # before-headings, and the check below would otherwise report their spacing
 # as a case the script missed.
@@ -569,7 +620,6 @@ def run(text, stage, need_heading=True):
         head_text = head_text.rstrip('\n') + '\n\n'
     offset = len(head_text.split('\n')) if head_text else 1
     if stage == 'before-headings':
-        broken_headings(body, report)
         report.headings = [(i + offset, name, kind) for i, name, kind in likely_headings(body)]
     return head_text + '\n'.join(body) + '\n', report, [(n + offset - 1, why) for n, why in findings]
 
@@ -578,22 +628,40 @@ def _squash(s):
     return re.sub(r'\s+', ' ', s).strip()
 
 
+def locate(lines, step, text, near=None):
+    """Return the 1-based jd.md line holding a flag's line, or None.
+
+    The one way a flag is found in jd.md, here and in ingest/jd_review.py: the
+    flagged line's own text (the first of the two for a two-line flag), spaces
+    collapsed, inside a JD body line. 'near', the line the flag was recorded
+    on, wins when it still holds the text, so a repeated line keeps its copy.
+    """
+    first = _squash(first_line(step, text))
+    if not first:
+        return None
+    start = jd_sentences._body_start(lines)
+    if near and start < near <= len(lines) and first in _squash(lines[near - 1]):
+        return near
+    return next((k for k, line in enumerate(lines[start:], start + 1) if first in _squash(line)), None)
+
+
 def _place(text, step, snippet):
     """Return (1-based line in text holding a flag's line, the flag text as it now reads), or ('?', snippet).
 
     A flag records its line as it read when its step ran; a later step may
     have changed it (spaces made one, punctuation fixed). The line is found by
-    its first 60 characters, else as the one body line that mostly matches it;
-    the flag text is then brought up to date, so the review steps, which match
-    it against jd.md, find it too. Only the JD body is searched: the job title
-    in the identity header would otherwise take a flag on a title line.
+    locate(), else by its first 60 characters, else as the one body line that
+    mostly matches it; the flag text is then brought up to date, so the review
+    steps, which find it with locate(), find it too. Only the JD body is
+    searched: the job title in the identity header would otherwise take a flag
+    on a title line.
     """
     first = first_line(step, snippet)
     probe = _squash(first)[:60]
     lines = text.split('\n')
     start = jd_sentences._body_start(lines)
     body = list(enumerate(lines[start:], start=start + 1))
-    n = next((k for k, line in body if probe and probe in _squash(line)), None)
+    n = locate(lines, step, snippet) or next((k for k, line in body if probe and probe in _squash(line)), None)
     if n is None:
         scored = sorted(((difflib.SequenceMatcher(None, _squash(first), _squash(line)).ratio(), k)
                          for k, line in body if line.strip()), reverse=True)
@@ -607,7 +675,20 @@ def _place(text, step, snippet):
     return n, snippet
 
 
+def _next_step_sections(report, findings):
+    """The parts of the report a later role-intake step reads: lines not yet in form, likely headings."""
+    out = []
+    if findings:
+        out.append('Not yet in form:')
+        out += [f'  L{n}: {why}' for n, why in findings]
+    if report.headings:
+        out.append('Likely headings (line, then run-in labels opening a line):')
+        out += [f'  L{n}: {name}' + ('  (run-in)' if kind == 'run-in' else '') for n, name, kind in report.headings]
+    return out
+
+
 def render(report, new_text, findings):
+    """The full report, saved to the scratch report file."""
     out = []
     if report.counts:
         out.append('Small changes:')
@@ -618,13 +699,23 @@ def render(report, new_text, findings):
     if report.flags:
         out.append('Possible problems, for review:')
         out += [f'  L{_place(new_text, step, line)[0]}: {why}\n      {line[:120]}' for step, line, why in report.flags]
-    if findings:
-        out.append('Not yet in form:')
-        out += [f'  L{n}: {why}' for n, why in findings]
-    if report.headings:
-        out.append('Likely headings (line, then run-in labels opening a line):')
-        out += [f'  L{n}: {name}' + ('  (run-in)' if kind == 'run-in' else '') for n, name, kind in report.headings]
+    out += _next_step_sections(report, findings)
     return '\n'.join(out) if out else 'Nothing to change.'
+
+
+def brief(report, findings, stage, report_path):
+    """What is printed with --write: a one-line count, then only what the next step reads.
+
+    The changes and possible problems are not printed: no step reads the
+    changes, and the problems reach the reviewer through ingest/jd_review.py
+    items. Measured on the 26 saved JDs 2026-12-04: 61% of the full report.
+    """
+    changes = len(report.changes) + sum(report.counts.values())
+    out = [f'{changes} change(s) and {len(report.flags)} possible problem(s); full report in {report_path}']
+    out += _next_step_sections(report, findings)
+    if stage == 'after-headings' and not findings:
+        out.append('In form.')
+    return '\n'.join(out)
 
 
 def main():
@@ -645,7 +736,6 @@ def main():
         print(f'Error: {e}', file=sys.stderr)
         return 1
     text = render(report, new_text, findings)
-    print(text)
     if args.write:
         _util.write(args.jd, new_text)
         fn = _config.load()[1]['filenames']
@@ -653,6 +743,10 @@ def main():
         _util.write(report_path, f'# jd_normalize {args.stage}\n\n```\n{text}\n```\n')
         if args.stage == 'before-headings':
             write_flags(args.jd, report, new_text)
+        print(brief(report, findings, args.stage, report_path))
+    else:
+        # Nothing is saved, so the full report has nowhere else to be read.
+        print(text)
     return 1 if findings else 0
 
 

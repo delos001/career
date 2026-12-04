@@ -36,6 +36,11 @@ and the word check skips it. It shifts every later line number, so it is
 refused once role-research has written the application's research file:
 the skills from there on cite jd.md lines.
 
+--unmark takes the mark off a line wrongly made a heading, leaving the line in
+place (a line split out of a paragraph is not rejoined); a heading the user
+added is deleted instead, refused like --add once research has run, and in
+the same run as --add, whose line numbers it would shift.
+
 A heading already on its own line is marked; one already marked at the level
 asked for is left as it is, so a re-run to add a missed heading changes only
 that heading, and a re-run with a heading's level changed re-marks it. On jd.md,
@@ -49,7 +54,8 @@ Created   : 2026-11-17
 Project   : career
 Usage     : python scripts/ingest/jd_headings.py <file> --heading "<text>" [--heading ...]
             [--subheading "<text>" ...] [--nth "<text>" <N> ...]
-            [--add "<heading>" <LINE> ...] [--add-sub "<heading>" <LINE> ...] [--write]
+            [--add "<heading>" <LINE> ...] [--add-sub "<heading>" <LINE> ...]
+            [--unmark "<heading>" ...] [--write]
 Depends   : scripts/_util.py; scripts/jd_sentences.py (where jd.md's body starts)
 """
 
@@ -184,6 +190,51 @@ def add_headings(lines, adds, start):
 
 
 # ---------------------------------------------------------------------------
+# Unmarking headings
+# A line wrongly marked a heading loses its mark and stays where it is; one the
+# user added ('## [added] ...') is not from the posting, so it is deleted. A
+# line that was split out of a paragraph when marked stays its own line:
+# rejoining it would be a guess. Each name must match exactly one marked line,
+# compared without the mark, the added tag and a closing colon.
+# ---------------------------------------------------------------------------
+
+def _plain_heading(line):
+    """A marked line's heading as the caller names it: no mark, added tag or closing colon."""
+    text = jd_sentences.heading_text(line)
+    if text is None:
+        return None
+    if text.startswith(jd_sentences.ADDED_TAG):
+        text = text[len(jd_sentences.ADDED_TAG):]
+    return text.rstrip(':').strip()
+
+
+def unmark_headings(lines, names, start):
+    """Return (new_lines, changes, problems); changes is [(line_number, before, [after lines])]."""
+    problems, hits = [], []
+    for name in names:
+        want = name.strip().rstrip(':').strip()
+        at = [i for i in range(start, len(lines)) if _plain_heading(lines[i]) == want]
+        if not at:
+            problems.append(f'--unmark "{name}": no marked heading reads that way')
+        elif len(at) > 1:
+            problems.append(f'--unmark "{name}": {len(at)} marked headings read that way (lines '
+                            f'{", ".join(str(i + 1) for i in at)})')
+        else:
+            hits.append(at[0])
+    if problems:
+        return lines, [], problems
+    new_lines, changes = list(lines), []
+    for i in sorted(set(hits), reverse=True):
+        if _is_added(lines[i]):
+            del new_lines[i]
+            changes.append((i + 1, lines[i], []))
+        else:
+            new_lines[i] = lines[i][_mark_end(lines[i]):].strip()
+            changes.append((i + 1, lines[i], [new_lines[i]]))
+    return new_lines, sorted(changes), []
+
+
+# ---------------------------------------------------------------------------
 # Reporting
 # Each changed line is shown with its original line number, then the lines it
 # becomes. Long paragraph text is shortened around the cut so the output stays
@@ -202,6 +253,8 @@ def report(changes):
         out.append(f'line {number} before: {_clip(before)}')
         for piece in after:
             out.append(f'        after:  {_clip(piece)}')
+        if not after:
+            out.append('        after:  (deleted)')
         out.append('')
     return '\n'.join(out).rstrip()
 
@@ -227,6 +280,9 @@ def main():
                         help='add a section heading the posting lacks, before line LINE; refused once research.md exists')
     parser.add_argument('--add-sub', action='append', nargs=2, default=[], metavar=('HEADING', 'LINE'),
                         help='add a subheading the posting lacks, before line LINE; refused once research.md exists')
+    parser.add_argument('--unmark', action='append', default=[], metavar='HEADING',
+                        help='take the mark off a line wrongly made a heading (an added heading is deleted, '
+                             'refused once research.md exists); repeat for each one')
     parser.add_argument('--write', action='store_true',
                         help='save the change; without it the script only prints the before/after')
     args = parser.parse_args()
@@ -259,23 +315,37 @@ def main():
                 problems.append(f'{flag} "{heading}" {n}: LINE must be a line number')
             else:
                 adds.append((heading.strip(), int(n), mark))
-    if not headings and not adds:
-        parser.error('give at least one --heading, --subheading, --nth or --add')
-    # An added line shifts every later line number, and the skills after
-    # role-intake cite jd.md lines, so adding is refused once the first of them
-    # (role-research) has written its file. role-intake's own corrections,
-    # which can come after its session log, may still add.
-    if adds:
-        _, cfg = _config.load()
-        research = os.path.join(os.path.dirname(os.path.abspath(args.file)), cfg['filenames']['research_file'])
-        if os.path.isfile(research):
-            problems.append(f'--add refused: {research} exists, so later steps may cite this file\'s line numbers')
+    if not headings and not adds and not args.unmark:
+        parser.error('give at least one --heading, --subheading, --nth, --add or --unmark')
     both = set(args.heading) & set(args.subheading)
     if both:
         parser.error(f'named as both a heading and a subheading: {", ".join(sorted(both))}')
+    marked_and_unmarked = {h.rstrip(':').strip() for h in headings} & {u.rstrip(':').strip() for u in args.unmark}
+    if marked_and_unmarked:
+        parser.error(f'named to mark and to unmark: {", ".join(sorted(marked_and_unmarked))}')
     # jd.md opens with the '**Role:** / **Company:**' header ingest writes; the
     # same body-start rule role-extract uses keeps it out of the search.
     start = jd_sentences._body_start(lines)
+    # Unmarking runs first. Deleting an added heading shifts later lines, so
+    # it is refused alongside --add, whose numbers name the file as it stands.
+    unmark_changes = []
+    if args.unmark:
+        lines, unmark_changes, unmark_problems = unmark_headings(lines, args.unmark, start)
+        problems += unmark_problems
+    removes_line = any(not after for _, _, after in unmark_changes)
+    if removes_line and adds:
+        problems.append('--unmark of an added heading deletes a line, which would shift the --add line '
+                        'numbers; run them separately')
+    # An added or deleted line shifts every later line number, and the skills
+    # after role-intake cite jd.md lines, so either is refused once the first
+    # of them (role-research) has written its file. role-intake's own
+    # corrections, which can come after its session log, may still add.
+    if adds or removes_line:
+        _, cfg = _config.load()
+        research = os.path.join(os.path.dirname(os.path.abspath(args.file)), cfg['filenames']['research_file'])
+        if os.path.isfile(research):
+            flag = '--add' if adds else '--unmark of an added heading'
+            problems.append(f'{flag} refused: {research} exists, so later steps may cite this file\'s line numbers')
     if adds and not problems:
         lines, add_problems = add_headings(lines, adds, start)
         problems += add_problems
@@ -307,17 +377,21 @@ def main():
         print('Error: the split changed the text itself; nothing written', file=sys.stderr)
         return 1
 
-    if not changes and not adds:
+    if not changes and not adds and not unmark_changes:
         print('No change: every heading is already on its own line and marked.')
         return 0
+    if unmark_changes:
+        print('unmarked:')
+        print(report(unmark_changes))
     print(report(changes))
     for heading, n, mark in adds:
         print(f'added before line {n}: {mark}{jd_sentences.ADDED_TAG}{heading}')
+    counts = f'{len(changes)} line(s) split, {len(adds)} heading(s) added, {len(unmark_changes)} unmarked'
     if args.write:
         _util.write(os.path.abspath(args.file), new_text)
-        print(f'\nwritten {args.file} ({len(changes)} line(s) split, {len(adds)} heading(s) added)')
+        print(f'\nwritten {args.file} ({counts})')
     else:
-        print(f'\n{len(changes)} line(s) would be split; nothing written (add --write to save)')
+        print(f'\n{counts}; nothing written (add --write to save)')
     return 0
 
 

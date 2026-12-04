@@ -4,7 +4,7 @@ jd_extract.py - job-description / role-communication text extractor
 
 Takes one job description (or a related communication such as a recruiter
 email), pulls the plain text out of it, and writes that text to a file. Used by
-the role-intake skill, Phases 1 (JD) and 3 (comms); Phase 5 hands it to
+the role-intake skill, Phases 1 (JD) and 3 (comms); Phase 6 hands it to
 role_intake_assemble.py ingest, so the text reaches jd.md without the model
 re-typing it.
 

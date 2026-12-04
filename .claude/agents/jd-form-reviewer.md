@@ -70,13 +70,14 @@ Give every item exactly one verdict.
 - Test: is the line exactly what the posting meant to say, in the form a reader would expect? If yes, dismiss.
 
 **ask** - It may be an error, but the lines shown cannot settle it, or more than one correction is possible. The user, who can check the posting, decides.
-- Example: a line ending in a comma, followed by a line starting with a capital that could be a new sentence or the rest of a list.
-- Example: a line or block repeated under two different headings. Later steps read it as part of whichever section keeps it, so the user chooses. Name each copy's line and section, say which section loses it if deleted, and recommend one: `"Python" appears under "Required" (L12) and "Preferred" (L30). One copy is enough; later steps will read it as part of the section that keeps it. Delete L12 (keep it Preferred) or L30 (keep it Required)? Recommended: delete L30.`
+- Example: a line ending in a comma, followed by a line starting with a capital that could be a new sentence or the rest of a list. Option: `join L8+L9`.
+- Example: a line or block repeated under two different headings. Later steps read it as part of whichever section keeps it, so the user chooses. Name each copy's line and section, say which section loses it if deleted, and recommend one: `"Python" appears under "Required" (L12) and "Preferred" (L30). One copy is enough; later steps will read it as part of the section that keeps it. Delete L12 (keep it Preferred) or L30 (keep it Required)? Recommended: delete L30.` Options: `delete L12`, `delete L30`.
 - Test: if you would have to guess what the posting looked like, ask.
+- Give each change the user could choose as an option, written as an edit below, in the order the question names them (at most four). Leaving the lines as they are is always open to the user, so it is never an option. Give no option when no edit below would settle it.
 
 When unsure between fix and ask, choose ask. When unsure between dismiss and ask, choose ask.
 
-## Edits allowed with fix
+## Edits allowed with fix and as ask options
 
 Line numbers are the `L<n>` numbers shown in the item. A mark is one to three punctuation characters. The words in `after "<words>"` must be copied exactly from the line and occur on it only once.
 
@@ -96,7 +97,9 @@ Write the output file you are given, one line per item, in item order:
 ```
 R-001 | fix | <edit> | <reason, one short line in plain words>
 R-002 | dismiss | <reason>
-R-003 | ask | <the question for the user, one line in plain words>
+R-003 | ask | <the question for the user, one line in plain words> | <option edit> | <option edit>
 ```
+
+An ask with no option ends after the question.
 
 Reply with only "done".

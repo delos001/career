@@ -2050,12 +2050,14 @@ def test_role_intake_checks_its_own_handoff():
         hits = [i for i, p in enumerate(phases) if all(n in p for n in needles)]
         return hits[0] if hits else None
     # 2026-11-24: reordered to after ingest, so headings are always marked on
-    # jd.md itself, and before the session log, so a resume reruns them.
+    # jd.md itself. 2026-12-04: the session log starts before ingest, so a run
+    # stopped later keeps its sources on disk; resume reads the step from the
+    # scratch files, not from whether a session log exists.
     headings = phase_of('jd_headings.py', '--write', 'Reply with corrections or "confirmed"')
     ingest = phase_of('role_intake_assemble.py ingest')
     init = phase_of('role_intake_assemble.py init')
-    assert None not in (headings, ingest, init) and ingest < headings < init, \
-        'role-intake does not confirm the JD headings after ingest and before the session log'
+    assert None not in (headings, ingest, init) and init < ingest < headings, \
+        'role-intake does not start the session log before ingest and confirm the JD headings after ingest'
     # Within the phase, the user confirms before the write ('--write' also
     # appears earlier, in the dry run's 'without --write').
     text = phases[headings]
@@ -2129,6 +2131,32 @@ def test_jd_reaches_disk_without_being_retyped():
     finally:
         if os.path.exists(staged):
             os.remove(staged)
+
+
+def test_jd_headings_unmark_one_wrong_heading_in_place():
+    """Shipped 2026-12-04 (role-intake audit item 16): a line wrongly made a
+    heading was fixed by rebuilding jd.md from jd_raw.txt, which threw away the
+    user's deletions, restores, review answers and heading confirmations.
+    --unmark takes the one mark off in place; a heading the user added is
+    deleted, refused once research has run.
+    """
+    script = os.path.join('ingest', 'jd_headings.py')
+    body = ('## Duties\nLead the team.\n### Python:\nUsed daily.\n## [added] Compensation\n'
+            'Base pay varies.\n')
+    jd = write_block('unmark_jd.md', body)
+    code, printed = run(script, jd, '--unmark', 'Python', '--unmark', 'Compensation', '--write')
+    assert code == 0, printed
+    assert _util.read(jd) == '## Duties\nLead the team.\nPython:\nUsed daily.\nBase pay varies.\n', _util.read(jd)
+    code, printed = run(script, jd, '--unmark', 'Lead the team')
+    assert code != 0 and 'no marked heading' in printed, f'an unmarked line was accepted:\n{printed}'
+    _util.write(jd, body)
+    code, printed = run(script, jd, '--unmark', 'Compensation', '--add', 'Pay', '6')
+    assert code != 0 and 'separately' in printed, f'a deletion was let shift --add numbers:\n{printed}'
+    _util.write(os.path.join(os.path.dirname(jd), 'research.md'), '# Research: x | y\n')
+    code, printed = run(script, jd, '--unmark', 'Compensation', '--write')
+    assert code != 0 and 'research' in printed and _util.read(jd) == body, f'an added heading was deleted after research:\n{printed}'
+    code, printed = run(script, jd, '--unmark', 'Python', '--write')
+    assert code == 0 and 'Python:\nUsed daily.' in _util.read(jd), f'a mark removal shifts nothing, so it is allowed:\n{printed}'
 
 
 def test_jd_headings_go_on_their_own_lines_with_words_unchanged():
@@ -2901,6 +2929,11 @@ def test_jd_review_applies_only_approved_fixes_and_never_reviews_twice():
     jd_md = os.path.join(folder, 'jd.md')
     code, out = run(os.path.join('ingest', 'jd_normalize.py'), 'before-headings', '--jd', jd_md, '--write')
     assert code == 0, out
+    # Role-intake audit item 21 (2026-12-04): only what the next step reads is
+    # printed; the possible problems stay in the saved report.
+    report_md = _util.read(os.path.join(folder, 'scratch', 'jd_normalize_report.md'))
+    assert 'full report in' in out and 'Likely headings' in out and 'Possible problems' not in out, out
+    assert 'Possible problems' in report_md, report_md
     review = os.path.join('ingest', 'jd_review.py')
     code, out = run(review, 'items', '--folder', folder)
     assert code == 0 and '4 item(s)' in out, out
@@ -2931,19 +2964,40 @@ def test_jd_review_applies_only_approved_fixes_and_never_reviews_twice():
     code, out = run(review, 'show', '--folder', folder)
     assert code != 0 and 'not an extra copy' in out, out
 
+    # A question carries its options as edits; an option the script cannot
+    # apply is refused like a fix (role-intake audit item 15, 2026-12-04).
+    rep_id = ids['repeated lines'][0]
+    copies = [n for n, l in enumerate(_util.read(jd_md).split('\n'), 1) if l == 'Builds dashboards for leaders.']
+    ask = f'{rep_id} | ask | Is the repeat in the posting? Delete the second copy?'
     _util.write(verdicts, '\n'.join([
         f'{join_id} | fix | join L{a}+L{a + 1} | title broken in two',
         f'{stop_id} | fix | insert "." after "Experience in software engineering" on L{b} | full stop lost',
         f'{ids["missing full stops/teaches"][0]} | dismiss | a name',
-        f'{ids["repeated lines"][0]} | ask | Is the repeat in the posting?']) + '\n')
+        f'{ask} | delete L{b}']) + '\n')
+    code, out = run(review, 'show', '--folder', folder)
+    assert code != 0 and f'{rep_id} option A' in out, f'an option that cannot apply was let through:\n{out}'
+
+    _util.write(verdicts, '\n'.join([
+        f'{join_id} | fix | join L{a}+L{a + 1} | title broken in two',
+        f'{stop_id} | fix | insert "." after "Experience in software engineering" on L{b} | full stop lost',
+        f'{ids["missing full stops/teaches"][0]} | dismiss | a name',
+        f'{ask} | delete L{copies[1]}']) + '\n')
     code, out = run(review, 'show', '--folder', folder)
     assert code == 0 and 'Proposed fixes (2)' in out and 'Dismissed as false alarms: 1' in out, out
-    code, out = run(review, 'apply', '--folder', folder, '--approve', join_id)
+    assert 'option A:' in out and '(deleted)' in out, out
+    code, out = run(review, 'apply', '--folder', folder, '--approve', join_id, '--choose', f'{rep_id}:A')
     assert code != 0 and stop_id in out, f'a proposed fix with no answer was let through:\n{out}'
     code, out = run(review, 'apply', '--folder', folder, '--approve', join_id, '--reject', stop_id)
-    assert code == 0 and 'Is the repeat in the posting?' in out, out
+    assert code != 0 and rep_id in out, f'a question with no answer was let through:\n{out}'
+    code, out = run(review, 'apply', '--folder', folder, '--approve', join_id, '--reject', stop_id,
+                    '--choose', f'{rep_id}:B')
+    assert code != 0 and f'{rep_id}:B' in out, f'an option the question does not have was let through:\n{out}'
+    code, out = run(review, 'apply', '--folder', folder, '--approve', join_id, '--reject', stop_id,
+                    '--choose', f'{rep_id}:A')
+    assert code == 0, out
     text = _util.read(jd_md)
     assert 'Director, Data Governance\n' in text and 'engineering Deep' in text, text
+    assert text.count('Builds dashboards for leaders.') == 1, f'the chosen option was not applied:\n{text}'
     log = _util.read(os.path.join(RUN_DIR, 'jd-review-log.md'))
     assert '\tapproved' in log and '\trejected' in log, log
 
@@ -3289,6 +3343,25 @@ def test_relabel_corrects_company_without_a_new_application():
     code, out = run('role_intake_assemble.py', 'relabel', '--folder', renamed, '--slug', 'hal')
     assert code != 0 and other in out, f'a shared slug was changed:\n{out}'
     assert os.path.isdir(renamed) and company_slug.lookup(root, cfg, 'Halloway Labs') == 'hlw', 'a refused relabel changed something'
+
+
+def test_relabel_works_before_the_jd_is_saved():
+    """Shipped 2026-12-04 (role-intake audit item 14): the session log now
+    starts right after the folder is made, before the JD is saved, so a run
+    stopped there keeps its sources on disk. A title or company corrected in
+    that gap has a session log but no jd.md; relabel corrects the log and
+    leaves jd.md for ingest to write with the corrected labels.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    code, out = run('role_intake_assemble.py', 'init', '--folder', folder, '--company', 'Halloway Labs',
+                    '--role', 'Director, Data Operations', '--start-date', '2026-02-03', '--jd-source', 'pasted')
+    assert code == 0, out
+    code, out = run('role_intake_assemble.py', 'relabel', '--folder', folder, '--role', 'Director, Data Platforms')
+    assert code == 0, f'relabel failed with no jd.md:\n{out}'
+    assert '- Role: Director, Data Platforms' in _util.read(os.path.join(folder, 'session_log.md')), out
+    assert not os.path.exists(os.path.join(folder, 'jd.md')), 'relabel wrote a jd.md that was never saved'
 
 
 def test_research_citations_resolve_to_numbered_sources():

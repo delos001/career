@@ -10,10 +10,12 @@ Delete anything that is not part of the job posting itself, such as:
 - website menus, buttons and links (Apply, Share, Save job, Sign in)
 - the application site's consent or privacy notices ("By clicking the Apply button, I understand...")
 - other job listings or "similar jobs"
+- panels the site adds (people you know at the company, benefits it picked out, its own summary of the ad)
+- the site's labels and fields (Job details, Full job description, date posted, requisition number, category tags)
 - cookie notices, page footers, copyright lines
 - recruiter or agency contact details (names, phone numbers, emails)
 
-Keep the **Role:** and **Company:** lines at the top and the line under them. Keep everything else, including pay, benefits, travel, location, equal opportunity statements, the company description, and the names and titles of the company's own team or leaders.
+Keep the **Role:** and **Company:** lines at the top and the line under them. Keep everything else, including pay, benefits, travel, location, equal opportunity statements, the company description, the names and titles of the company's own team or leaders, and facts about the job even when the site shows them as a field (pay, location, schedule, job type, remote or office).
 
 If you're not sure, leave it in.
 
