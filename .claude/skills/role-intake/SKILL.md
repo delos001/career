@@ -68,14 +68,18 @@ Ask: "Is this a new role, or are you resuming one?"
 
 ## Phase 8 - Normalize the job description
 
-- Run `python scripts/ingest/jd_normalize.py before-headings --jd <app_folder>/jd.md --write`. Show each item under "For you to check" to the user, one at a time, with its line number and the `jd.md` link; they fix it in `jd.md` or leave it. Once every item is answered, re-run if they changed anything, and show only items not already answered. Keep the "Likely headings" list from the last run for Phase 9, since a fix can move line numbers.
+- Run `python scripts/ingest/jd_normalize.py before-headings --jd <app_folder>/jd.md --write`, then `python scripts/ingest/jd_review.py items --folder <app_folder>`. If it prints "Nothing to review.", go to Phase 9.
+- Dispatch the `jd-form-reviewer` agent with input `<scratch>/jd_review_items.md` and output `<scratch>/jd_review_verdicts.md`. Run `python scripts/ingest/jd_review.py show --folder <app_folder>`. If it says the verdicts cannot be used, dispatch the agent once more with the problems it lists and run `show` again; if they still cannot be used, follow Failure Handling.
+- Show the user each proposed fix, one at a time: the line as it is now and as it would be, with the `jd.md` and `jd_raw.txt` links. They approve it, reject it, or say they will make their own change. Never show the items the agent dismissed.
+- Run `python scripts/ingest/jd_review.py apply --folder <app_folder>` naming every proposed fix in `--approve`, `--reject` or `--own`. Then show each question it prints, one at a time, with its line number and the `jd.md` link; the user fixes `jd.md` or leaves it, and makes any change they chose instead of a proposed fix.
+- If the user changed `jd.md`, run this phase again from the start; items already answered are not reviewed again. Keep the "Likely headings" list from the last `jd_normalize.py` run for Phase 9, since a fix can move line numbers.
 
 ## Phase 9 - Confirm the JD headings
 
 Definitions:
 
 - Heading: a line that names a section of the posting (`Responsibilities`).
-- Subheading: a line that divides the section above it into parts. A label opening a line (`Performance Measurement and Diagnosis:`) is a subheading.
+- Subheading: a line that divides the section above it into parts. A label opening a line (`Performance Measurement and Diagnosis:`) is a subheading only when the text after it is more than one sentence; a label opening a one-sentence line (`Partnerships: Partner with ...`) stays in its line.
 - A colon at the end does not by itself make a line a subheading.
 
 Steps:

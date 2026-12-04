@@ -2731,6 +2731,92 @@ def test_jd_normalize_puts_every_kind_of_layout_problem_into_form():
     assert 'L6: several spaces' in jd_normalize.render(report, new, []), jd_normalize.render(report, new, [])
 
 
+def test_jd_normalize_flags_missing_stops_and_broken_headings():
+    """Shipped 2026-12-04 (jd-form-review-2026-12): two sentences with the full
+    stop lost, and a heading or title broken onto two lines, are flagged for the
+    reviewer agent, never fixed by rule. A capitalised word after a joining word
+    ('in Tableau') cannot follow a sentence end and is not flagged.
+    """
+    sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
+    import jd_normalize
+    raw = ('Director, Data\nGovernance\n\n'
+           'Experience in software engineering Deep understanding of AI.\n\n'
+           'Builds dashboards in Tableau for leaders.\n')
+    _, report, _ = jd_normalize.run('**Role:** R\n**Company:** C\n\n---\n\n' + raw, 'before-headings')
+    flags = [(step, text, why) for step, text, why in report.flags]
+    assert any(s == jd_normalize.STOPS and '"engineering" and "Deep"' in w for s, _, w in flags), flags
+    assert not any(s == jd_normalize.STOPS and 'Tableau' in w for s, _, w in flags), flags
+    assert (jd_normalize.BROKEN_HEADINGS, 'Director, Data / Governance') in [(s, t) for s, t, _ in flags], flags
+    # A block pasted twice is one flag, not one per line.
+    block = 'Fosters open teamwork\nActs with integrity\nShares honest feedback\n'
+    _, report, _ = jd_normalize.run('**Role:** R\n**Company:** C\n\n---\n\n' + block + '\n' + block, 'before-headings')
+    reps = [w for s, _, w in report.flags if s == jd_normalize.REPEATS]
+    assert reps == ['appears 2 times, with the 2 line(s) after it; delete the extra copies if they are not in the posting'], reps
+
+
+def test_jd_review_applies_only_approved_fixes_and_never_reviews_twice():
+    """Shipped 2026-12-04 (jd-form-review-2026-12): the reviewer agent's verdicts
+    are checked before use (a 'delete L<n>' of a line that is no copy is refused),
+    every proposed fix needs the user's answer, only approved fixes are applied,
+    each fix and its answer is logged across applications, and answered flags are
+    not reviewed again on a re-run.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    raw = ('Director, Data\nGovernance\n\n'
+           'Experience in software engineering Deep understanding of AI.\n\n'
+           'Uses Python daily and teaches Git basics.\n\n'
+           'Builds dashboards for leaders.\n\nBuilds dashboards for leaders.\n')
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', raw), *JD_IDENT)
+    assert code == 0, out
+    jd_md = os.path.join(folder, 'jd.md')
+    code, out = run(os.path.join('ingest', 'jd_normalize.py'), 'before-headings', '--jd', jd_md, '--write')
+    assert code == 0, out
+    review = os.path.join('ingest', 'jd_review.py')
+    code, out = run(review, 'items', '--folder', folder)
+    assert code == 0 and '4 item(s)' in out, out
+    scratch = os.path.join(folder, 'scratch')
+    items = _util.read(os.path.join(scratch, 'jd_review_items.md'))
+    ids = {}
+    for m in re.finditer(r'^## (R-\d{3}) \| (.+?) \| L(\d+)\nCheck says: (.+)$', items, re.M):
+        ids[m.group(2) + ('/teaches' if 'teaches' in m.group(4) else '')] = (m.group(1), int(m.group(3)))
+    join_id, a = ids['broken headings']
+    stop_id, b = ids['missing full stops']
+    verdicts = os.path.join(scratch, 'jd_review_verdicts.md')
+
+    # A verdict the script cannot apply is refused before the user sees anything.
+    _util.write(verdicts, '\n'.join([
+        f'{join_id} | fix | join L{a}+L{a + 1} | title broken in two',
+        f'{stop_id} | fix | delete L{b} | not a copy',
+        f'{ids["missing full stops/teaches"][0]} | dismiss | a name',
+        f'{ids["repeated lines"][0]} | ask | Is the repeat in the posting?']) + '\n')
+    code, out = run(review, 'show', '--folder', folder)
+    assert code != 0 and 'not an extra copy' in out, out
+
+    _util.write(verdicts, '\n'.join([
+        f'{join_id} | fix | join L{a}+L{a + 1} | title broken in two',
+        f'{stop_id} | fix | insert "." after "Experience in software engineering" on L{b} | full stop lost',
+        f'{ids["missing full stops/teaches"][0]} | dismiss | a name',
+        f'{ids["repeated lines"][0]} | ask | Is the repeat in the posting?']) + '\n')
+    code, out = run(review, 'show', '--folder', folder)
+    assert code == 0 and 'Proposed fixes (2)' in out and 'Dismissed as false alarms: 1' in out, out
+    code, out = run(review, 'apply', '--folder', folder, '--approve', join_id)
+    assert code != 0 and stop_id in out, f'a proposed fix with no answer was let through:\n{out}'
+    code, out = run(review, 'apply', '--folder', folder, '--approve', join_id, '--reject', stop_id)
+    assert code == 0 and 'Is the repeat in the posting?' in out, out
+    text = _util.read(jd_md)
+    assert 'Director, Data Governance\n' in text and 'engineering Deep' in text, text
+    log = _util.read(os.path.join(RUN_DIR, 'jd-review-log.md'))
+    assert '\tapproved' in log and '\trejected' in log, log
+
+    # A re-run finds the same open flags already answered.
+    code, out = run(os.path.join('ingest', 'jd_normalize.py'), 'before-headings', '--jd', jd_md, '--write')
+    code, out = run(review, 'items', '--folder', folder)
+    assert code == 0 and 'Nothing to review.' in out, out
+
+
 def test_relabel_corrects_company_without_a_new_application():
     """Shipped 2026-11-16: a title or company corrected after the folder existed
     was routed back to Phase 2, and running forward repeated Phase 3, which

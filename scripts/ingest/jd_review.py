@@ -1,0 +1,437 @@
+#!/usr/bin/env python3
+"""
+jd_review.py - review the possible form problems jd_normalize.py flagged in jd.md
+
+jd_normalize.py before-headings flags what a fixed rule cannot settle: a line
+that may be broken in two, two sentences that may be missing their full stop, a
+repeated line, a semicolon in brackets. The jd-form-reviewer agent gives each
+flag a verdict: fix (with an exact edit), dismiss (a false alarm) or ask (only
+the user can tell from the posting). The user approves or rejects each proposed
+fix, or makes their own change; asks go to the user as before; dismissals are
+never shown, only recorded (jd-form-review-2026-12).
+
+  items  write the flags not yet answered, each with the lines around it, as
+         numbered items (R-001 ...) for the agent. 'Nothing to review.' when none.
+  show   check the agent's verdicts (one per item, a known verdict, every fix an
+         edit this script can apply to jd.md as it stands) and print the proposed
+         fixes as before/after lines, then the questions. Exit 1, listing what is
+         wrong, when the verdicts cannot be used.
+  apply  apply the fixes the user approved, record every item as answered, log
+         each fix and the user's answer to the cross-application review log, and
+         print the questions with their current line numbers.
+
+Edits change line breaks and punctuation only. Before writing, apply checks that
+the words of jd.md are unchanged, except a 'delete L<n>' edit, which may only
+remove a line that appears elsewhere in jd.md (an accidental copy).
+
+The approval step stays until the review log holds 20 approved fixes and none
+rejected or replaced; the count is printed so the user can decide then.
+
+Author    : Jason Delosh
+Created   : 2026-12-04
+Project   : career
+Usage     : python scripts/ingest/jd_review.py items --folder <app_folder>
+            python scripts/ingest/jd_review.py show  --folder <app_folder>
+            python scripts/ingest/jd_review.py apply --folder <app_folder> [--approve R-001 ...] [--reject R-002 ...] [--own R-003 ...]
+Depends   : scripts/_config.py, scripts/_util.py, scripts/ingest/jd_normalize.py
+"""
+
+import argparse
+import csv
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _config  # noqa: E402
+import _util  # noqa: E402
+import jd_normalize  # noqa: E402
+
+APPROVALS_TO_DROP = 20
+VERDICTS = ('fix', 'dismiss', 'ask')
+
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+
+def _paths(folder):
+    repo_root, cfg = _config.load()
+    fn = cfg['filenames']
+    scratch = os.path.join(folder, fn['scratch_subdir'])
+    return {
+        'jd': os.path.join(folder, fn['jd_file']),
+        'flags': os.path.join(scratch, fn['jd_flags_file']),
+        'items': os.path.join(scratch, fn['jd_review_items_file']),
+        'verdicts': os.path.join(scratch, fn['jd_review_verdicts_file']),
+        'answered': os.path.join(scratch, fn['jd_review_answered_file']),
+        'log': os.path.join(repo_root, cfg['paths']['personal'], fn['jd_review_log_file']),
+    }
+
+
+def _read_rows(path):
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding='utf-8', newline='') as f:
+        return list(csv.DictReader(f, delimiter='\t', quoting=csv.QUOTE_NONE))
+
+
+def _squash(text):
+    """Spaces collapsed: a flag can be recorded before its run of spaces is made one."""
+    return re.sub(r'\s+', ' ', text).strip()
+
+
+def _key(step, why, text):
+    """A flag's identity across re-runs: its kind, message and line text, not its line number."""
+    return f'{step}|{why}|{text}'
+
+
+# ---------------------------------------------------------------------------
+# Items
+# One block per open flag, for the agent: id, step, the flagged line number,
+# the check's message, the flag's own text, then the flagged line(s) with one
+# line either side. A flag naming two lines ('a / b') shows both.
+# ---------------------------------------------------------------------------
+
+_ITEM_RE = re.compile(r'^## (R-\d{3}) \| (.+?) \| L(\d+)$')
+
+
+def _clip(text, n=220):
+    return text if len(text) <= n else text[:n] + ' [...]'
+
+
+def items(folder):
+    p = _paths(folder)
+    if not os.path.isfile(p['flags']):
+        print(f'Error: no flags file at {p["flags"]}; run jd_normalize.py before-headings --write first',
+              file=sys.stderr)
+        return 1
+    answered = {r['key'] for r in _read_rows(p['answered'])}
+    lines = _util.read(p['jd']).split('\n')
+    blocks, n, unplaced = [], 0, []
+    for row in _read_rows(p['flags']):
+        if _key(row['step'], row['why'], row['text']) in answered:
+            continue
+        if not row['line'].isdigit():
+            unplaced.append(row['text'][:100])
+            continue
+        n += 1
+        first = int(row['line'])
+        last = first + (1 if ' / ' in row['text'] else 0)
+        blocks += [f'## R-{n:03d} | {row["step"]} | L{first}',
+                   f'Check says: {row["why"]}',
+                   f'Flag text: {row["text"]}',
+                   'Lines:']
+        for k in range(max(1, first - 1), min(len(lines), last + 1) + 1):
+            flagged = first <= k <= last
+            blocks.append(f'L{k}: {lines[k - 1] if flagged else _clip(lines[k - 1])}'
+                          + ('  <- flagged' if flagged else ''))
+        blocks.append('')
+    for text in unplaced:
+        print(f'Warning: a flagged line was not found in jd.md, so it is not reviewed: {text}', file=sys.stderr)
+    if not n:
+        for stale in (p['items'], p['verdicts']):
+            if os.path.isfile(stale):
+                os.remove(stale)
+        print('Nothing to review.')
+        return 0
+    _util.write(p['items'], '\n'.join(blocks))
+    if os.path.isfile(p['verdicts']):
+        os.remove(p['verdicts'])   # verdicts belong to the items they answered
+    print(f'{n} item(s) to review: {p["items"]}')
+    return 0
+
+
+def _load_items(path):
+    """Return {id: {'step', 'line', 'why', 'text'}} from an items file."""
+    out, cur = {}, None
+    for line in _util.read(path).split('\n'):
+        m = _ITEM_RE.match(line)
+        if m:
+            cur = out[m.group(1)] = {'step': m.group(2), 'line': int(m.group(3))}
+        elif cur is not None and line.startswith('Check says: '):
+            cur['why'] = line[len('Check says: '):]
+        elif cur is not None and line.startswith('Flag text: '):
+            cur['text'] = line[len('Flag text: '):]
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Edits
+# The forms the agent may write after 'fix'. Marks are punctuation only, and an
+# anchor ('after "<words>"') must occur exactly once on its line.
+# ---------------------------------------------------------------------------
+
+_MARK = r'"([^\w\s"]{1,3})"'
+_EDIT_RES = (
+    ('join', re.compile(r'^join L(\d+)\+L(\d+)$')),
+    ('insert', re.compile(rf'^insert {_MARK} after "(.+)" on L(\d+)$')),
+    ('delete-mark', re.compile(rf'^delete {_MARK} after "(.+)" on L(\d+)$')),
+    ('replace', re.compile(rf'^replace {_MARK} with {_MARK} after "(.+)" on L(\d+)$')),
+    ('delete-line', re.compile(r'^delete L(\d+)$')),
+)
+
+
+def _parse_edit(text):
+    """Return (kind, groups) or None."""
+    for kind, rx in _EDIT_RES:
+        m = rx.match(text.strip())
+        if m:
+            return kind, m.groups()
+    return None
+
+
+def _edit_lines(kind, g):
+    """The jd.md line numbers an edit touches."""
+    if kind == 'join':
+        return [int(g[0]), int(g[1])]
+    return [int(g[-1])]
+
+
+def _body_start(lines):
+    """0-based index of the first JD line below the identity header."""
+    return jd_normalize.jd_sentences._body_start(lines)
+
+
+def _apply_edit(lines, kind, g):
+    """Return a new list of lines with the edit applied, or raise ValueError saying why it cannot be."""
+    lines = list(lines)
+    nums = _edit_lines(kind, g)
+    if any(n < 1 or n > len(lines) for n in nums):
+        raise ValueError(f'line {max(nums)} is past the end of jd.md')
+    if min(nums) <= _body_start(lines):
+        raise ValueError(f'L{min(nums)} is in the identity header, not the JD')
+    if kind == 'join':
+        a, b = nums
+        if b != a + 1 or not lines[a - 1].strip() or not lines[b - 1].strip():
+            raise ValueError(f'L{a} and L{b} are not two adjacent non-blank lines')
+        lines[a - 1] = lines[a - 1].rstrip() + ' ' + lines[b - 1].strip()
+        del lines[b - 1]
+        return lines
+    if kind == 'delete-line':
+        n = nums[0]
+        target = lines[n - 1].strip()
+        if not target or [l.strip() for l in lines].count(target) < 2:
+            raise ValueError(f'L{n} appears only once in jd.md, so it is not an extra copy')
+        del lines[n - 1]
+        return lines
+    n = nums[0]
+    line, anchor = lines[n - 1], g[-2]
+    if line.count(anchor) != 1:
+        raise ValueError(f'"{anchor}" does not occur exactly once on L{n}')
+    cut = line.index(anchor) + len(anchor)
+    head, tail = line[:cut], line[cut:]
+    if kind == 'insert':
+        lines[n - 1] = head + g[0] + tail
+    elif kind == 'delete-mark':
+        if not tail.startswith(g[0]):
+            raise ValueError(f'"{g[0]}" does not follow "{anchor}" on L{n}')
+        lines[n - 1] = head + tail[len(g[0]):]
+    else:  # replace
+        if not tail.startswith(g[0]):
+            raise ValueError(f'"{g[0]}" does not follow "{anchor}" on L{n}')
+        lines[n - 1] = head + g[1] + tail[len(g[0]):]
+    return lines
+
+
+# ---------------------------------------------------------------------------
+# Verdicts
+# ---------------------------------------------------------------------------
+
+_VERDICT_RE = re.compile(r'^\s*(R-\d{3})\s*\|\s*(\w+)\s*\|\s*(.*)$')
+
+
+def _load_verdicts(p):
+    """Return (items, verdicts, problems). verdicts: {id: (verdict, edit or question, reason)}."""
+    problems = []
+    if not os.path.isfile(p['items']):
+        return {}, {}, ['no items file; run items first']
+    its = _load_items(p['items'])
+    if not os.path.isfile(p['verdicts']):
+        return its, {}, [f'no verdicts file at {p["verdicts"]}']
+    verdicts = {}
+    for line in _util.read(p['verdicts']).split('\n'):
+        m = _VERDICT_RE.match(line)
+        if not m:
+            continue
+        rid, verdict, rest = m.groups()
+        if rid in verdicts:
+            problems.append(f'{rid}: answered more than once')
+        if verdict not in VERDICTS:
+            problems.append(f'{rid}: "{verdict}" is not fix, dismiss or ask')
+            continue
+        parts = [s.strip() for s in rest.split(' | ')]
+        verdicts[rid] = (verdict, parts[0], ' | '.join(parts[1:]))
+    for rid in its:
+        if rid not in verdicts:
+            problems.append(f'{rid}: no verdict')
+    for rid in verdicts:
+        if rid not in its:
+            problems.append(f'{rid}: not an item')
+    jd_lines = _util.read(p['jd']).split('\n')
+    for rid, it in its.items():
+        first = _squash(it['text'].split(' / ')[0])
+        if it['line'] > len(jd_lines) or first not in _squash(jd_lines[it['line'] - 1]):
+            problems.append(f'{rid}: L{it["line"]} of jd.md has changed since the items were written; run items again')
+    for rid, (verdict, edit, _) in verdicts.items():
+        if verdict != 'fix':
+            continue
+        parsed = _parse_edit(edit)
+        if not parsed:
+            problems.append(f'{rid}: the edit "{edit}" is not one of the allowed forms')
+            continue
+        try:
+            _apply_edit(jd_lines, *parsed)
+        except ValueError as e:
+            problems.append(f'{rid}: {e}')
+    return its, verdicts, problems
+
+
+def _lines_of(lines, nums):
+    return [f'    L{n}: {lines[n - 1]}' for n in nums if 1 <= n <= len(lines)]
+
+
+def show(folder):
+    p = _paths(folder)
+    its, verdicts, problems = _load_verdicts(p)
+    if problems:
+        print('The verdicts cannot be used:')
+        print('\n'.join(f'  {x}' for x in problems))
+        return 1
+    lines = _util.read(p['jd']).split('\n')
+    fixes = [(r, v) for r, v in verdicts.items() if v[0] == 'fix']
+    asks = [(r, v) for r, v in verdicts.items() if v[0] == 'ask']
+    dismissed = sum(1 for v in verdicts.values() if v[0] == 'dismiss')
+    print(f'Proposed fixes ({len(fixes)}):')
+    for rid, (_, edit, reason) in fixes:
+        kind, g = _parse_edit(edit)
+        nums = _edit_lines(kind, g)
+        after = _apply_edit(lines, kind, g)
+        print(f'  {rid}: {reason}')
+        print('    now:')
+        print('\n'.join('  ' + s for s in _lines_of(lines, nums)))
+        print('    after:')
+        if kind == 'delete-line':
+            print('      (line deleted)')
+        else:
+            print(f'      L{nums[0]}: {after[nums[0] - 1]}')
+    print(f'Questions ({len(asks)}):')
+    for rid, (_, question, _) in asks:
+        print(f'  {rid} (L{its[rid]["line"]}): {question}')
+    print(f'Dismissed as false alarms: {dismissed} (not shown)')
+    print(_tally(p['log']))
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Apply
+# Approved edits are applied from the bottom of jd.md up, so each edit's line
+# numbers still hold. Every item is then recorded as answered, and every fix,
+# with the user's answer, goes to the review log.
+# ---------------------------------------------------------------------------
+
+def _tally(log_path):
+    rows = _read_rows(log_path)
+    approved = sum(1 for r in rows if r['answer'] == 'approved')
+    other = sum(1 for r in rows if r['answer'] in ('rejected', 'own'))
+    return (f'Review log: {approved} proposed fix(es) approved, {other} rejected or replaced, across applications. '
+            f'The approval step can be dropped once {APPROVALS_TO_DROP} are approved with none rejected or replaced.')
+
+
+def apply(folder, approve, reject, own):
+    p = _paths(folder)
+    its, verdicts, problems = _load_verdicts(p)
+    if problems:
+        print('The verdicts cannot be used:', file=sys.stderr)
+        print('\n'.join(f'  {x}' for x in problems), file=sys.stderr)
+        return 1
+    fixes = {r for r, v in verdicts.items() if v[0] == 'fix'}
+    named = approve + reject + own
+    wrong = [r for r in named if r not in fixes]
+    dup = sorted({r for r in named if named.count(r) > 1})
+    missing = sorted(fixes - set(named))
+    if wrong or dup or missing:
+        for label, ids in (('not a proposed fix', wrong), ('given more than one answer', dup),
+                           ('proposed fix with no answer', missing)):
+            if ids:
+                print(f'Error: {label}: {" ".join(ids)}', file=sys.stderr)
+        return 1
+
+    before = _util.read(p['jd'])
+    lines = before.split('\n')
+    edits = sorted(((_parse_edit(verdicts[r][1]), r) for r in approve),
+                   key=lambda e: -max(_edit_lines(*e[0])))
+    removed = []
+    for (kind, g), rid in edits:
+        if kind == 'delete-line':
+            removed += jd_normalize._words(lines[_edit_lines(kind, g)[0] - 1])
+        lines = _apply_edit(lines, kind, g)
+    after = '\n'.join(lines)
+    # Words unchanged, apart from the words of accidental copies deleted on purpose.
+    expected = jd_normalize._words(before)
+    for w in removed:
+        expected.remove(w)
+    if jd_normalize._words(after) != expected:
+        print('Error: the approved edits would change the words of jd.md; nothing written', file=sys.stderr)
+        return 1
+    _util.write(p['jd'], after)
+
+    answered = _read_rows(p['answered'])
+    keys = {r['key'] for r in answered}
+    rows = ['key\tverdict'] + [f'{r["key"]}\t{r["verdict"]}' for r in answered]
+    for rid, (verdict, _, _) in verdicts.items():
+        it = its[rid]
+        k = _key(it['step'], it['why'], it['text'])
+        if k not in keys:
+            rows.append(f'{k}\t{verdict}')
+    _util.write(p['answered'], '\n'.join(rows) + '\n')
+
+    log = _read_rows(p['log'])
+    out = ['date\tapplication\titem\tcheck\tedit\tanswer']
+    out += ['\t'.join(r[c] for c in ('date', 'application', 'item', 'check', 'edit', 'answer')) for r in log]
+    app = os.path.basename(os.path.normpath(folder))
+    for rid, answer in [(r, 'approved') for r in approve] + [(r, 'rejected') for r in reject] + [(r, 'own') for r in own]:
+        out.append('\t'.join((_util.today_iso(), app, rid, its[rid]['step'], verdicts[rid][1], answer)))
+    _util.write(p['log'], '\n'.join(out) + '\n')
+
+    print(f'Applied {len(approve)} fix(es); {len(reject)} rejected; {len(own)} left for the user\'s own change.')
+    asks = [(r, v) for r, v in verdicts.items() if v[0] == 'ask']
+    if asks:
+        print(f'Questions ({len(asks)}):')
+        for rid, (_, question, _) in asks:
+            first = _squash(its[rid]['text'].split(' / ')[0])
+            body = _body_start(lines)
+            n = next((k for k, l in enumerate(lines[body:], body + 1) if first and first in _squash(l)),
+                     its[rid]['line'])
+            print(f'  {rid} (L{n}): {question}')
+    print(_tally(p['log']))
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def main():
+    parser = argparse.ArgumentParser(description='Review the possible form problems flagged in jd.md.')
+    parser.add_argument('command', choices=('items', 'show', 'apply'))
+    parser.add_argument('--folder', required=True, help='absolute path to the application folder')
+    parser.add_argument('--approve', nargs='*', default=[], help='apply: proposed fixes the user approved')
+    parser.add_argument('--reject', nargs='*', default=[], help='apply: proposed fixes the user rejected')
+    parser.add_argument('--own', nargs='*', default=[],
+                        help='apply: proposed fixes the user replaced with a change of their own')
+    args = parser.parse_args()
+    sys.stdout.reconfigure(encoding='utf-8')
+    if not os.path.isfile(os.path.join(args.folder, _config.load()[1]['filenames']['jd_file'])):
+        print(f'Error: no jd.md in {args.folder}', file=sys.stderr)
+        return 1
+    if args.command == 'items':
+        return items(args.folder)
+    if args.command == 'show':
+        return show(args.folder)
+    return apply(args.folder, args.approve, args.reject, args.own)
+
+
+if __name__ == '__main__':
+    sys.exit(main())
