@@ -100,9 +100,9 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Status**: Designed
 - **Inputs**:
   - Rules: `rules/global-rules.md`.
-  - Scripts: `scripts/display/introduce.py`, `scripts/ingest/jd_extract.py`, `scripts/ingest/jd_headings.py`, `scripts/ingest/jd_removed.py`, `scripts/ingest/jd_normalize.py` (which calls `ingest/jd_unwrap.py`), `scripts/ingest/jd_review.py`, `scripts/app_folder.py` (which calls `app_id.py` and `company_slug.py`), `scripts/role_intake_assemble.py`, `scripts/role_intake_qc.py`.
+  - Scripts: `scripts/display/introduce.py`, `scripts/ingest/jd_extract.py`, `scripts/ingest/jd_headings.py`, `scripts/ingest/jd_removed.py`, `scripts/ingest/jd_leftover.py`, `scripts/ingest/jd_normalize.py` (which calls `ingest/jd_unwrap.py`), `scripts/ingest/jd_review.py`, `scripts/app_folder.py` (which calls `app_id.py` and `company_slug.py`), `scripts/role_intake_assemble.py`, `scripts/role_intake_qc.py`.
   - Templates: `templates/session_log.md`, `templates/jd_edit_instruction.md` (what the user deletes from `jd.md`).
-  - Agents: `jd-form-reviewer` (Phase 8: fix, dismiss or ask for each possible form problem the script flags, `jd-form-review-2026-12`).
+  - Agents: `jd-leftover-reviewer` (Phase 7: lists the lines the job site added that the user did not delete, `jd-leftover-review-2026-12`); `jd-form-reviewer` (Phase 8: fix, dismiss or ask for each possible form problem the script flags, `jd-form-review-2026-12`).
   - User input: job description (paste / file / URL), role communications (optional), a slug only for a new company, deletions from `jd.md`, approval of each fix the reviewer proposes and answers to its questions, JD heading and title/company confirmation.
 - **Outputs**:
   - Files: in `personal/applications/<SLUG>_APP-NNN_YYYY-MM/`: `jd_raw.txt` (the JD as it arrived, never edited), `jd.md`, `comms.md` (optional), `session_log.md`.
@@ -343,7 +343,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 ### Roster
 
 **Built** (detailed entries below):
-- jd-form-reviewer (role-intake skill)
+- jd-form-reviewer, jd-leftover-reviewer (role-intake skill)
 - company-research, title-research, industry-research, qc-role-research (role-research skill family)
 - jd-marker, jd-splitter (role-extract skill family)
 - axis-classifier, qc-role-classify (role-classify skill family)
@@ -394,10 +394,19 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 - **Purpose**: Give each possible form problem that `jd_normalize.py before-headings` flagged in `jd.md` a verdict: fix (an exact line-break or punctuation edit), dismiss (a false alarm, never shown to the user) or ask (only the user can tell from the posting), for the role-intake skill (`jd-form-review-2026-12`).
 - **Status**: Built 2026-12-04; measured on the 26 saved JDs plus two planted cases before build (all 3 real problems fixed, 79 false alarms dismissed, no wrong fix, two agents agreeing on 101 of 103).
-- **Inputs**: Skill-passed (by `role-intake` Phase 8): `<scratch>/jd_review_items.md`, written by `jd_review.py items`; each item shows the flagged line with the nearest line of text either side, or every copy of a repeated line or block. Tools: Read, Write.
+- **Inputs**: Skill-passed (by `role-intake` Phase 8): `<scratch>/jd_review_items.md`, written by `jd_review.py items`; each item shows the flagged line with the nearest line of text either side, or every copy of a repeated line or block, each labelled with the nearest likely heading above it. Tools: Read, Write.
 - **Outputs**: `<scratch>/jd_review_verdicts.md`, one line per item; `jd_review.py show` checks it and `apply` applies the fixes the user approved.
 - **Triggers**: Invoked by `role-intake` Phase 8.
 - **Update Triggers**: When the flag kinds in `jd_normalize.py`, the edit forms in `jd_review.py`, or the item format change.
+
+#### jd-leftover-reviewer
+
+- **Purpose**: List each line of `jd.md` the job site added rather than the employer (menus, buttons, site panels and summaries, site labels and fields, other listings, recruiter contact details), so the user can delete what they missed, for the role-intake skill (`jd-leftover-review-2026-12`).
+- **Status**: Built 2026-12-04; measured on 11 unedited ads from LinkedIn, Indeed, Ladders, a job board and a company careers page before build.
+- **Inputs**: Skill-passed (by `role-intake` Phase 7): `<app_folder>/jd.md`. Tools: Read, Write.
+- **Outputs**: `<scratch>/jd_leftover.md`, one `L<n> | <reason>` line per line to delete, or `none`; `jd_leftover.py show` checks it and `delete` removes the lines the user chose.
+- **Triggers**: Invoked by `role-intake` Phase 7, after the user's deletions are checked.
+- **Update Triggers**: When `templates/jd_edit_instruction.md`'s list of what to delete changes.
 
 #### jd-marker
 
@@ -599,6 +608,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - `scripts/ingest/jd_unwrap.py` (rejoins a JD sentence hard-wrapped across lines when the next line opens in lower case (not with a web address or email), moving line breaks only, and lists likely breaks before a line opening in upper case; `jd_normalize.py before-headings` calls it; roster entry only)
 - `scripts/ingest/jd_headings.py` (puts named JD section headings on their own lines, marked `## `, and subheadings marked `### ` (`--subheading`), moving line breaks and adding marks only, except `--add`/`--add-sub`, which insert a heading the posting lacks as `## [added] <heading>` and are refused once role-research has written `research.md`; refuses a missing or repeated heading; role-intake Phase 9 runs it on `jd.md` once the user confirms the heading list; roster entry only)
 - `scripts/ingest/jd_removed.py` (lists every `jd_raw.txt` line no longer in `jd.md` after the user's deletions; `--restore` puts the lines the user wants back in place, a shortened line in full where it stands, a deleted one after the line that preceded it in `jd_raw.txt`; role-intake Phase 7; roster entry only)
+- `scripts/ingest/jd_leftover.py` (role-intake Phase 7: `show` checks the `jd-leftover-reviewer` agent's list and prints each line with its reason; `delete` removes the lines the user chose, refusing any line not on the list; roster entry only)
 - `scripts/ingest/jd_normalize.py` (named `jd_form.py` until 2026-12-04; puts `jd.md` into consistent markdown form by fixed rules, words unchanged: `before-headings` cleans characters, rejoins wrapped lines, splits lines holding several parts, fixes obvious punctuation, flags what a rule cannot settle (repeated lines, possible broken lines, missing full stops, heading-like lines on adjacent lines) to `<scratch>/jd_flags.tsv`, and lists likely headings (role-intake Phase 8); `after-headings` marks list items, sets blank lines and checks the result, requiring a marked heading unless `--no-headings` (Phase 10); roster entry only)
 - `scripts/ingest/jd_review.py` (role-intake Phase 8: `items` writes the open flags for the `jd-form-reviewer` agent; `show` checks its verdicts and prints the proposed fixes and questions; `apply` applies the fixes the user approved with the words unchanged, records answered flags so a re-run skips them, and logs each fix and answer to `personal/jd-review-log.md`; roster entry only)
 - `scripts/jd_bar.py` (imported module: sets each JD part's Bar, exposure, working or blank, by rule from the `bar_*_words` lists in `config.yaml`; no caller since 2026-12-01; kept for the next split's parts; roster entry only)

@@ -2797,7 +2797,7 @@ def test_jd_normalize_flags_missing_stops_and_broken_headings():
     block = 'Fosters open teamwork\nActs with integrity\nShares honest feedback\n'
     _, report, _ = jd_normalize.run('**Role:** R\n**Company:** C\n\n---\n\n' + block + '\n' + block, 'before-headings')
     reps = [w for s, _, w in report.flags if s == jd_normalize.REPEATS]
-    assert reps == ['appears 2 times, with the 2 line(s) after it; delete the extra copies if they are not in the posting'], reps
+    assert reps == ['appears 2 times, with the 2 line(s) after it; one copy is enough'], reps
 
 
 def test_jd_review_applies_only_approved_fixes_and_never_reviews_twice():
@@ -2827,6 +2827,13 @@ def test_jd_review_applies_only_approved_fixes_and_never_reviews_twice():
     items = _util.read(os.path.join(scratch, 'jd_review_items.md'))
     # A repeated line shows every copy, so the agent can name the one to delete.
     assert items.count('Builds dashboards for leaders.  <- flagged') == 2, items
+    # Each copy names the likely heading it falls under, so the agent can tell
+    # one section from two; a copy with none above says so.
+    assert len(re.findall(r'^Under: "Governance" \(L\d+\)$', items, re.M)) == 2, items
+    sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
+    import jd_review
+    head = ['**Role:** R', '**Company:** C', '', '---', '']
+    assert jd_review._under(head + ['Builds dashboards.'], 6) == 'Under: no heading above'
     ids = {}
     for m in re.finditer(r'^## (R-\d{3}) \| (.+?) \| L(\d+)\nCheck says: (.+)$', items, re.M):
         ids[m.group(2) + ('/teaches' if 'teaches' in m.group(4) else '')] = (m.group(1), int(m.group(3)))
@@ -2863,6 +2870,43 @@ def test_jd_review_applies_only_approved_fixes_and_never_reviews_twice():
     code, out = run(os.path.join('ingest', 'jd_normalize.py'), 'before-headings', '--jd', jd_md, '--write')
     code, out = run(review, 'items', '--folder', folder)
     assert code == 0 and 'Nothing to review.' in out, out
+
+
+def test_jd_leftover_deletes_only_listed_lines_the_user_chose():
+    """Shipped 2026-12-04 (jd-leftover-review-2026-12): the leftover reviewer's
+    list is checked before use (a line number outside the ad is refused), and
+    only lines on the list can be deleted; the rest of jd.md is untouched.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    raw = 'Show all\n\nLead the data team.\n\nApply now\n\nSee more open positions at Halloway\n'
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', raw), *JD_IDENT)
+    assert code == 0, out
+    jd_md = os.path.join(folder, 'jd.md')
+    lines = _util.read(jd_md).split('\n')
+    num = {l: i for i, l in enumerate(lines, 1) if l.strip()}
+    found = os.path.join(folder, 'scratch', 'jd_leftover.md')
+    leftover = os.path.join('ingest', 'jd_leftover.py')
+
+    # A line number in the header, or listed twice, makes the list unusable.
+    _util.write(found, f'L1 | header\nL{num["Show all"]} | a button\nL{num["Show all"]} | a button\n')
+    code, out = run(leftover, 'show', '--folder', folder)
+    assert code != 0 and 'L1 is not a line of the job ad' in out and 'listed twice' in out, out
+
+    _util.write(found, f'L{num["Show all"]} | a button\nL{num["Apply now"]} | a button\n'
+                       f'L{num["See more open positions at Halloway"]} | other listings\n')
+    code, out = run(leftover, 'show', '--folder', folder)
+    assert code == 0 and '3 line(s)' in out, out
+    code, out = run(leftover, 'delete', '--folder', folder, '--lines', f'L{num["Lead the data team."]}')
+    assert code != 0 and 'not on the reviewer' in out, out
+    code, out = run(leftover, 'delete', '--folder', folder, '--lines',
+                    f'L{num["Show all"]}', f'L{num["Apply now"]}')
+    assert code == 0, out
+    text = _util.read(jd_md)
+    assert 'Show all' not in text and 'Apply now' not in text, text
+    assert 'Lead the data team.' in text and 'See more open positions at Halloway' in text, text
 
 
 def test_jd_repeated_block_with_one_word_lines_is_one_flag():

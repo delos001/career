@@ -285,7 +285,7 @@ def repeated_lines(lines, report):
             n = seen[run[0][0]]
             more = f', with the {len(run) - 1} line(s) after it' if len(run) > 1 else ''
             report.flag(REPEATS, first[run[0][0]],
-                        f'appears {n} times{more}; delete the extra copies if they are not in the posting')
+                        f'appears {n} times{more}; one copy is enough')
             run.clear()
 
     for line in lines:

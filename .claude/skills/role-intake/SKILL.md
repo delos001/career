@@ -62,15 +62,17 @@ Ask: "Is this a new role, or are you resuming one?"
 
 - Show the user `templates/jd_edit_instruction.md`, with `[jd.md link]` replaced by the link to `<app_folder>/jd.md`. Wait until they say they are done.
 
-## Phase 7 - Check the removed lines
+## Phase 7 - Check the deletions
 
 - Run `python scripts/ingest/jd_removed.py --folder <app_folder>`. Show the user one removed line at a time, with its line number, and ask whether it should go back. Once every line is answered, run it again with `--restore` and the line numbers the user wants back (e.g. `--restore L12 L15`); it puts each line back in its place in `jd.md`.
+- Then check for what was missed. Dispatch the `jd-leftover-reviewer` agent with input `<app_folder>/jd.md` and output `<scratch>/jd_leftover.md`. Run `python scripts/ingest/jd_leftover.py show --folder <app_folder>`. If it says the list cannot be used, dispatch the agent once more with the problems it lists; if it still cannot be used, follow Failure Handling.
+- Show the user each line it found, one at a time: the line and the reason, with the `jd.md` link. They answer delete or keep. Then run `python scripts/ingest/jd_leftover.py delete --folder <app_folder> --lines <each line to delete>`. Skip it if they keep every line.
 
 ## Phase 8 - Normalize the job description
 
 - Run `python scripts/ingest/jd_normalize.py before-headings --jd <app_folder>/jd.md --write`, then `python scripts/ingest/jd_review.py items --folder <app_folder>`. If it prints "Nothing to review.", go to Phase 9.
 - Dispatch the `jd-form-reviewer` agent with input `<scratch>/jd_review_items.md` and output `<scratch>/jd_review_verdicts.md`. Run `python scripts/ingest/jd_review.py show --folder <app_folder>`. If it says the verdicts cannot be used, dispatch the agent once more with the problems it lists and run `show` again; if they still cannot be used, follow Failure Handling.
-- Show the user each proposed fix, one at a time: the line as it is now and as it would be, with the `jd.md` and `jd_raw.txt` links. They approve it, reject it, or say they will make their own change. Never show the items the agent dismissed.
+- Show the user each proposed fix, one at a time: one plain sentence saying what is wrong, then the line as it is now and as it would be, with the `jd.md` and `jd_raw.txt` links. Nothing else. They approve it, reject it, or say they will make their own change. Never show the items the agent dismissed.
 - Run `python scripts/ingest/jd_review.py apply --folder <app_folder>` naming every proposed fix in `--approve`, `--reject` or `--own`. Then show each question it prints, one at a time, with its line number and the `jd.md` link; the user fixes `jd.md` or leaves it, and makes any change they chose instead of a proposed fix.
 - If the user changed `jd.md`, run this phase again from the start; items already answered are not reviewed again. Keep the "Likely headings" list from the last `jd_normalize.py` run for Phase 9, since a fix can move line numbers.
 

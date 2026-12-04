@@ -31,19 +31,21 @@ L12: <flagged line>  <- flagged
 L13: <line after>
 ```
 
-The lines either side are the nearest lines of text; blank lines are not shown. For a repeated line or block, the item shows every copy, each with one line of text either side, separated by a `...` line:
+The lines either side are the nearest lines of text; blank lines are not shown. For a repeated line or block, the item shows every copy, each with one line of text either side, separated by a `...` line. Above each copy, `Under:` names the nearest line above it that looks like a heading, or says there is none. Headings are not marked yet, so this is a guess: if the line it names is plainly not a heading (a list item, a sentence), judge the section from the lines shown.
 
 ```
 ## R-002 | repeated lines | L21
-Check says: appears 2 times, with the 2 line(s) after it; delete the extra copies if they are not in the posting
+Check says: appears 2 times, with the 2 line(s) after it; one copy is enough
 Flag text: Lead the data team.
 Lines:
+Under: "Requirements" (L20)
 L20: Requirements
 L21: Lead the data team.  <- flagged
 L22: Manage vendor budgets.  <- flagged
 L23: Report to the VP.  <- flagged
 L24: Benefits
 ...
+Under: "Duties" (L40)
 L40: Duties
 L41: Lead the data team.  <- flagged
 L42: Manage vendor budgets.  <- flagged
@@ -58,17 +60,17 @@ Give every item exactly one verdict.
 **fix** - The lines as they stand are a form error, and the correction is certain and changes only line breaks or punctuation.
 - Example: L5 `Vice President, Global Regulatory` and L6 `Affairs Strategy`, where L7 describes "the Vice President, Global Regulatory Affairs Strategy". One title broken in two: join.
 - Example: `...manage vendor budgets Lead quarterly business reviews...` in a list of single duties. Two duties with the full stop lost: insert `.` after `budgets`.
-- Example: L11 to L13 are three duties and L14 to L16 repeat them straight after, in the same list. A block pasted twice: `delete L14-L16`.
+- Example: L11 to L13 are three duties and L14 to L16 repeat them, all under the same heading. A second copy in one section adds nothing: `delete L14-L16`. Delete the later copies.
 - Test: could a careful reader of the original posting doubt the correction? If yes, it is not fix.
 
 **dismiss** - The lines are correct as they are. The flag is a false alarm.
 - Example: `...builds dashboards in Tableau for leadership...`: a name inside a sentence, not a new sentence.
 - Example: a run of short value names, one per line (`Integrity`, `Courage`, `Customer Focus`): separate list items, not one line broken.
-- Example: a line repeated in two different lists of the posting: the posting's own repeat.
 - Test: is the line exactly what the posting meant to say, in the form a reader would expect? If yes, dismiss.
 
 **ask** - It may be an error, but the lines shown cannot settle it, or more than one correction is possible. The user, who can check the posting, decides.
 - Example: a line ending in a comma, followed by a line starting with a capital that could be a new sentence or the rest of a list.
+- Example: a line or block repeated under two different headings. Later steps read it as part of whichever section keeps it, so the user chooses. Name each copy's line and section, say which section loses it if deleted, and recommend one: `"Python" appears under "Required" (L12) and "Preferred" (L30). One copy is enough; later steps will read it as part of the section that keeps it. Delete L12 (keep it Preferred) or L30 (keep it Required)? Recommended: delete L30.`
 - Test: if you would have to guess what the posting looked like, ask.
 
 When unsure between fix and ask, choose ask. When unsure between dismiss and ask, choose ask.
@@ -85,6 +87,8 @@ Line numbers are the `L<n>` numbers shown in the item. A mark is one to three pu
 - `delete L<a>-L<b>` (only an accidental extra copy of a block; name every line of that copy, from its first line to its last)
 
 ## Output
+
+Reasons and questions are read by someone with no technical background. Say what is wrong in everyday words, in one short sentence (`This sentence is split over two lines.`). No terms like flag, item, unit, block or list item.
 
 Write the output file you are given, one line per item, in item order:
 

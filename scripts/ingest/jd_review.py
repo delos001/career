@@ -95,7 +95,9 @@ def _key(step, why, text):
 # the check's message, the flag's own text, then the flagged line(s) with one
 # line of text either side (blank lines skipped). A flag naming two lines
 # ('a / b') shows both. A repeated line or block shows every copy, each with a
-# line of text either side, so the agent can name the copy to delete.
+# line of text either side and the likely heading it falls under, so the agent
+# can tell copies in one section (delete the later) from copies in different
+# sections (ask the user which section keeps it).
 # ---------------------------------------------------------------------------
 
 _ITEM_RE = re.compile(r'^## (R-\d{3}) \| (.+?) \| L(\d+)$')
@@ -129,6 +131,18 @@ def _copies(lines, first, why):
     return [(nums[i], nums[i + size - 1]) for i in range(len(nums) - size + 1) if keys[i:i + size] == want]
 
 
+def _under(lines, first):
+    """'Under: ...' for a copy starting at line first: the nearest likely heading above it.
+
+    Headings are not marked until Phase 9, so this is jd_normalize.py's
+    likely-heading guess (whole lines only, not 'Label: text' run-ins).
+    """
+    start = _body_start(lines)
+    heads = [(i + start + 1, name) for i, name, kind in jd_normalize.likely_headings(lines[start:])
+             if kind == 'line' and i + start + 1 < first]
+    return f'Under: "{heads[-1][1]}" (L{heads[-1][0]})' if heads else 'Under: no heading above'
+
+
 def items(folder):
     p = _paths(folder)
     if not os.path.isfile(p['flags']):
@@ -157,6 +171,8 @@ def items(folder):
         for s, (a, b) in enumerate(spans):
             if s:
                 blocks.append('...')
+            if row['step'] == jd_normalize.REPEATS:
+                blocks.append(_under(lines, a))
             # Context is the nearest line of text either side, not a blank line.
             before = next((k for k in range(a - 1, 0, -1) if lines[k - 1].strip()), a)
             after = next((k for k in range(b + 1, len(lines) + 1) if lines[k - 1].strip()), b)

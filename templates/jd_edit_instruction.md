@@ -12,9 +12,8 @@ Delete anything that is not part of the job posting itself, such as:
 - other job listings or "similar jobs"
 - cookie notices, page footers, copyright lines
 - recruiter or agency contact details (names, phone numbers, emails)
-- lists of people's names and job titles
 
-Keep everything else, including pay, benefits, travel, location, equal opportunity statements and the company description.
+Keep everything else, including pay, benefits, travel, location, equal opportunity statements, the company description, and the names and titles of the company's own team or leaders.
 
 If you're not sure, leave it in.
 

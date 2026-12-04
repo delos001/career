@@ -37,7 +37,8 @@ filenames:
   jd_split_file: jd_split.md                   # in <app-folder>/scratch/; the jd-splitter agent writes each kept unit as single statements, scripts/jd_split_check.py checks them
   jd_split_review_file: jd_split_review.md     # in <app-folder>/scratch/; scripts/jd_split_review.py pairs each kept unit with its split block, for a person to read
   jd_normalize_report_file: jd_normalize_report.md  # in <app-folder>/scratch/; scripts/ingest/jd_normalize.py --write saves its last report there; role-intake's resume check reads its presence
-  jd_flags_file: jd_flags.tsv                  # in <app-folder>/scratch/; scripts/ingest/jd_normalize.py before-headings writes every possible form problem it flags, for scripts/ingest/jd_review.py
+  jd_leftover_file: jd_leftover.md             # in <app-folder>/scratch/; the jd-leftover-reviewer agent lists the jd.md lines it thinks the job site added, for scripts/ingest/jd_leftover.py
+  jd_flags_file: jd_flags.tsv                 # in <app-folder>/scratch/; scripts/ingest/jd_normalize.py before-headings writes every possible form problem it flags, for scripts/ingest/jd_review.py
   jd_review_items_file: jd_review_items.md     # in <app-folder>/scratch/; jd_review.py items writes the flags not yet answered, with the lines around each, for the jd-form-reviewer agent
   jd_review_verdicts_file: jd_review_verdicts.md  # in <app-folder>/scratch/; the jd-form-reviewer agent writes fix, dismiss or ask for each item
   jd_review_answered_file: jd_review_answered.tsv # in <app-folder>/scratch/; jd_review.py apply records each answered flag, so a re-run does not review it again
