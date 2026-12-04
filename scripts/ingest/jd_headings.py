@@ -215,7 +215,7 @@ def report(changes):
 def main():
     import argparse
     parser = argparse.ArgumentParser(description="put a JD's section headings on their own lines")
-    parser.add_argument('file', help='the JD text file (jd.md, or the intake text file)')
+    parser.add_argument('file', help="the application's jd.md")
     parser.add_argument('--heading', action='append', default=[],
                         help='a section heading exactly as it appears; repeat for each one')
     parser.add_argument('--subheading', action='append', default=[],

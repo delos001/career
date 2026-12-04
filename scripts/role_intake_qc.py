@@ -4,14 +4,16 @@ role_intake_qc.py - deterministic QC for the role-intake skill's hand-off
 
 Checks what role-intake leaves behind before the user reviews it and runs
 role-research: the application folder, jd.md / comms.md, and the session log.
-Every one of these is written by role_intake_assemble.py from confirmed values, so a
-failure here means an interrupted run or a hand edit, not a judgment call.
+The folder comes from app_folder.py and the files from role_intake_assemble.py,
+edited after that only by the user and the layout scripts, so a failure here
+means an interrupted run or a hand edit, not a judgment call.
 The research file and its checks belong to role_research_qc.py, which held
 this file's name until research became its own skill (2026-11-16).
 
 Checks:
   S1  Folder name has the form <slug>_<APP-NNN>_<YYYY-MM>.
-  S2  jd.md exists and is not empty.
+  S2  jd.md opens with its Role, Company and --- header and has a body;
+      jd_raw.txt exists and is not empty.
   S3  comms.md exists exactly when the session log names a comms source.
   S4  Session log: every metadata field filled and the start date well
       formed; only the research date, Role Level, Industry and the axis
@@ -48,6 +50,9 @@ FILLED_FIELDS = ['APP-NNN', 'Company', 'Role', 'Session Start Date', 'JD file', 
 # Fields filled later: present, but pending is allowed.
 LATER_FIELDS = ['Research Completed Date', 'Role Level', 'Industry']
 
+# Regex: jd.md's identity header as ingest writes it.
+_HEADER_RE = re.compile(r'\*\*Role:\*\* .+\n\*\*Company:\*\* .+\n\n---\n')
+
 
 # ---------------------------------------------------------------------------
 # Checks
@@ -65,10 +70,24 @@ def check(folder, cfg):
     findings.append(('S1', bool(m), 'folder name well formed' if m else
                      f'folder name is not <slug>_APP-NNN_YYYY-MM: {os.path.basename(folder)}'))
 
-    # S2: jd.md.
+    # S2: the JD files. jd.md must keep the header ingest wrote (relabel and
+    # the resume check read it) and have a body; jd_raw.txt must be there,
+    # since the Fixes rebuild jd.md from it.
     jd_path = os.path.join(folder, fn['jd_file'])
-    jd_ok = os.path.isfile(jd_path) and _util.read(jd_path).strip()
-    findings.append(('S2', bool(jd_ok), 'jd.md present' if jd_ok else f'{fn["jd_file"]} missing or empty'))
+    raw_path = os.path.join(folder, fn['jd_raw_file'])
+    jd_text = _util.read(jd_path) if os.path.isfile(jd_path) else ''
+    problems = []
+    if not jd_text.strip():
+        problems.append(f'{fn["jd_file"]} missing or empty')
+    else:
+        head = _HEADER_RE.match(jd_text)
+        if not head:
+            problems.append(f'{fn["jd_file"]} does not open with its **Role:**, **Company:** and --- lines')
+        elif not jd_text[head.end():].strip():
+            problems.append(f'{fn["jd_file"]} has no job description below its header')
+    if not (os.path.isfile(raw_path) and _util.read(raw_path).strip()):
+        problems.append(f'{fn["jd_raw_file"]} missing or empty')
+    findings.append(('S2', not problems, '; '.join(problems) or 'jd.md and jd_raw.txt present'))
 
     # S3 to S5 need the session log.
     log_path = os.path.join(folder, fn['session_log_file'])

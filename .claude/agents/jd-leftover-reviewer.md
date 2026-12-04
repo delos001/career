@@ -8,7 +8,8 @@ tools: Read, Write
 
 ## Operating rules
 
-- Read only the job description file named in your task, and write only the output file.
+- Read only the job description file named in your task (`JD:`), and the `Input file:` if one is named; write only the output file.
+- **Input file** (on a rerun only): the problems a check found in your last list. Write the whole list again with those fixed.
 - Do not fabricate. List only lines that are in the file, by their line number.
 
 ## Task

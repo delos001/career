@@ -16,7 +16,7 @@ role-intake: |
     4. Create the application folder.
     5. The job description and any communications are saved and a working file of the job description is created.
     6. You open the working copy and delete anything that is not part of the job posting, such as website menus, other job listings or page footers.
-    7. You are shown each line you deleted, one at a time, and can put back any that should stay.
+    7. You are shown each deleted line that looks needed, one at a time, and the rest in one list, and can put back any that should stay; then any lines that still look like they came from the website, to delete or keep.
     8. The layout is tidied by fixed rules; you check anything the rules can't decide.
     9. You confirm the headings, which are then formatted.
    10. The session log is created.

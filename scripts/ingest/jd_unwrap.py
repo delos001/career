@@ -10,7 +10,7 @@ A line is joined to the one above it when the line above has no closing
 punctuation and the line opens in lower case. A continuation opening in upper
 case stays its own line, since it reads the same as a new item; suspect_breaks()
 lists those where the line above ends in a comma or a joining word, for the
-user to rejoin by hand (measured 2026-12-03: 3 of 661 line pairs flagged, 1 a
+reviewer agent to judge (measured 2026-12-03: 3 of 661 line pairs flagged, 1 a
 real break). A blank line, a marked heading ('## ' / '### ') or a line opening
 with a web address or email is never joined.
 
@@ -22,9 +22,9 @@ bullet or heading mark is added (design_decisions.md jd-form-at-intake-2026-12).
 Author    : Jason Delosh
 Created   : 2026-11-24
 Project   : career
-Usage     : python scripts/ingest/jd_unwrap.py <file> [--write]
-            (ingest/jd_normalize.py before-headings calls unwrap() directly)
-Depends   : scripts/_util.py; scripts/jd_sentences.py (heading marks, body start)
+Usage     : library only; ingest/jd_normalize.py before-headings calls unwrap()
+            and suspect_breaks()
+Depends   : scripts/jd_sentences.py (heading marks)
 """
 
 import os
@@ -32,7 +32,6 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import _util  # noqa: E402
 import jd_sentences  # noqa: E402
 
 
@@ -59,16 +58,15 @@ def _continues(prev, line):
             and not _LINE_CLOSED_RE.search(prev.strip()))
 
 
-def unwrap(text, start=0):
+def unwrap(text):
     """Return (text with hard-wrapped sentences rejoined, number of lines joined).
 
-    Lines before index 'start' (jd.md's identity header) are left as they are.
     Raises ValueError if the result differs from the input by more than whitespace.
     """
     lines = text.split('\n')
-    out, joined = lines[:start], 0
-    for line in lines[start:]:
-        if len(out) > start and _continues(out[-1], line):
+    out, joined = [], 0
+    for line in lines:
+        if out and _continues(out[-1], line):
             out[-1] = f'{out[-1].rstrip()} {line.strip()}'
             joined += 1
         else:
@@ -86,12 +84,12 @@ _JOINING_WORDS = frozenset(('and', 'or', 'of', 'the', 'to', 'with', 'for', 'in',
                             'as', 'at', 'from', 'that', 'which', 'into', 'across'))
 
 
-def suspect_breaks(text, start=0):
-    """Return [(line number, line, next line)] where a line ending in a comma or a
-    joining word is followed directly by a line opening in upper case."""
+def suspect_breaks(text):
+    """Return [(line, next line)] where a line ending in a comma or a joining
+    word is followed directly by a line opening in upper case."""
     lines = text.split('\n')
     out = []
-    for i in range(max(start, 0), len(lines) - 1):
+    for i in range(len(lines) - 1):
         prev, line = lines[i].strip(), lines[i + 1].strip()
         if not prev or not line or not line[0].isupper():
             continue
@@ -100,39 +98,5 @@ def suspect_breaks(text, start=0):
         last = re.findall(r"[A-Za-z]+", prev)
         if prev.endswith(',') or (last and last[-1].lower() in _JOINING_WORDS
                                   and not re.search(r'[.:;!?]$', prev)):
-            out.append((i + 1, prev, line))
+            out.append((prev, line))
     return out
-
-
-# ---------------------------------------------------------------------------
-# Command-line entry point
-# For a jd.md saved before ingest rejoined lines. Prints the count; writes
-# only with --write.
-# ---------------------------------------------------------------------------
-
-def main():
-    import argparse
-    parser = argparse.ArgumentParser(description="rejoin a JD's hard-wrapped sentences")
-    parser.add_argument('file', help='the JD file (jd.md)')
-    parser.add_argument('--write', action='store_true', help='save the change; without it, only report')
-    args = parser.parse_args()
-    sys.stdout.reconfigure(encoding='utf-8')
-    if not os.path.isfile(args.file):
-        print(f'Error: file not found: {args.file}', file=sys.stderr)
-        return 1
-    text = _util.read(args.file)
-    try:
-        new_text, joined = unwrap(text, jd_sentences._body_start(text.split('\n')))
-    except ValueError as e:
-        print(f'Error: {e}; nothing written', file=sys.stderr)
-        return 1
-    if args.write and joined:
-        _util.write(os.path.abspath(args.file), new_text)
-        print(f'written {args.file} ({joined} line(s) joined)')
-    else:
-        print(f'{joined} line(s) would be joined' + ('' if args.write else ' (add --write to save)'))
-    return 0
-
-
-if __name__ == '__main__':
-    sys.exit(main())

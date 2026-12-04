@@ -162,7 +162,7 @@ def units(jd_text):
     """Return [unit dict] for the JD: id, line, section, subsection, text.
 
     Works line by line: a sentence hard-wrapped across lines is rejoined in
-    jd.md itself when it is saved (scripts/ingest/jd_unwrap.py).
+    jd.md itself at role-intake (scripts/ingest/jd_normalize.py).
     """
     lines = jd_text.split('\n')
     section = subsection = ''

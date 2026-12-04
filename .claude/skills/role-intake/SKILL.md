@@ -17,10 +17,12 @@ Ask: "Is this a new role, or are you resuming one?"
 - **New:** go to Phase 0.
 - **Resuming:** ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_folder>` and never run Phase 4. Then check the folder against the cases below, in order, and follow the first one that is true. For cases 2 to 4, first tell the user in plain words which application this is (the folder name), what is already saved, and the step being picked up; then go there without asking.
   1. **There is no folder** (the lookup fails): the APP-NNN is probably wrong. Tell the user and ask for it again.
-  2. **There is no `jd.md`:** go to Phase 1.
-  3. **There is no session log:** the run stopped between Phases 5 and 11. Take the title and company from the `**Role:**` and `**Company:**` lines at the top of `jd.md`; if the user says either is wrong, finish through Phase 11 and then correct it per *Fixes*. Ask the user where the JD and messages came from, since the sources from Phases 1 and 3 are not on disk. Then pick up where the run stopped:
+  2. **There is no `jd.md`:** go to Phase 1. If `<app_folder>/jd_raw.txt` exists, it is the JD: read it instead of asking for it, ask the user where it came from, and pass it to Phase 5 as `--jd-text-file`. In Phase 2, if the confirmed company is not the one the folder was made for, finish through Phase 11 and then correct it per *Fixes*.
+  3. **There is no session log:** the run stopped between Phases 5 and 11. Take the title and company from the `**Role:**` and `**Company:**` lines at the top of `jd.md`; if the user says either is wrong, finish through Phase 11 and then correct it per *Fixes*. Ask the user where the JD came from, since its source is not on disk; the messages' sources are the `Source:` lines in `comms.md`. Then pick up where the run stopped:
+     - `<app_folder>/scratch/jd_normalize_report.md` starts `# jd_normalize after-headings`: go to Phase 11.
      - `jd.md` has a line marked `## `: go to Phase 10.
      - `<app_folder>/scratch/jd_normalize_report.md` exists: go to Phase 8.
+     - `<app_folder>/scratch/jd_leftover.md` exists: the deleted lines were already checked; go to Phase 7's second step, running `show` without dispatching the agent again. It shows only the lines not yet deleted.
      - Otherwise: ask whether the user has finished deleting what is not the posting; go to Phase 7 if so, else Phase 6.
   4. **Otherwise:** go to Phase 12.
 
@@ -47,16 +49,16 @@ Ask: "Is this a new role, or are you resuming one?"
 
 ## Phase 3 - Solicit other role communications
 
-- Ask the user for any role communications (e.g. a recruiter email). Put them in `temp/intake/<YYYYMMDD-HHMMSS>_comms.txt` the same way as the JD in Phase 1. For several messages, save each to its own file that way, then join them into one file, each opened by a line naming its source; Phase 11 takes the sources joined by `; `.
-- Output: the JD and comms file paths and each one's source (URL, original file path, or `"pasted"`), held in context.
+- Ask the user for any role communications (e.g. a recruiter email). Put each message in its own `temp/intake/<YYYYMMDD-HHMMSS>_comms<n>.txt`, the same way as the JD in Phase 1.
+- Output: the JD file path and each message file path, each with its source (URL, original file path, or `"pasted"`), held in context.
 
 ## Phase 4 - Create the application folder
 
-- Run `python scripts/app_folder.py --company "<confirmed company>"`. It prints `app_folder`, the APP-NNN and the slug; tell the user the slug. If it stops because the company has no slug, suggest a 2-5 letter lowercase slug drawn from the company name and ask the user to accept it or give their own; re-run with `--slug`. Once it succeeds, never run it again: each success claims a new APP-NNN. A later slug or company change goes through `relabel` (see *Fixes*).
+- Run `python scripts/app_folder.py --company "<confirmed company>"`. It prints `app_folder`, the APP-NNN and the slug; tell the user the APP-NNN (needed to resume) and the slug. If it stops because the company has no slug, suggest a 2-5 letter lowercase slug drawn from the company name and ask the user to accept it or give their own; re-run with `--slug`. Once it succeeds, never run it again: each success claims a new APP-NNN. A later slug or company change goes through `relabel` (see *Fixes*).
 
 ## Phase 5 - Save the JD
 
-- Run `python scripts/role_intake_assemble.py ingest --folder <app_folder> --jd-text-file <Phase 1 JD file> --title "<confirmed title>" --company "<confirmed company>"`, plus `--comms-text-file <Phase 3 comms file>` if there is one. It saves the JD unchanged as `<app_folder>/jd_raw.txt` and copies it to `jd.md`, leaving out a job site's page label near the top (such as LinkedIn's "About the job") and any line that is only a web address. Never edit `jd_raw.txt`.
+- Run `python scripts/role_intake_assemble.py ingest --folder <app_folder> --jd-text-file <Phase 1 JD file> --title "<confirmed title>" --company "<confirmed company>"`, plus `--comms <message file> "<its source>"` once per message. It saves the messages as `comms.md`, each opened by a line naming its source, and the JD unchanged as `<app_folder>/jd_raw.txt` and copies it to `jd.md`, leaving out a job site's page label near the top (such as LinkedIn's "About the job") and any line that is only a web address. Never edit `jd_raw.txt`.
 
 ## Phase 6 - Remove what is not the posting
 
@@ -64,17 +66,18 @@ Ask: "Is this a new role, or are you resuming one?"
 
 ## Phase 7 - Check the deletions
 
-- Run `python scripts/ingest/jd_removed.py --folder <app_folder>`. Show the user one removed line at a time, with its line number, and ask whether it should go back. Once every line is answered, run it again with `--restore` and the line numbers the user wants back (e.g. `--restore L12 L15`); it puts each line back in its place in `jd.md`.
-- Then check for what was missed. Dispatch the `jd-leftover-reviewer` agent with input `<app_folder>/jd.md` and output `<scratch>/jd_leftover.md`. Run `python scripts/ingest/jd_leftover.py show --folder <app_folder>`. If it says the list cannot be used, dispatch the agent once more with the problems it lists; if it still cannot be used, follow Failure Handling.
+- Run `python scripts/ingest/jd_removed.py --folder <app_folder>`. A removed line looks needed when it is a kind `templates/jd_edit_instruction.md` says to keep, or a duty, requirement or other fact about the job. Show each such line one at a time and ask whether it should go back; then show the rest in one list to scan, and ask whether any of those should go back. Once every line is answered, if any should go back, run it again with `--restore` and their line numbers (e.g. `--restore L12 L15`); it puts each line back in its place in `jd.md`.
+- Then check for what was missed. Run `python scripts/dispatch_prompt.py jd-leftover-reviewer --folder <app_folder>` and dispatch the jd-leftover-reviewer agent with the printed prompt. Run `python scripts/ingest/jd_leftover.py show --folder <app_folder>`. If it says the list cannot be used, write the problems it lists to `<scratch>/jd_leftover_problems.md`, run the dispatch command again with `--input-file <scratch>/jd_leftover_problems.md`, dispatch the agent with that prompt, and run `show` again; if it still cannot be used, follow Failure Handling.
 - Show the user each line it found, one at a time: the line and the reason, with the `jd.md` link. They answer delete or keep. Then run `python scripts/ingest/jd_leftover.py delete --folder <app_folder> --lines <each line to delete>`. Skip it if they keep every line.
 
 ## Phase 8 - Normalize the job description
 
 - Run `python scripts/ingest/jd_normalize.py before-headings --jd <app_folder>/jd.md --write`, then `python scripts/ingest/jd_review.py items --folder <app_folder>`. If it prints "Nothing to review.", go to Phase 9.
-- Dispatch the `jd-form-reviewer` agent with input `<scratch>/jd_review_items.md` and output `<scratch>/jd_review_verdicts.md`. Run `python scripts/ingest/jd_review.py show --folder <app_folder>`. If it says the verdicts cannot be used, dispatch the agent once more with the problems it lists and run `show` again; if they still cannot be used, follow Failure Handling.
-- Show the user each proposed fix, one at a time: one plain sentence saying what is wrong, then the line as it is now and as it would be, with the `jd.md` and `jd_raw.txt` links. Nothing else. They approve it, reject it, or say they will make their own change. Never show the items the agent dismissed.
+- If `items` warns that a flagged line was not found, show the user that line and ask whether it needs a fix; they fix `jd.md` or leave it.
+- Run `python scripts/dispatch_prompt.py jd-form-reviewer --folder <app_folder>` and dispatch the jd-form-reviewer agent with the printed prompt. Run `python scripts/ingest/jd_review.py show --folder <app_folder>`. If it says the verdicts cannot be used, write the problems it lists to `<scratch>/jd_review_problems.md`, run the dispatch command again with `--input-file <scratch>/jd_review_problems.md`, dispatch the agent with that prompt, and run `show` again; if they still cannot be used, follow Failure Handling.
+- Show the user each proposed fix, one at a time: one plain sentence saying what is wrong, then the line as it is now and as it would be, with the `jd.md` and `jd_raw.txt` links. Nothing else. They approve it, reject it, or say they will make their own change. Never show the items the agent dismissed. If `show` or `apply` prints that the approval step can be dropped, tell the user and ask whether to drop it.
 - Run `python scripts/ingest/jd_review.py apply --folder <app_folder>` naming every proposed fix in `--approve`, `--reject` or `--own`. Then show each question it prints, one at a time, with its line number and the `jd.md` link; the user fixes `jd.md` or leaves it, and makes any change they chose instead of a proposed fix.
-- If the user changed `jd.md`, run this phase again from the start; items already answered are not reviewed again. Keep the "Likely headings" list from the last `jd_normalize.py` run for Phase 9, since a fix can move line numbers.
+- If `jd.md` changed (an approved fix or the user's own change), run this phase again from the start; items already answered are not reviewed again, so it ends at "Nothing to review." Phase 9 uses the "Likely headings" list from that last run.
 
 ## Phase 9 - Confirm the JD headings
 
@@ -89,7 +92,7 @@ Steps:
 1. Take the "Likely headings" list that Phase 8 printed. Remove from the list any entry that is not a heading (this changes the list, not `jd.md`). Add to the list any heading it missed, spelled exactly as in the JD.
 2. Where it is unclear whether a line is a heading, or which heading level it belongs to, ask the user, one question at a time.
 3. Find text with no heading of its own that would fall under an unrelated heading (pay, benefits, an equal-opportunity statement, a company description after the last part of a section). For each, suggest a generic heading (such as `Compensation`) and ask the user, one at a time.
-4. If the list is now empty (the JD has no headings and none was accepted in step 3), tell the user and go to Phase 10, which then runs with `--no-headings`.
+4. If the list is now empty, ask the user to confirm the posting has no headings, with the `jd.md` link. Once confirmed, go to Phase 10, which then runs with `--no-headings`.
 5. Test the list: run `python scripts/ingest/jd_headings.py <app_folder>/jd.md` with `--heading "<heading>"` for each heading, `--subheading "<subheading>"` for each subheading, and `--add "<heading>" <line>` (or `--add-sub`) for each heading accepted in step 3, `<line>` being the `jd.md` line it goes before. Do not add `--write`.
 6. Fix what the test reports, and read each before/after it prints:
    - "does not appear": correct the heading's spelling;
@@ -111,11 +114,11 @@ Steps:
 ## Phase 10 - Finish the layout
 
 - Run `python scripts/ingest/jd_normalize.py after-headings --jd <app_folder>/jd.md --write`, adding `--no-headings` if Phase 9 found the JD has none.
-- If it reports lines "Not yet in form", the script missed a case. Fix each line in `jd.md` yourself as named (layout only, never words) and re-run, at most twice. Log each case in `design/build_issues.md` so the script gets fixed. If lines are still not in form after the second re-run, tell the user which lines and go on.
+- If it reports lines "Not yet in form", the script missed a case. Fix each line in `jd.md` yourself as named (layout only, never words) and re-run, at most twice. Log each case in `design/build_issues.md` so the script gets fixed. If lines are still not in form after the second re-run, follow Failure Handling: tell the user which lines, and offer to go on with them as they are or stop.
 
 ## Phase 11 - Start the session log
 
-- Run `python scripts/role_intake_assemble.py init --folder <app_folder> --company "<confirmed company>" --role "<confirmed title>" --start-date <today>` with `--jd-source` and, if there are messages, `--comms-source`, each set to its source from Phase 1 or Phase 3.
+- Run `python scripts/role_intake_assemble.py init --folder <app_folder> --company "<confirmed company>" --role "<confirmed title>" --start-date <today>` with `--jd-source` set to the JD's source from Phase 1 and, if there are messages, `--comms-source` set to their sources from Phase 3 joined by `; `.
 
 ## Phase 12 - Check the application files
 
@@ -131,11 +134,13 @@ Steps:
 
 | Wrong | Fix |
 |---|---|
-| JD or messages wrong or missing | Phases 1 and 3, Phases 5 to 10, then Phase 11 with `--replace` |
+| JD wrong or missing, or `jd_raw.txt` missing | Phase 1, Phases 5 to 10 (Phase 5 without `--comms`; `comms.md` stays as it is), then Phase 11 with `--replace` |
+| Messages wrong or missing | Phase 3, then Phase 5 with only `--folder` and the `--comms` pairs (`jd.md` stays as it is), then Phase 11 with `--replace` |
+| `jd.md` lost its `**Role:**`, `**Company:**` or `---` line | Put the lines back at the top as `**Role:** <confirmed title>`, `**Company:** <confirmed company>`, a blank line, `---` |
 | Messages saved that should not be | Ask the user before deleting `<app_folder>/comms.md`, then Phase 11 with `--replace` and no `--comms-source` |
-| `jd.md` missing or empty | Phase 5 with `--jd-text-file <app_folder>/jd_raw.txt` and no `--comms-text-file`, then Phases 6 to 10 |
-| A JD line wrongly made a heading, or `jd.md` edited wrongly | Phase 5 with `--jd-text-file <app_folder>/jd_raw.txt` and no `--comms-text-file` (`comms.md` stays as it is), then Phases 6 to 10 |
+| `jd.md` missing or empty | Phase 5 with `--jd-text-file <app_folder>/jd_raw.txt` and no `--comms`, then Phases 6 to 10 |
+| A JD line wrongly made a heading, or `jd.md` edited wrongly | Phase 5 with `--jd-text-file <app_folder>/jd_raw.txt` and no `--comms` (`comms.md` stays as it is), then Phases 6 to 10 |
 | A JD heading missed or at the wrong level | Phase 9 for those headings, then Phase 10 |
 | Session log wrong (a source, the comms entry, a field, an APP-NNN that does not match the folder) | Phase 11 with `--replace`; it takes the APP-NNN from the folder name |
 | Folder name not `<slug>_APP-NNN_YYYY-MM` | It was renamed outside the skill. Tell the user the name it should have; do not rename it yourself |
-| Title, company or slug | `python scripts/role_intake_assemble.py relabel --folder <app_folder>` with `--role`, `--company` and/or `--slug` (it asks for `--slug` when a corrected company is new); the path it prints is `<app_folder>` from then on |
+| Title, company or slug (before Phase 11, finish through Phase 11 first) | `python scripts/role_intake_assemble.py relabel --folder <app_folder>` with `--role`, `--company` and/or `--slug` (it asks for `--slug` when a corrected company is new); the path it prints is `<app_folder>` from then on |

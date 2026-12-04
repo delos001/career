@@ -5,7 +5,7 @@ jd_normalize.py - put a job description into consistent markdown form (named jd_
 role-intake runs this on jd.md after the user has deleted the text that is not
 part of the posting (design_decisions.md jd-form-at-intake-2026-12). It fixes
 layout and punctuation by fixed rules, never words, and lists what it changed
-and what it could not decide, for the user to settle in jd.md.
+and what it could not decide, for the reviewer agent (ingest/jd_review.py).
 
 Two runs, with role-intake's heading step between them:
 
@@ -16,7 +16,8 @@ Two runs, with role-intake's heading step between them:
                     fix punctuation      (obvious fixes; unclear cases flagged)
                     flag missing full stops between two sentences on a line
                     flag heading-like lines on adjacent lines (one line broken in two?)
-  after-headings    mark list items '- ' and give a list's lead-in its colon
+  after-headings    clean characters again (the user may have edited jd.md)
+                    mark list items '- ' and give a list's lead-in its colon
                     one blank line between blocks
                     check the result     (exit 1 on any finding)
 
@@ -46,6 +47,7 @@ Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py, scrip
 """
 
 import argparse
+import difflib
 import os
 import re
 import sys
@@ -82,6 +84,17 @@ _SMALL_WORDS = frozenset(('and', 'or', 'of', 'the', 'to', 'for', 'in', 'a', 'an'
 CLEAN, REJOIN, SPLIT, REPEATS, PUNCTUATION = (
     'clean characters', 'rejoin wrapped lines', 'split lines', 'repeated lines', 'fix punctuation')
 STOPS, BROKEN_HEADINGS = 'missing full stops', 'broken headings'
+# The two steps whose flag names two lines, as '<line> / <next line>'.
+TWO_LINE_STEPS = (REJOIN, BROKEN_HEADINGS)
+
+
+def first_line(step, text):
+    """The flagged line's own text: the first of the two for a two-line flag.
+
+    Decided by step, not by ' / ' in the text: a one-line flag can hold ' / '
+    itself ('Hybrid / Remote').
+    """
+    return text.split(' / ')[0] if step in TWO_LINE_STEPS else text
 LISTS, BLANKS = 'mark list items', 'blank lines'
 
 # Words a list's lead-in line can end on when its colon is missing.
@@ -184,7 +197,7 @@ def rejoin(lines, report):
         for line in out:
             if line not in before:
                 report.change(REJOIN, f'rejoined: {line}')
-    for _, prev, nxt in jd_unwrap.suspect_breaks(new_text):
+    for prev, nxt in jd_unwrap.suspect_breaks(new_text):
         report.flag(REJOIN, f'{prev} / {nxt}', 'may be one sentence broken across two lines; join them if so')
     return _checked(REJOIN, lines, out)
 
@@ -461,6 +474,9 @@ def check(lines, need_heading=True):
     """Return [(line number in the body, why)] for anything not in the agreed form.
 
     need_heading is False when the user confirmed the posting has no headings.
+    The bullet, blank-line and line-joining checks cannot fire on today's
+    steps, which already rule those out; they stay as a self-test, so a later
+    change to mark_lists or space_blocks that breaks the form is caught here.
     """
     found = []
     for n, line in enumerate(lines, start=1):
@@ -528,7 +544,10 @@ def broken_headings(lines, report):
         if b == a + 1:
             report.flag(BROKEN_HEADINGS, f'{ta} / {tb}',
                         'two short heading-like lines in a row; may be one line broken in two')
-AFTER = (mark_lists, space_blocks)
+# Characters are cleaned again: the user may have typed into jd.md since
+# before-headings, and the check below would otherwise report their spacing
+# as a case the script missed.
+AFTER = (clean_characters, mark_lists, space_blocks)
 
 
 def run(text, stage, need_heading=True):
@@ -555,22 +574,37 @@ def run(text, stage, need_heading=True):
     return head_text + '\n'.join(body) + '\n', report, [(n + offset - 1, why) for n, why in findings]
 
 
-def _line_of(text, snippet):
-    """1-based line in text holding snippet (or the first part of it), or '?'.
+def _squash(s):
+    return re.sub(r'\s+', ' ', s).strip()
 
-    Spaces are collapsed on both sides: a flagged line can be recorded before
-    its run of spaces is made one, while the text searched has it made one.
-    Only the JD body is searched, never the identity header.
+
+def _place(text, step, snippet):
+    """Return (1-based line in text holding a flag's line, the flag text as it now reads), or ('?', snippet).
+
+    A flag records its line as it read when its step ran; a later step may
+    have changed it (spaces made one, punctuation fixed). The line is found by
+    its first 60 characters, else as the one body line that mostly matches it;
+    the flag text is then brought up to date, so the review steps, which match
+    it against jd.md, find it too. Only the JD body is searched: the job title
+    in the identity header would otherwise take a flag on a title line.
     """
-    probe = re.sub(r'\s+', ' ', snippet.split(' / ')[0]).strip()[:60]
+    first = first_line(step, snippet)
+    probe = _squash(first)[:60]
     lines = text.split('\n')
-    # Below the identity header only: the job title there ('**Role:** Director, Data
-    # Operations') would otherwise take a flag on a title line in the posting.
     start = jd_sentences._body_start(lines)
-    for n, line in enumerate(lines[start:], start=start + 1):
-        if probe and probe in re.sub(r'\s+', ' ', line):
-            return n
-    return '?'
+    body = list(enumerate(lines[start:], start=start + 1))
+    n = next((k for k, line in body if probe and probe in _squash(line)), None)
+    if n is None:
+        scored = sorted(((difflib.SequenceMatcher(None, _squash(first), _squash(line)).ratio(), k)
+                         for k, line in body if line.strip()), reverse=True)
+        if scored and scored[0][0] >= 0.6 and (len(scored) == 1 or scored[1][0] < scored[0][0]):
+            n = scored[0][1]
+    if n is None:
+        return '?', snippet
+    if _squash(first) not in _squash(lines[n - 1]):
+        rest = snippet[len(first):]   # ' / <next line>' for a two-line flag, else ''
+        snippet = lines[n - 1].strip() + rest
+    return n, snippet
 
 
 def render(report, new_text, findings):
@@ -583,7 +617,7 @@ def render(report, new_text, findings):
         out += [f'  {s}: {t}' for s, t in report.changes]
     if report.flags:
         out.append('Possible problems, for review:')
-        out += [f'  L{_line_of(new_text, line)}: {why}\n      {line[:120]}' for _, line, why in report.flags]
+        out += [f'  L{_place(new_text, step, line)[0]}: {why}\n      {line[:120]}' for step, line, why in report.flags]
     if findings:
         out.append('Not yet in form:')
         out += [f'  L{n}: {why}' for n, why in findings]
@@ -633,7 +667,8 @@ def write_flags(jd_path, report, new_text):
                         cfg['filenames']['jd_flags_file'])
     rows = ['step\tline\twhy\ttext']
     for step, line, why in report.flags:
-        rows.append('\t'.join((step, str(_line_of(new_text, line)), why, line.replace('\t', ' '))))
+        n, now = _place(new_text, step, line)
+        rows.append('\t'.join((step, str(n), why, now.replace('\t', ' '))))
     _util.write(path, '\n'.join(rows) + '\n')
 
 

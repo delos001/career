@@ -39,33 +39,43 @@ import sys
 def _from_txt(path):
     """Read a plain-text or markdown file and return everything in it as text.
 
-    The file is read using UTF-8 (the standard text encoding). If a stray byte
-    cannot be decoded it is replaced with a placeholder character rather than
-    crashing the script.
+    The file is read as UTF-8. A file saved in the Windows encoding (cp1252,
+    common for text saved from Word or Notepad) fails that read and is read as
+    cp1252 instead, so its curly quotes and dashes survive.
     """
-    with open(path, 'r', encoding='utf-8', errors='replace') as f:
-        return f.read()
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            return f.read()
+    except UnicodeDecodeError:
+        with open(path, 'r', encoding='cp1252', errors='replace') as f:
+            return f.read()
 
 
 def _from_docx(path):
     """Pull the text out of a Word (.docx) document.
 
-    Collects every non-empty paragraph, then every table row (the cells of a
-    row joined together with ' | '). Tables are included because job
+    Walks the document body in order, so a table stays where it stands among
+    the paragraphs. Each non-empty paragraph is a line; each table row is a
+    line with its cells joined by ' | '. Tables are included because job
     descriptions often place requirements or details inside a table.
     """
     from docx import Document
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
     doc = Document(path)
     parts = []
-    for para in doc.paragraphs:
-        if para.text.strip():
-            parts.append(para.text)
-    for table in doc.tables:
-        for row in table.rows:
-            cells = [c.text.strip() for c in row.cells]
-            line = ' | '.join(c for c in cells if c)
-            if line:
-                parts.append(line)
+    for child in doc.element.body.iterchildren():
+        tag = child.tag.rsplit('}', 1)[-1]
+        if tag == 'p':
+            text = Paragraph(child, doc).text
+            if text.strip():
+                parts.append(text)
+        elif tag == 'tbl':
+            for row in Table(child, doc).rows:
+                cells = [c.text.strip() for c in row.cells]
+                line = ' | '.join(c for c in cells if c)
+                if line:
+                    parts.append(line)
     return '\n'.join(parts)
 
 
@@ -90,23 +100,46 @@ def _from_url(url):
 
     Fetches the page's HTML, strips out the parts that are never job-description
     content (scripts, styling, site navigation, page header and footer), then
-    flattens what is left into plain lines of text with the blank lines removed.
+    flattens what is left: a line break only where the page starts a new block
+    (paragraph, heading, list item, table row, line break), a blank line between
+    paragraphs, and inline marks such as links and bold kept inside their line.
     """
     import requests
-    from bs4 import BeautifulSoup
+    from bs4 import BeautifulSoup, NavigableString
     headers = {'User-Agent': 'Mozilla/5.0 (career role-intake jd_extract)'}
     resp = requests.get(url, headers=headers, timeout=30)
     resp.raise_for_status()
-    soup = BeautifulSoup(resp.text, 'html.parser')
+    # Pass the raw bytes, so the page's own charset is used; resp.text falls
+    # back to Latin-1 when the server names none, garbling quotes and dashes.
+    soup = BeautifulSoup(resp.content, 'html.parser')
     # Remove tags that never carry job-description content so their text does
     # not end up mixed into the result.
-    for tag in soup(['script', 'style', 'noscript', 'header', 'footer', 'nav']):
+    for tag in soup(['head', 'script', 'style', 'noscript', 'header', 'footer', 'nav']):
         tag.decompose()
-    text = soup.get_text(separator='\n')
-    # Trim whitespace from each line and drop the empty ones - converting HTML
-    # to text leaves a lot of blank lines behind.
-    lines = [ln.strip() for ln in text.splitlines()]
-    return '\n'.join(ln for ln in lines if ln)
+    # Line breaks in the HTML source are not line breaks on the page: collapse
+    # every run of whitespace inside the text to one space first.
+    for s in list(soup.find_all(string=True)):
+        s.replace_with(NavigableString(re.sub(r'\s+', ' ', str(s))))
+    # Then mark where the page itself breaks: _PARA for a paragraph-sized
+    # block, _LINE for a new line. Markers that meet (a list item inside a
+    # list) collapse to one break, a blank line if any of them is _PARA.
+    for tag in soup.find_all(_PARAGRAPH_TAGS):
+        tag.insert_before(_PARA)
+        tag.insert_after(_PARA)
+    for tag in soup.find_all(_LINE_TAGS):
+        tag.insert_before(_LINE)
+        tag.insert_after(_LINE)
+    text = re.sub(f'[ {_PARA}{_LINE}]*[{_PARA}{_LINE}][ {_PARA}{_LINE}]*',
+                  lambda m: '\n\n' if _PARA in m.group() else '\n', soup.get_text())
+    return '\n'.join(ln.strip() for ln in text.split('\n')).strip()
+
+
+# Tags that start a paragraph-sized block (a blank line around them) and tags
+# that start only a new line.
+_PARAGRAPH_TAGS = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'div', 'section', 'article',
+                   'ul', 'ol', 'table', 'blockquote']
+_LINE_TAGS = ['li', 'tr', 'br', 'dt', 'dd']
+_PARA, _LINE = '\x00', '\x01'
 
 
 # ---------------------------------------------------------------------------
@@ -152,8 +185,8 @@ def extract(source):
 # ---------------------------------------------------------------------------
 # Command-line entry point
 # This block runs when the script is called directly from the command line. It
-# checks the argument, runs the extraction, refuses to return an empty result,
-# and prints the extracted text.
+# checks the argument, runs the extraction, refuses an empty result, and writes
+# the text to --out, printing only the path and character count.
 # ---------------------------------------------------------------------------
 
 if __name__ == '__main__':

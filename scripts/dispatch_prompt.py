@@ -55,6 +55,9 @@ AGENTS = {
     'jd-marker': {'files': ['jd_sentences', 'jd_marks']},
     # The splitter's output name is a config filenames key, shared with jd_split_check.py.
     'jd-splitter': {'files': ['jd_sentences'], 'output': 'jd_split_file'},
+    # role-intake's two agents run before the session log exists (Phases 7 and 8).
+    'jd-leftover-reviewer': {'files': ['jd'], 'output': 'jd_leftover_file'},
+    'jd-form-reviewer': {'files': ['jd_review_items'], 'output': 'jd_review_verdicts_file'},
     'axis-classifier': {'files': ['jd', 'comms?', 'research', 'jd_needs']},
     'qc-role-research': {'files': ['session_log', 'research', 'jd']},
     'qc-role-classify': {'files': ['session_log', 'research', 'jd_needs', 'jd']},
@@ -87,11 +90,23 @@ class _Sources:
 
     def __init__(self, folder, repo_root, cfg, tier):
         self.folder, self.root, self.cfg, self.tier = folder, repo_root, cfg, tier
-        log_path = self.path('session_log')
-        if not os.path.isfile(log_path):
-            raise FileNotFoundError(f'session log missing: {log_path}')
-        self.log = _util.read(log_path)
-        self.meta = role_research_qc._metadata_fields(self.log) or {}
+        if not os.path.isdir(folder):
+            raise FileNotFoundError(f'application folder missing: {folder}')
+        self._log = None
+
+    @property
+    def log(self):
+        """The session log, read when first needed: role-intake's agents run before it exists."""
+        if self._log is None:
+            log_path = self.path('session_log')
+            if not os.path.isfile(log_path):
+                raise FileNotFoundError(f'session log missing: {log_path}')
+            self._log = _util.read(log_path)
+        return self._log
+
+    @property
+    def meta(self):
+        return role_research_qc._metadata_fields(self.log) or {}
 
     def path(self, key):
         """Return the absolute path for a file key."""
@@ -105,6 +120,7 @@ class _Sources:
             'jd_needs': os.path.join(self.folder, fn['jd_needs_file']),
             'jd_sentences': os.path.join(self.folder, fn['scratch_subdir'], fn['jd_sentences_file']),
             'jd_marks': os.path.join(self.folder, fn['scratch_subdir'], fn['jd_marks_file']),
+            'jd_review_items': os.path.join(self.folder, fn['scratch_subdir'], fn['jd_review_items_file']),
             'session_log': os.path.join(self.folder, fn['session_log_file']),
             'retrieval': os.path.join(self.folder, fn['retrieval_manifest']),
             'gap_analysis': os.path.join(self.folder, fn['gap_analysis_file']),

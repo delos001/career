@@ -106,6 +106,19 @@ def lookup(repo_root, cfg, company):
     return None
 
 
+# Regex: a slug is lowercase letters, digits and hyphens. A space, slash or
+# underscore would break the folder name '<slug>_<APP-NNN>_<YYYY-MM>'.
+_SLUG_RE = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+
+
+def checked(slug):
+    """Return slug trimmed and lower-cased; raise ValueError if it is not a valid slug."""
+    slug = slug.strip().lower()
+    if not _SLUG_RE.fullmatch(slug):
+        raise ValueError(f'"{slug}" is not a valid slug: use lowercase letters, digits and hyphens only')
+    return slug
+
+
 def record(repo_root, cfg, company, slug):
     """Add or update a company -> slug mapping; return the stored slug.
 
@@ -115,7 +128,7 @@ def record(repo_root, cfg, company, slug):
     """
     path = _registry_path(repo_root, cfg)
     data = _load(path)
-    slug = slug.strip().lower()
+    slug = checked(slug)
     company = company.strip()
 
     existing = data.get(slug)
@@ -163,7 +176,7 @@ def choose(repo_root, cfg, company, slug=None):
     if not slug:
         raise ValueError(f'"{company}" has no recorded slug; ask the user for a short '
                          f'lowercase slug and re-run with --slug')
-    return slug.strip().lower(), True
+    return checked(slug), True
 
 
 # ---------------------------------------------------------------------------

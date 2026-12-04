@@ -2648,6 +2648,87 @@ def test_web_address_lines_are_dropped_and_never_joined():
                                                          'jo@halloway.com', '', 'leads the team.'], text
 
 
+def test_ingest_clears_the_review_files_of_the_old_jd():
+    """Shipped 2026-12-04 (role-intake audit): answered form flags are keyed by
+    line text, not line number, so a jd.md rebuilt from jd_raw.txt raised the
+    same flags and jd_review.py skipped them as answered; an approved fix was
+    silently not redone. ingest now clears the review files a previous jd.md
+    left in scratch, and leaves other scratch files alone.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    scratch = os.path.join(folder, 'scratch')
+    os.makedirs(scratch, exist_ok=True)
+    stale = ['jd_leftover.md', 'jd_normalize_report.md', 'jd_flags.tsv',
+             'jd_review_items.md', 'jd_review_verdicts.md', 'jd_review_answered.tsv']
+    for name in stale + ['keep.md']:
+        _util.write(os.path.join(scratch, name), 'x\n')
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', 'We are hiring.\n'), *JD_IDENT)
+    assert code == 0, out
+    assert sorted(os.listdir(scratch)) == ['keep.md'], os.listdir(scratch)
+
+
+def test_ingest_joins_messages_itself_and_can_save_them_alone():
+    """Shipped 2026-12-04 (role-intake audit): several messages were joined
+    into one file by hand, retyping their text, and a messages fix rebuilt
+    jd.md, losing the user's deletions, reviews and headings. ingest now takes
+    each message file with its source and joins them, and without a JD file it
+    writes comms.md alone.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', 'We are hiring.\n'), *JD_IDENT,
+                    '--comms', write_block('m1.txt', 'First note.\n'), 'pasted',
+                    '--comms', write_block('m2.txt', 'Second note.\n'), 'email.eml')
+    assert code == 0, out
+    comms = os.path.join(folder, 'comms.md')
+    assert _util.read(comms) == 'Source: pasted\n\nFirst note.\n\nSource: email.eml\n\nSecond note.\n', _util.read(comms)
+    jd_md = os.path.join(folder, 'jd.md')
+    edited = _util.read(jd_md) + '\nA line the user kept.\n'
+    _util.write(jd_md, edited)
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder,
+                    '--comms', write_block('m3.txt', 'Corrected note.\n'), 'pasted')
+    assert code == 0, out
+    assert _util.read(comms) == 'Source: pasted\n\nCorrected note.\n', _util.read(comms)
+    assert _util.read(jd_md) == edited, 'a messages fix rewrote jd.md'
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder)
+    assert code != 0, 'ingest with nothing to save passed'
+
+
+def test_a_one_line_flag_holding_a_slash_shows_one_line():
+    """Shipped 2026-12-04 (role-intake audit): a flag was shown as two lines
+    whenever its text held ' / ', so a one-line flag on 'Hybrid / Remote' also
+    marked the next line, inviting a wrong join. Two lines are shown only for
+    the two steps whose flag names two lines.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', 'Hybrid / Remote  role\nLeads the team.\n'), *JD_IDENT)
+    assert code == 0, out
+    _util.write(os.path.join(folder, 'scratch', 'jd_flags.tsv'),
+                'step\tline\twhy\ttext\nclean characters\t6\tseveral spaces\tHybrid / Remote  role\n')
+    code, out = run(os.path.join('ingest', 'jd_review.py'), 'items', '--folder', folder)
+    assert code == 0, out
+    items = _util.read(os.path.join(folder, 'scratch', 'jd_review_items.md'))
+    assert items.count('<- flagged') == 1, items
+
+
+def test_jd_leftover_accepts_none_in_any_case():
+    """Shipped 2026-12-04 (role-intake audit): an agent list of 'None.' was
+    refused as not in the form 'L<n> | <reason>', costing a second dispatch.
+    """
+    sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
+    import jd_leftover
+    for answer in ('none', 'None', 'None.'):
+        assert jd_leftover.found(answer + '\n', ['**Role:** R', '---', 'x']) == ([], []), answer
+
+
 def test_jd_removed_lists_every_deleted_or_shortened_line():
     """Shipped 2026-12-04 (jd-form-at-intake-2026-12): the user deletes
     non-posting text from jd.md, and jd_removed.py lists every jd_raw.txt line
@@ -2900,13 +2981,169 @@ def test_jd_leftover_deletes_only_listed_lines_the_user_chose():
     code, out = run(leftover, 'show', '--folder', folder)
     assert code == 0 and '3 line(s)' in out, out
     code, out = run(leftover, 'delete', '--folder', folder, '--lines', f'L{num["Lead the data team."]}')
-    assert code != 0 and 'not on the reviewer' in out, out
+    assert code != 0 and 'not among the lines shown' in out, out
     code, out = run(leftover, 'delete', '--folder', folder, '--lines',
                     f'L{num["Show all"]}', f'L{num["Apply now"]}')
     assert code == 0, out
     text = _util.read(jd_md)
     assert 'Show all' not in text and 'Apply now' not in text, text
     assert 'Lead the data team.' in text and 'See more open positions at Halloway' in text, text
+
+
+def test_jd_leftover_delete_finds_lines_by_their_shown_text():
+    """Shipped 2026-12-04 (role-intake audit): delete removed whatever sat at
+    each line number, so a hand edit to jd.md during the review deleted the
+    wrong line. delete now finds each line by the text show printed, and
+    refuses, deleting nothing, a line changed since.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', 'Show all\nLead the data team.\nApply now\n'), *JD_IDENT)
+    assert code == 0, out
+    jd_md = os.path.join(folder, 'jd.md')
+    header, _, body = _util.read(jd_md).partition('---\n\n')
+    header += '---\n\n'
+    n = len(header.split('\n'))   # line number of the body's first line
+    _util.write(os.path.join(folder, 'scratch', 'jd_leftover.md'), f'L{n} | a button\nL{n + 2} | a button\n')
+    leftover = os.path.join('ingest', 'jd_leftover.py')
+    code, out = run(leftover, 'show', '--folder', folder)
+    assert code == 0, out
+    # The user adds a line at the top by hand: every number below moves down one.
+    _util.write(jd_md, header + 'Remote\n' + body)
+    code, out = run(leftover, 'delete', '--folder', folder, '--lines', f'L{n}', f'L{n + 2}')
+    assert code == 0, out
+    assert _util.read(jd_md) == header + 'Remote\nLead the data team.\n', _util.read(jd_md)
+    # A shown line the user changed is refused, and nothing is deleted.
+    os.remove(os.path.join(folder, 'scratch', 'jd_leftover_shown.tsv'))
+    _util.write(os.path.join(folder, 'scratch', 'jd_leftover.md'), f'L{n} | a button\n')
+    _util.write(jd_md, header + 'Show all\nApply now\n')
+    code, out = run(leftover, 'show', '--folder', folder)
+    assert code == 0, out
+    _util.write(jd_md, header + 'Show all jobs\nApply now\n')
+    code, out = run(leftover, 'delete', '--folder', folder, '--lines', f'L{n}')
+    assert code != 0 and 'nothing deleted' in out, out
+    assert _util.read(jd_md) == header + 'Show all jobs\nApply now\n'
+
+
+def test_a_resumed_leftover_check_shows_only_lines_not_yet_deleted():
+    """Shipped 2026-12-04 (role-intake audit): a run stopped after some
+    leftover deletes re-ran the whole of Phase 7, asking again about lines
+    already answered. Resume now goes straight to show, which reuses the
+    lines it saved and lists only those still in jd.md, at their new numbers.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', 'Show all\nLead the data team.\nApply now\n'), *JD_IDENT)
+    assert code == 0, out
+    n = _util.read(os.path.join(folder, 'jd.md')).split('\n').index('Show all') + 1
+    _util.write(os.path.join(folder, 'scratch', 'jd_leftover.md'), f'L{n} | a button\nL{n + 2} | a button\n')
+    leftover = os.path.join('ingest', 'jd_leftover.py')
+    code, out = run(leftover, 'show', '--folder', folder)
+    assert code == 0 and '2 line(s)' in out, out
+    code, out = run(leftover, 'delete', '--folder', folder, '--lines', f'L{n}')
+    assert code == 0, out
+    # The run stops here; on resume, show lists only 'Apply now', now one line up.
+    code, out = run(leftover, 'show', '--folder', folder)
+    assert code == 0 and '1 line(s)' in out and f'L{n + 1}: Apply now' in out, out
+    code, out = run(leftover, 'delete', '--folder', folder, '--lines', f'L{n + 1}')
+    assert code == 0, out
+    assert _util.read(os.path.join(folder, 'jd.md')).partition('---\n\n')[2] == 'Lead the data team.\n'
+
+
+def test_a_flag_on_a_line_a_later_step_changed_is_still_reviewed():
+    """Shipped 2026-12-04 (role-intake audit): a flag records its line as it
+    read when raised; when a later step changed that line, the flag could not
+    be found and was dropped with only a warning. It is now placed on the line
+    that mostly matches, with its text brought up to date for the review.
+    """
+    sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
+    import jd_normalize
+    text, report, _ = jd_normalize.run('**Role:** R\n**Company:** C\n\n---\n\nLead teams ,, and vendors  budgets.\n',
+                                       'before-headings')
+    assert report.flags, 'the planted line raised no flag'
+    for step, line, why in report.flags:
+        n, now = jd_normalize._place(text, step, line)
+        assert n == 6, f'flag not placed: {step}: {line!r} in {text!r}'
+        assert jd_normalize._squash(now) in jd_normalize._squash(text.split('\n')[5]), now
+
+
+def test_jd_leftover_never_offers_a_line_the_user_put_back():
+    """Shipped 2026-12-04 (role-intake audit): the leftover reviewer was not
+    told which deleted lines the user had just put back, so it could list one
+    and the user was asked again. show now leaves those lines out.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', 'Lead the data team.\nContact Jane Roe\n'), *JD_IDENT)
+    assert code == 0, out
+    jd_md = os.path.join(folder, 'jd.md')
+    header = _util.read(jd_md).partition('---\n\n')[0] + '---\n\n'
+    _util.write(jd_md, header + 'Lead the data team.\n')
+    code, out = run(os.path.join('ingest', 'jd_removed.py'), '--folder', folder, '--restore', 'L2')
+    assert code == 0, out
+    n = _util.read(jd_md).split('\n').index('Contact Jane Roe') + 1
+    _util.write(os.path.join(folder, 'scratch', 'jd_leftover.md'), f'L{n} | recruiter contact\n')
+    code, out = run(os.path.join('ingest', 'jd_leftover.py'), 'show', '--folder', folder)
+    assert code == 0 and 'Nothing found.' in out, out
+
+
+def test_jd_removed_puts_a_reworded_line_back_in_its_place():
+    """Shipped 2026-12-04 (role-intake audit): a line the user reworded rather
+    than deleted was put back as a new line, leaving both versions in jd.md.
+    A line that mostly matches its original now counts as edited and is
+    replaced in place.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', 'About us\nPython skills.\nApply now\n'), *JD_IDENT)
+    assert code == 0, out
+    jd_md = os.path.join(folder, 'jd.md')
+    header = _util.read(jd_md).partition('---\n\n')[0] + '---\n\n'
+    _util.write(jd_md, header + 'About us\nPython skills, mostly.\n')
+    code, out = run(os.path.join('ingest', 'jd_removed.py'), '--folder', folder, '--restore', 'L2')
+    assert code == 0, out
+    assert _util.read(jd_md) == header + 'About us\nPython skills.\n', _util.read(jd_md)
+
+
+def test_intake_check_needs_the_jd_header_and_jd_raw():
+    """Shipped 2026-12-04 (role-intake audit): the hand-off check passed a
+    jd.md whose Role and Company lines the user had deleted, and a folder
+    with no jd_raw.txt; relabel, resume and the rebuild fixes rely on both.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', 'We are hiring.\n'), *JD_IDENT)
+    assert code == 0, out
+    code, out = run('role_intake_qc.py', 'check', '--folder', folder)
+    assert 'S2  PASS' in out, out
+    jd_md = os.path.join(folder, 'jd.md')
+    _util.write(jd_md, 'We are hiring.\n')
+    os.remove(os.path.join(folder, 'jd_raw.txt'))
+    code, out = run('role_intake_qc.py', 'check', '--folder', folder)
+    assert 'S2  FAIL' in out and 'Company' in out and 'jd_raw.txt' in out, out
+
+
+def test_a_slug_with_a_slash_or_space_is_refused():
+    """Shipped 2026-12-04 (role-intake audit): a typed slug was only trimmed
+    and lower-cased, so a slash made a nested folder after an APP-NNN was
+    claimed. A slug is now lowercase letters, digits and hyphens, checked
+    before any ID is claimed.
+    """
+    for bad in ('hal/loway', 'hal loway', 'hal_loway'):
+        code, out = run('app_folder.py', '--company', 'Brand New Co', '--slug', bad)
+        assert code != 0 and 'not a valid slug' in out, out
+    code, out = run('app_folder.py', '--company', 'Brand New Co', '--slug', 'brand-new')
+    assert code == 0, out
 
 
 def test_jd_repeated_block_with_one_word_lines_is_one_flag():
@@ -3466,12 +3703,26 @@ def test_dispatch_prompts_are_printed_not_composed():
     code, out = run('dispatch_prompt.py', 'qc-role-research', '--folder', FIXTURE_APP)
     assert code != 0 and 'research.md' in out, f'a prompt was printed without its source: {out}'
 
+    # 2026-12-04 (role-intake audit): role-intake's agents run before the session
+    # log exists, so their prompts must not need it.
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    early = out.splitlines()[0]
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', early, '--jd-text-file',
+                    write_block('r.txt', 'We are hiring.\n'), *JD_IDENT)
+    assert code == 0, out
+    code, out = run('dispatch_prompt.py', 'jd-leftover-reviewer', '--folder', early)
+    assert code == 0 and os.path.join(early, 'jd.md') in out and 'jd_leftover.md' in out, out
+    code, out = run('dispatch_prompt.py', 'jd-form-reviewer', '--folder', early)
+    assert code != 0 and 'jd_review_items.md' in out, f'a prompt was printed without its items file: {out}'
+
     # The skills use it, and no listed step still hands an agent pasted content.
     skills = os.path.join(REPO_ROOT, '.claude', 'skills')
     for skill, agents in (('role-research', ['<agent>', 'qc-role-research']),
                           ('role-extract', ['jd-marker']),
                           ('role-classify', ['axis-classifier', 'qc-role-classify']),
-                          ('cv-targeted', ['<agent>', 'cv-architect']), ('gap-analysis', ['qc-gap-analysis'])):
+                          ('cv-targeted', ['<agent>', 'cv-architect']), ('gap-analysis', ['qc-gap-analysis']),
+                          ('role-intake', ['jd-leftover-reviewer', 'jd-form-reviewer'])):
         text = _util.read(os.path.join(skills, skill, 'SKILL.md'))
         for agent in agents:
             assert f'dispatch_prompt.py {agent}' in text, f'{skill} does not print the {agent} prompt'

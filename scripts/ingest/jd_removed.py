@@ -5,17 +5,20 @@ the ones they choose
 
 role-intake copies jd_raw.txt to jd.md unchanged and the user deletes what is
 not part of the posting. This lists every line of jd_raw.txt that is no longer
-in jd.md, so the user can say which were needed. A line the user only
-shortened counts as removed. Blank lines and jd.md's identity header are
-ignored. Lines are compared with spaces trimmed.
+in jd.md, so the user can say which were needed. A line the user edited
+(shortened or reworded) counts as removed. Blank lines and jd.md's identity
+header are ignored. Lines are compared with spaces trimmed.
 
 --restore puts the chosen lines back into jd.md, so the user only answers yes
 or no and never has to find where a line belongs:
-  - a shortened line (a jd.md line whose words all appear, in order, in the
-    jd_raw.txt line) is replaced by its jd_raw.txt text;
+  - an edited line (a jd.md line whose words all appear, in order, in the
+    jd_raw.txt line, or that mostly matches it) is replaced by its jd_raw.txt
+    text, so the two versions never stand side by side;
   - a deleted line goes back right after the jd.md line that came before it
     in jd_raw.txt (at the start of the JD body if none did), in jd_raw.txt
     order when several go back to the same place.
+Each line put back is also added to the scratch restored file, so the leftover
+check (ingest/jd_leftover.py) does not offer it for deletion again.
 
 Run it before any layout fix (ingest/jd_normalize.py): a fix changes lines, which
 would then show up here as removals.
@@ -44,23 +47,33 @@ import jd_sentences  # noqa: E402
 # Comparing
 # The non-blank lines of jd_raw.txt are aligned with the non-blank lines of
 # jd.md's body. Each jd_raw.txt line then either has a jd.md line (kept as is,
-# or shortened: the jd.md line's words all appear, in order, in it) or none
-# (deleted).
+# or edited: shortened or reworded by the user) or none (deleted).
 # ---------------------------------------------------------------------------
 
-def _shortened(raw_line, jd_line):
-    """True when jd_line's words all appear in raw_line, in order (the user only cut words)."""
+# How alike a reworded jd.md line must be to its jd_raw.txt line (difflib ratio,
+# 0 to 1) to count as the same line edited rather than a different line.
+_SIMILAR = 0.6
+
+
+def _edited(raw_line, jd_line):
+    """True when jd_line is raw_line edited by the user.
+
+    Shortened: jd_line's words all appear in raw_line, in order. Reworded: the
+    two lines mostly match.
+    """
     want = re.findall(r'\w+', jd_line.lower())
     have = iter(re.findall(r'\w+', raw_line.lower()))
     # 'w in have' advances the iterator, so this checks order as well as presence.
-    return bool(want) and all(w in have for w in want)
+    if want and all(w in have for w in want):
+        return True
+    return difflib.SequenceMatcher(None, raw_line.lower(), jd_line.lower()).ratio() >= _SIMILAR
 
 
 def _align(raw_text, jd_text):
     """Return (raw, place, body_start).
 
     raw is [(raw line number, stripped text)] for each non-blank jd_raw.txt line.
-    place[k] is ('kept', jd.md index), ('shortened', jd.md index) or
+    place[k] is ('kept', jd.md index), ('edited', jd.md index) or
     ('deleted', None) for raw[k]. body_start is jd.md's first JD body index.
     """
     raw = [(n, line.strip()) for n, line in enumerate(raw_text.split('\n'), start=1) if line.strip()]
@@ -75,8 +88,8 @@ def _align(raw_text, jd_text):
         for k in range(i1, i2):
             if op == 'equal':
                 place[k] = ('kept', kept[j1 + k - i1])
-            elif op == 'replace' and j < j2 and _shortened(raw[k][1], jd_lines[kept[j]]):
-                place[k] = ('shortened', kept[j])
+            elif op == 'replace' and j < j2 and _edited(raw[k][1], jd_lines[kept[j]].strip()):
+                place[k] = ('edited', kept[j])
                 j += 1
             else:
                 place[k] = ('deleted', None)
@@ -111,7 +124,7 @@ def restore(raw_text, jd_text, numbers):
         if k is None or place[k][0] == 'kept':
             raise ValueError(f'L{n} is not a removed line')
         text = raw_lines[n - 1].rstrip()
-        if place[k][0] == 'shortened':
+        if place[k][0] == 'edited':
             lines[place[k][1]] = text
             continue
         # Anchor: the nearest earlier jd_raw.txt line still in jd.md; with
@@ -153,6 +166,11 @@ def main():
             print(f'Error: {e}', file=sys.stderr)
             return 1
         _util.write(paths[1], text)
+        # Record what went back, so the leftover check never offers it again.
+        raw_lines = _util.read(paths[0]).split('\n')
+        restored_path = os.path.join(args.folder, fn['scratch_subdir'], fn['jd_restored_file'])
+        before = _util.read(restored_path) if os.path.isfile(restored_path) else ''
+        _util.write(restored_path, before + ''.join(raw_lines[n - 1].strip() + '\n' for n in sorted(set(numbers))))
         print(f'Put back {len(set(numbers))} line(s): ' + ', '.join(f'L{n}' for n in sorted(set(numbers))))
         return 0
     lines = removed(_util.read(paths[0]), _util.read(paths[1]))

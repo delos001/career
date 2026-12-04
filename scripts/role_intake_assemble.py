@@ -7,13 +7,16 @@ the session log - into the application folder that app_folder.py created, so
 the skill does mechanical file-writing through a deterministic tool instead of
 by hand. One subcommand per write point:
 
-  ingest    Phase 5 - save the JD text unchanged as jd_raw.txt and copy it,
-            unchanged but for a job site's page label near the top (config
-            job_site_labels), to jd.md (plus comms.md if supplied), headed by
-            the confirmed title and company. Layout fixes come later, after the
-            user's deletions (ingest/jd_normalize.py). Refuses a folder that was never
-            created. Deletes its input files once saved, but only those inside
-            temp/ (the working files of Phases 1 and 3).
+  ingest    Phase 5 - save the messages as comms.md, each opened by a line
+            naming its source (--comms, once per message), and save the JD text
+            unchanged as jd_raw.txt and copy it to jd.md, headed by the
+            confirmed title and company, leaving out a job site's page label near the top (config
+            job_site_labels) and any line that is only a web address. Layout
+            fixes come later, after the user's deletions (ingest/jd_normalize.py).
+            Clears the review files a previous jd.md left in scratch. Without
+            --jd-text-file only comms.md is written (a messages fix). Refuses a
+            folder that was never created. Deletes its input files once saved,
+            but only those inside temp/ (the working files of Phases 1 and 3).
   init      Phase 11 - write the initial session log (metadata filled in, the
             research date and axis sections marked pending) into the folder.
             --replace rewrites it, refused once research or a later section
@@ -27,15 +30,15 @@ and the pending sections by role-classify (role_classify_assemble.py).
 
 Nothing repo-dependent is hardcoded here. Folder locations, filenames, and naming
 patterns come from config.yaml (via _config); the artifact structures come from
-the skeletons in the templates folder. Every write is section-scoped: the script
-replaces only the sections role-intake owns and leaves anything else in place, so
-re-runs and sections added by downstream skills are not clobbered.
+the skeletons in the templates folder. ingest and init write whole files; init
+--replace is refused once research or a later skill's section exists, so later
+work is never dropped.
 
 Author    : Jason Delosh
 Created   : 2026-05-14
 Project   : career
-Usage     : python scripts/role_intake_assemble.py ingest  --folder ... --jd-text-file ... --title ... --company ... [--comms-text-file ...]
-            python scripts/role_intake_assemble.py init     --folder ... --company ... --role ... [--level ...] [--industry ...] --start-date ... --jd-source ... [--comms-source ...] [--replace]
+Usage     : python scripts/role_intake_assemble.py ingest  --folder ... [--jd-text-file ... --title ... --company ...] [--comms FILE SOURCE ...]
+            python scripts/role_intake_assemble.py init     --folder ... --company ... --role ... --start-date ... --jd-source ... [--comms-source ...] [--replace]
             python scripts/role_intake_assemble.py relabel  --folder ... [--company ... [--slug ...]] [--role ...]
 Depends   : pyyaml (via _config)
 """
@@ -79,16 +82,23 @@ def _stem_ids(folder, cfg):
 
 # ---------------------------------------------------------------------------
 # Subcommand: ingest  (role-intake Phase 5)
-# Writes the JD (and comms if present) into the application folder. Run this
-# before 'init' so raw inputs are persisted before the session log is written -
-# if the session closes between the two calls the inputs survive and the run
-# can be resumed from the session-log step. The folder must already exist:
-# a missing one means app_folder.py was skipped.
+# Writes the JD (and comms if present) into the application folder. It runs
+# before the session log is written, so the JD survives a stopped run and a
+# resume picks up from the deletion step. The folder must already exist: a
+# missing one means app_folder.py was skipped.
 # ---------------------------------------------------------------------------
 
 # Regex: a line that is only a web address ('www.uniquity.com'); one inside a
 # sentence is part of it and stays.
 _ADDRESS_LINE_RE = re.compile(r'(?:https?://|www\.)\S+', re.IGNORECASE)
+
+
+# Config filenames keys of the scratch files that describe one jd.md: the
+# restored lines, the leftover list and what was shown of it, the layout
+# report, the form flags and their review state.
+_REVIEW_FILES = ('jd_restored_file', 'jd_leftover_file', 'jd_leftover_shown_file',
+                 'jd_normalize_report_file', 'jd_flags_file',
+                 'jd_review_items_file', 'jd_review_verdicts_file', 'jd_review_answered_file')
 
 
 def _drop_site_labels(text, cfg):
@@ -113,9 +123,40 @@ def _drop_site_labels(text, cfg):
 
 def cmd_ingest(args, repo_root, cfg):
     app_folder = _existing_folder(args.folder)
+    if not args.jd_text_file and not args.comms:
+        raise ValueError('give --jd-text-file, --comms, or both')
+    if args.jd_text_file and not (args.title and args.company):
+        raise ValueError('--jd-text-file needs --title and --company for the jd.md header')
+    if args.jd_text_file:
+        _save_jd(args, app_folder, cfg)
 
-    jd_file_name = cfg['filenames']['jd_file']
-    jd_path = os.path.join(app_folder, jd_file_name)
+    # Each message is saved opened by a line naming its source, joined here
+    # so the model never re-types message text.
+    comms_path = None
+    if args.comms:
+        comms_path = os.path.join(app_folder, cfg['filenames']['comms_file'])
+        _util.write(comms_path, '\n\n'.join(f'Source: {source}\n\n{_util.read(path).strip()}'
+                                            for path, source in args.comms) + '\n')
+
+    # The inputs are the working files of Phases 1 and 3; once saved they have no further
+    # use. Only files inside temp/ are removed, so a file passed from anywhere
+    # else is never deleted.
+    temp_dir = os.path.abspath(os.path.join(repo_root, cfg['paths']['temp'])) + os.sep
+    for used in [args.jd_text_file] + [path for path, _ in args.comms or []]:
+        if used and os.path.abspath(used).startswith(temp_dir):
+            os.remove(used)
+
+    # Print the written paths for the record; init's sources are where the text
+    # came from, not these copies.
+    if args.jd_text_file:
+        print(os.path.join(app_folder, cfg['filenames']['jd_file']))
+    if comms_path is not None:
+        print(comms_path)
+
+
+def _save_jd(args, app_folder, cfg):
+    """Write jd_raw.txt and jd.md from the JD text file, and clear the old review files."""
+    jd_path = os.path.join(app_folder, cfg['filenames']['jd_file'])
     # Keep the JD as it arrived (Phase 1's extracted plain text) before any
     # change, so jd.md can be rebuilt from it after the posting is gone. Nothing
     # edits it afterwards; a re-ingest may pass this same file as its input.
@@ -123,34 +164,22 @@ def cmd_ingest(args, repo_root, cfg):
     _util.write(os.path.join(app_folder, cfg['filenames']['jd_raw_file']), raw_text)
     # jd.md starts as the posting unchanged: the user deletes non-posting text
     # first, and the lines they removed are listed against jd_raw.txt before
-    # any layout fix (design_decisions.md jd-form-at-intake-2026-12). The one
-    # exception is a job site's own page label near the top, left out here.
+    # any layout fix (design_decisions.md jd-form-at-intake-2026-12). The
+    # exceptions, left out here, are a job site's page label near the top and
+    # a line that is only a web address.
     jd_text = _drop_site_labels(raw_text, cfg)
     # Always prepend the confirmed title and company as an identity header, so
     # every jd.md names its role the same way at the top. A name found somewhere
     # in the JD text does not identify the role, and relabel rewrites these lines.
     jd_text = f'**Role:** {args.title}\n**Company:** {args.company}\n\n---\n\n' + jd_text
     _util.write(jd_path, jd_text)
-
-    comms_file_name = cfg['filenames']['comms_file']
-    comms_path = None
-    if args.comms_text_file:
-        comms_path = os.path.join(app_folder, comms_file_name)
-        _util.write(comms_path, _util.read(args.comms_text_file))
-
-    # The inputs are the working files of Phases 1 and 3; once saved they have no further
-    # use. Only files inside temp/ are removed, so a file passed from anywhere
-    # else is never deleted.
-    temp_dir = os.path.abspath(os.path.join(repo_root, cfg['paths']['temp'])) + os.sep
-    for used in (args.jd_text_file, args.comms_text_file):
-        if used and os.path.abspath(used).startswith(temp_dir):
-            os.remove(used)
-
-    # Print written paths so the skill can capture them and pass jd_path
-    # (and comms_path) as the --jd-source / --comms-source to 'init'.
-    print(jd_path)
-    if comms_path is not None:
-        print(comms_path)
+    # The review files describe the jd.md just replaced. Left in place, a
+    # rebuild would skip every flag answered before and never redo its fix.
+    scratch = os.path.join(app_folder, cfg['filenames']['scratch_subdir'])
+    for key in _REVIEW_FILES:
+        stale = os.path.join(scratch, cfg['filenames'][key])
+        if os.path.isfile(stale):
+            os.remove(stale)
 
 
 # ---------------------------------------------------------------------------
@@ -208,8 +237,8 @@ def cmd_init(args, repo_root, cfg):
         'app_id': app_id_value,
         # Level and industry are decided by the role-classify skill, which
         # writes them; init leaves them pending.
-        'role_level': args.level or '_(pending)_',
-        'industry': args.industry or '_(pending)_',
+        'role_level': '_(pending)_',
+        'industry': '_(pending)_',
         'start_date': args.start_date,
         'jd_file': jd_file_name,
         'jd_source': args.jd_source,
@@ -328,7 +357,7 @@ def cmd_relabel(args, repo_root, cfg):
             if users:
                 raise ValueError(f'other applications use the slug "{known}" ({", ".join(users)}); '
                                  f'changing it would split "{company}" across two slugs')
-            slug = args.slug.strip().lower()
+            slug = company_slug.checked(args.slug)
             registry_write = lambda: company_slug.replace(repo_root, cfg, company, slug)
         else:
             # The registry decides the slug; a new company with no --slug stops here.
@@ -364,14 +393,14 @@ def main():
 
     p_ingest = sub.add_parser('ingest', help='Phase 5: write JD + comms into the application folder')
     p_ingest.add_argument('--folder', required=True, help='the application folder printed by app_folder.py')
-    p_ingest.add_argument('--jd-text-file', required=True,
-                          help='path to a file holding the extracted JD text')
-    p_ingest.add_argument('--comms-text-file', default=None,
-                          help='path to a file holding the extracted comms text (optional)')
-    p_ingest.add_argument('--title', required=True,
-                          help='confirmed title; written as the jd.md Role header line')
-    p_ingest.add_argument('--company', required=True,
-                          help='confirmed company; written as the jd.md Company header line')
+    p_ingest.add_argument('--jd-text-file', default=None,
+                          help='path to a file holding the extracted JD text; leave out to save messages only')
+    p_ingest.add_argument('--comms', nargs=2, action='append', metavar=('FILE', 'SOURCE'),
+                          help='a file holding one extracted message, and where it came from; once per message')
+    p_ingest.add_argument('--title', default=None,
+                          help='confirmed title; written as the jd.md Role header line (with --jd-text-file)')
+    p_ingest.add_argument('--company', default=None,
+                          help='confirmed company; written as the jd.md Company header line (with --jd-text-file)')
     p_ingest.set_defaults(func=cmd_ingest)
 
     p_init = sub.add_parser('init', help='Phase 11: write initial session log (run after ingest); '
@@ -381,8 +410,6 @@ def main():
     p_init.add_argument('--role', required=True)
     # Level and industry are decided and written by the role-classify skill;
     # init writes them as pending if not supplied.
-    p_init.add_argument('--level', default=None)
-    p_init.add_argument('--industry', default=None)
     p_init.add_argument('--start-date', required=True, help='YYYY-MM-DD')
     p_init.add_argument('--jd-source', required=True,
                         help='where the JD came from: URL, original file path, or "pasted"')

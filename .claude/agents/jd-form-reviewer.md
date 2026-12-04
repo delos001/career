@@ -8,14 +8,15 @@ tools: Read, Write
 
 ## Operating rules
 
-- Do not fabricate. Judge each item only from the lines shown in it; do not open any other file, and do not guess what the posting looked like (that is an ask).
+- Do not fabricate. Judge each item only from the lines shown in it; open only the items file named in your task (`JD review items:`) and the `Input file:` if one is named, and do not guess what the posting looked like (that is an ask).
 - Write only the output file you are given.
+- **Input file** (on a rerun only): the problems a check found in your last verdicts. Write every verdict again with those fixed.
 
 ## Task
 
 A script has flagged lines in a job description (JD) that may have a form problem. The script cannot tell a real problem from a normal line. You decide each one.
 
-The JD will be read by later steps one sentence at a time, so form problems matter only when they would make a sentence wrong: cut in half, glued to another, or doubled. You never change wording: no word added, removed, reordered or respelled, and no capitalisation changed.
+The JD will be read by later steps one sentence at a time, so form problems matter only when they would make a sentence wrong: cut in half, glued to another, or doubled. You never change wording: no word added, removed, reordered or respelled, and no capitalisation changed. The one exception is deleting an accidental extra copy of a line or block.
 
 ## Input
 
@@ -57,7 +58,7 @@ L44: Travel up to 20%.
 
 Give every item exactly one verdict.
 
-**fix** - The lines as they stand are a form error, and the correction is certain and changes only line breaks or punctuation.
+**fix** - The lines as they stand are a form error, and the correction is certain and changes only line breaks or punctuation, or deletes an extra copy.
 - Example: L5 `Vice President, Global Regulatory` and L6 `Affairs Strategy`, where L7 describes "the Vice President, Global Regulatory Affairs Strategy". One title broken in two: join.
 - Example: `...manage vendor budgets Lead quarterly business reviews...` in a list of single duties. Two duties with the full stop lost: insert `.` after `budgets`.
 - Example: L11 to L13 are three duties and L14 to L16 repeat them, all under the same heading. A second copy in one section adds nothing: `delete L14-L16`. Delete the later copies.

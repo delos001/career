@@ -26,7 +26,8 @@ edit, which may only remove a line or block that appears elsewhere in jd.md
 (an accidental copy).
 
 The approval step stays until the review log holds 20 approved fixes and none
-rejected or replaced; the count is printed so the user can decide then.
+rejected or replaced; show and apply print a notice once it does, so the user
+can decide then.
 
 Author    : Jason Delosh
 Created   : 2026-12-04
@@ -163,7 +164,7 @@ def items(folder):
         if row['step'] == jd_normalize.REPEATS:
             spans = _copies(lines, first, row['why']) or [(first, first)]
         else:
-            spans = [(first, first + (1 if ' / ' in row['text'] else 0))]
+            spans = [(first, first + (1 if row['step'] in jd_normalize.TWO_LINE_STEPS else 0))]
         blocks += [f'## R-{n:03d} | {row["step"]} | L{first}',
                    f'Check says: {row["why"]}',
                    f'Flag text: {row["text"]}',
@@ -377,7 +378,7 @@ def _load_verdicts(p):
             problems.append(f'{rid}: not an item')
     jd_lines = _util.read(p['jd']).split('\n')
     for rid, it in its.items():
-        first = _squash(it['text'].split(' / ')[0])
+        first = _squash(jd_normalize.first_line(it['step'], it['text']))
         if it['line'] > len(jd_lines) or first not in _squash(jd_lines[it['line'] - 1]):
             problems.append(f'{rid}: L{it["line"]} of jd.md has changed since the items were written; run items again')
     for rid, (verdict, edit, _) in verdicts.items():
@@ -433,7 +434,8 @@ def show(folder):
     for rid, (_, question, _) in asks:
         print(f'  {rid} (L{its[rid]["line"]}): {question}')
     print(f'Dismissed as false alarms: {dismissed} (not shown)')
-    print(_tally(p['log']))
+    if _tally(p['log']):
+        print(_tally(p['log']))
     return 0
 
 
@@ -445,11 +447,14 @@ def show(folder):
 # ---------------------------------------------------------------------------
 
 def _tally(log_path):
+    """The notice that the approval step can be dropped, once the review log meets the trigger; else ''."""
     rows = _read_rows(log_path)
     approved = sum(1 for r in rows if r['answer'] == 'approved')
     other = sum(1 for r in rows if r['answer'] in ('rejected', 'own'))
-    return (f'Review log: {approved} proposed fix(es) approved, {other} rejected or replaced, across applications. '
-            f'The approval step can be dropped once {APPROVALS_TO_DROP} are approved with none rejected or replaced.')
+    if approved < APPROVALS_TO_DROP or other:
+        return ''
+    return (f'Approval step can be dropped: {approved} proposed fixes approved across applications, '
+            f'none rejected or replaced.')
 
 
 def apply(folder, approve, reject, own):
@@ -501,12 +506,13 @@ def apply(folder, approve, reject, own):
     if asks:
         print(f'Questions ({len(asks)}):')
         for rid, (_, question, _) in asks:
-            first = _squash(its[rid]['text'].split(' / ')[0])
+            first = _squash(jd_normalize.first_line(its[rid]['step'], its[rid]['text']))
             body = _body_start(lines)
             n = next((k for k, l in enumerate(lines[body:], body + 1) if first and first in _squash(l)),
                      its[rid]['line'])
             print(f'  {rid} (L{n}): {question}')
-    print(_tally(p['log']))
+    if _tally(p['log']):
+        print(_tally(p['log']))
     return 0
 
 
