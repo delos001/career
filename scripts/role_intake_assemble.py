@@ -8,7 +8,8 @@ the skill does mechanical file-writing through a deterministic tool instead of
 by hand. One subcommand per write point:
 
   ingest    Phase 5 - save the JD text unchanged as jd_raw.txt and copy it,
-            still unchanged, to jd.md (plus comms.md if supplied), headed by
+            unchanged but for a job site's page label near the top (config
+            job_site_labels), to jd.md (plus comms.md if supplied), headed by
             the confirmed title and company. Layout fixes come later, after the
             user's deletions (ingest/jd_normalize.py). Refuses a folder that was never
             created. Deletes its input files once saved, but only those inside
@@ -85,6 +86,31 @@ def _stem_ids(folder, cfg):
 # a missing one means app_folder.py was skipped.
 # ---------------------------------------------------------------------------
 
+# Regex: a line that is only a web address ('www.uniquity.com'); one inside a
+# sentence is part of it and stays.
+_ADDRESS_LINE_RE = re.compile(r'(?:https?://|www\.)\S+', re.IGNORECASE)
+
+
+def _drop_site_labels(text, cfg):
+    """Return text without job-site lines: a label (config job_site_labels) among its first lines of text, or a line that is only a web address.
+
+    A label is dropped only as a whole line within the first
+    job_site_label_lines lines of text, so the same words inside the posting stay.
+    """
+    labels = {label.casefold() for label in cfg['job_site_labels']}
+    lines = text.split('\n')
+    seen, out = 0, []
+    for line in lines:
+        if line.strip():
+            seen += 1
+            if seen <= cfg['job_site_label_lines'] and line.strip().casefold() in labels:
+                continue
+            if _ADDRESS_LINE_RE.fullmatch(line.strip()):
+                continue
+        out.append(line)
+    return '\n'.join(out)
+
+
 def cmd_ingest(args, repo_root, cfg):
     app_folder = _existing_folder(args.folder)
 
@@ -97,8 +123,9 @@ def cmd_ingest(args, repo_root, cfg):
     _util.write(os.path.join(app_folder, cfg['filenames']['jd_raw_file']), raw_text)
     # jd.md starts as the posting unchanged: the user deletes non-posting text
     # first, and the lines they removed are listed against jd_raw.txt before
-    # any layout fix (design_decisions.md jd-form-at-intake-2026-12).
-    jd_text = raw_text
+    # any layout fix (design_decisions.md jd-form-at-intake-2026-12). The one
+    # exception is a job site's own page label near the top, left out here.
+    jd_text = _drop_site_labels(raw_text, cfg)
     # Always prepend the confirmed title and company as an identity header, so
     # every jd.md names its role the same way at the top. A name found somewhere
     # in the JD text does not identify the role, and relabel rewrites these lines.

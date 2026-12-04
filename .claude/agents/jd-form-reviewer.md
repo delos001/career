@@ -31,7 +31,7 @@ L12: <flagged line>  <- flagged
 L13: <line after>
 ```
 
-For a repeated line or block, the item shows every copy, each with one line either side, separated by a `...` line:
+The lines either side are the nearest lines of text; blank lines are not shown. For a repeated line or block, the item shows every copy, each with one line of text either side, separated by a `...` line:
 
 ```
 ## R-002 | repeated lines | L21

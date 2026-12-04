@@ -9,7 +9,7 @@ Keys:
 
 ## SENTENCES
 
-**Unit:** one sentence of the job description, or one part of a sentence that has semicolons; each part between semicolons is its own unit (S-046a, S-046b).
+**Unit:** one sentence of the job description, or one part of a sentence that has semicolons; each part between semicolons is its own unit (S-046a, S-046b). A semicolon inside brackets does not cut.
 
 ## SLOTS
 

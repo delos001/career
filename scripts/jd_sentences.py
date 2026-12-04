@@ -126,6 +126,26 @@ def _sentences(text):
     return out
 
 
+def _split_semicolons(sentence):
+    """Return the sentence cut at each semicolon outside brackets.
+
+    A semicolon inside brackets only separates words within them ('Paid Time
+    Off (Flexible Vacation Policy; Paid Sick ...)', Faro APP-020), so cutting
+    there would leave two half-sentences.
+    """
+    parts, start, depth = [], 0, 0
+    for i, ch in enumerate(sentence):
+        if ch in '([':
+            depth += 1
+        elif ch in ')]':
+            depth = max(0, depth - 1)
+        elif ch == ';' and depth == 0:
+            parts.append(sentence[start:i])
+            start = i + 1
+    parts.append(sentence[start:])
+    return parts
+
+
 def _body_start(lines):
     """Return the index of the first JD line after the identity header.
 
@@ -164,7 +184,7 @@ def units(jd_text):
             if not sentence:
                 continue
             n += 1
-            parts = [p.strip() for p in sentence.split(';') if p.strip()]
+            parts = [p.strip() for p in _split_semicolons(sentence) if p.strip()]
             for k, part in enumerate(parts):
                 out.append({'id': f'S-{n:03d}' + (chr(ord('a') + k) if len(parts) > 1 else ''),
                             'line': index + 1, 'section': section, 'subsection': subsection,

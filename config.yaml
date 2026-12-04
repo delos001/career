@@ -113,6 +113,14 @@ retrieval_calibration:
 # usually ends the sentence it closes.
 sentence_abbreviations: [Dr, Mr, Mrs, Ms, Sr, Jr, Inc, Ltd, Corp, Co, St, Dept, vs]
 
+# A job site's own page labels, not the employer's text (scripts/role_intake_assemble.py
+# ingest). A line that is exactly one of these (case ignored), among the first
+# job_site_label_lines lines of text, is left out of jd.md; jd_raw.txt keeps it
+# and Phase 7 lists it as removed. 'About the job' is LinkedIn's (16 of 26
+# postings, always the 1st or 2nd line of text, after a pasted title).
+job_site_labels: [About the job]
+job_site_label_lines: 3
+
 # Words that mark a requirement optional (scripts/jd_demand.py, which sets
 # Demand). One case-insensitive regex each; a
 # part whose own text carries one gets Demand 'preferred'. 'bonus' only as

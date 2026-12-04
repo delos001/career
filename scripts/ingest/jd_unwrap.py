@@ -11,7 +11,8 @@ punctuation and the line opens in lower case. A continuation opening in upper
 case stays its own line, since it reads the same as a new item; suspect_breaks()
 lists those where the line above ends in a comma or a joining word, for the
 user to rejoin by hand (measured 2026-12-03: 3 of 661 line pairs flagged, 1 a
-real break). A blank line or a marked heading ('## ' / '### ') is never joined.
+real break). A blank line, a marked heading ('## ' / '### ') or a line opening
+with a web address or email is never joined.
 
 Moves line breaks only: before returning, it checks that the text with all
 whitespace removed is unchanged, and refuses otherwise. ingest/jd_normalize.py runs
@@ -43,6 +44,10 @@ import jd_sentences  # noqa: E402
 # closing quote or bracket).
 _LINE_CLOSED_RE = re.compile(r'[.!?]["\')\]]*$')
 
+# Regex: a line opening with a web address or email, which is lower case
+# without continuing anything ('Remote' / 'www.uniquity.com', Uniquity APP-012).
+_ADDRESS_START_RE = re.compile(r'(?:https?://|www\.|[\w.+-]+@[\w-]+\.)', re.IGNORECASE)
+
 
 def _continues(prev, line):
     """True when 'line' continues the sentence 'prev' left open."""
@@ -50,6 +55,7 @@ def _continues(prev, line):
             and jd_sentences.heading_mark(prev.strip()) is None
             and jd_sentences.heading_mark(line.strip()) is None
             and line.strip()[0].islower()
+            and not _ADDRESS_START_RE.match(line.strip())
             and not _LINE_CLOSED_RE.search(prev.strip()))
 
 

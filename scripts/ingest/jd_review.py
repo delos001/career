@@ -4,7 +4,7 @@ jd_review.py - review the possible form problems jd_normalize.py flagged in jd.m
 
 jd_normalize.py before-headings flags what a fixed rule cannot settle: a line
 that may be broken in two, two sentences that may be missing their full stop, a
-repeated line, a semicolon in brackets. The jd-form-reviewer agent gives each
+repeated line, a bracket left open. The jd-form-reviewer agent gives each
 flag a verdict: fix (with an exact edit), dismiss (a false alarm) or ask (only
 the user can tell from the posting). The user approves or rejects each proposed
 fix, or makes their own change; asks go to the user as before; dismissals are
@@ -93,9 +93,9 @@ def _key(step, why, text):
 # Items
 # One block per open flag, for the agent: id, step, the flagged line number,
 # the check's message, the flag's own text, then the flagged line(s) with one
-# line either side. A flag naming two lines ('a / b') shows both. A repeated
-# line or block shows every copy, each with a line either side, so the agent
-# can name the copy to delete.
+# line of text either side (blank lines skipped). A flag naming two lines
+# ('a / b') shows both. A repeated line or block shows every copy, each with a
+# line of text either side, so the agent can name the copy to delete.
 # ---------------------------------------------------------------------------
 
 _ITEM_RE = re.compile(r'^## (R-\d{3}) \| (.+?) \| L(\d+)$')
@@ -108,8 +108,8 @@ def _clip(text, n=220):
 
 
 def _norm(line):
-    """A line as jd_normalize.py compares repeats: marker dropped, spaces collapsed, lower case."""
-    return _squash(jd_normalize._item_text(line.strip())).lower()
+    """A line as jd_normalize.py compares repeats: its words only, lower case."""
+    return jd_normalize.repeat_key(line)
 
 
 def _copies(lines, first, why):
@@ -157,10 +157,15 @@ def items(folder):
         for s, (a, b) in enumerate(spans):
             if s:
                 blocks.append('...')
-            for k in range(max(1, a - 1), min(len(lines), b + 1) + 1):
+            # Context is the nearest line of text either side, not a blank line.
+            before = next((k for k in range(a - 1, 0, -1) if lines[k - 1].strip()), a)
+            after = next((k for k in range(b + 1, len(lines) + 1) if lines[k - 1].strip()), b)
+            for k in [before] * (before < a) + list(range(a, b + 1)) + [after] * (after > b):
                 flagged = a <= k <= b
+                if flagged and not lines[k - 1].strip():
+                    continue
                 blocks.append(f'L{k}: {lines[k - 1] if flagged else _clip(lines[k - 1])}'
-                              + ('  <- flagged' if flagged and lines[k - 1].strip() else ''))
+                              + ('  <- flagged' if flagged else ''))
         blocks.append('')
     for text in unplaced:
         print(f'Warning: a flagged line was not found in jd.md, so it is not reviewed: {text}', file=sys.stderr)

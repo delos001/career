@@ -56,7 +56,7 @@ Ask: "Is this a new role, or are you resuming one?"
 
 ## Phase 5 - Save the JD
 
-- Run `python scripts/role_intake_assemble.py ingest --folder <app_folder> --jd-text-file <Phase 1 JD file> --title "<confirmed title>" --company "<confirmed company>"`, plus `--comms-text-file <Phase 3 comms file>` if there is one. It saves the JD unchanged as `<app_folder>/jd_raw.txt` and copies it to `jd.md`. Never edit `jd_raw.txt`.
+- Run `python scripts/role_intake_assemble.py ingest --folder <app_folder> --jd-text-file <Phase 1 JD file> --title "<confirmed title>" --company "<confirmed company>"`, plus `--comms-text-file <Phase 3 comms file>` if there is one. It saves the JD unchanged as `<app_folder>/jd_raw.txt` and copies it to `jd.md`, leaving out a job site's page label near the top (such as LinkedIn's "About the job") and any line that is only a web address. Never edit `jd_raw.txt`.
 
 ## Phase 6 - Remove what is not the posting
 
@@ -78,15 +78,15 @@ Ask: "Is this a new role, or are you resuming one?"
 
 Definitions:
 
-- Heading: a line that names a section of the posting (`Responsibilities`).
-- Subheading: a line that divides the section above it into parts. A label opening a line (`Performance Measurement and Diagnosis:`) is a subheading only when the text after it is more than one sentence; a label opening a one-sentence line (`Partnerships: Partner with ...`) stays in its line.
+- Heading: a line that names a section of the posting (`Responsibilities`). A section name glued inside a line (`...business needs. What You Will Do In this role, ...`) is a heading too, however much text follows it: whether a line is a heading is a question of form, not of what the section says.
+- Subheading: a line that divides the section above it into parts. A label opening a line (`Performance Measurement and Diagnosis:`) is a subheading only when the text after it is more than one sentence and the line of text above or below does not also open with a label. A label opening a one-sentence line (`Partnerships: Partner with ...`), or one of a run of labeled lines (`Pay: ...` above `Location: ...`), stays in its line, so a list of labeled items is not split.
 - A colon at the end does not by itself make a line a subheading.
 
 Steps:
 
 1. Take the "Likely headings" list that Phase 8 printed. Remove from the list any entry that is not a heading (this changes the list, not `jd.md`). Add to the list any heading it missed, spelled exactly as in the JD.
 2. Where it is unclear whether a line is a heading, or which heading level it belongs to, ask the user, one question at a time.
-3. Find text with no heading of its own that would fall under an unrelated heading (pay, benefits, an equal-opportunity statement). For each, suggest a generic heading (such as `Compensation`) and ask the user, one at a time.
+3. Find text with no heading of its own that would fall under an unrelated heading (pay, benefits, an equal-opportunity statement, a company description after the last part of a section). For each, suggest a generic heading (such as `Compensation`) and ask the user, one at a time.
 4. If the list is now empty (the JD has no headings and none was accepted in step 3), tell the user and go to Phase 10, which then runs with `--no-headings`.
 5. Test the list: run `python scripts/ingest/jd_headings.py <app_folder>/jd.md` with `--heading "<heading>"` for each heading, `--subheading "<subheading>"` for each subheading, and `--add "<heading>" <line>` (or `--add-sub`) for each heading accepted in step 3, `<line>` being the `jd.md` line it goes before. Do not add `--write`.
 6. Fix what the test reports, and read each before/after it prints:

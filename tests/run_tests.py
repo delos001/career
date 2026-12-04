@@ -2602,6 +2602,52 @@ def test_ingest_always_writes_the_identity_header():
         assert _util.read(jd_md) == header + text, f'{name}:\n{_util.read(jd_md)}'
 
 
+def test_ingest_leaves_out_a_job_site_label_near_the_top():
+    """Shipped 2026-12-04: 'About the job' is LinkedIn's page label (16 of 26
+    postings, line 1 to 3), not the employer's text; Phase 6 removed it in 10
+    and left it in 6, where it stayed behind as a sentence. ingest leaves it out
+    of jd.md near the top only; jd_raw.txt keeps it and jd_removed.py lists it.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    raw = 'About the job\n\nAbout Us\nWe make medicines.\n\nAbout the job\n'
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', raw), *JD_IDENT)
+    assert code == 0, out
+    assert _util.read(os.path.join(folder, 'jd_raw.txt')) == raw
+    body = _util.read(os.path.join(folder, 'jd.md')).partition('---\n\n')[2]
+    assert body == '\nAbout Us\nWe make medicines.\n\nAbout the job\n', repr(body)
+    code, out = run(os.path.join('ingest', 'jd_removed.py'), '--folder', folder)
+    assert code == 0, out
+    assert out.splitlines()[1:] == ['  L1: About the job'], out
+
+
+def test_web_address_lines_are_dropped_and_never_joined():
+    """Shipped 2026-12-04: Uniquity APP-012 had 'Remote' above
+    'www.uniquity.com'; the rejoin step read the lower-case address as a
+    sentence's second half and made 'Remote www.uniquity.com'. ingest drops a
+    line that is only a web address (one inside a sentence stays), and the
+    rejoin step never joins a line opening with an address or email.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    raw = 'Remote\nwww.halloway.com\nSee https://halloway.com/jobs for more.\n'
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', raw), *JD_IDENT)
+    assert code == 0, out
+    body = _util.read(os.path.join(folder, 'jd.md')).partition('---\n\n')[2]
+    assert body == 'Remote\nSee https://halloway.com/jobs for more.\n', repr(body)
+    sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
+    import jd_normalize
+    text, _, _ = jd_normalize.run('**Role:** R\n**Company:** C\n\n---\n\n'
+                                  'Remote\nwww.halloway.com\n(856) 395 0125\njo@halloway.com\n\nleads the\nteam.\n',
+                                  'before-headings')
+    assert text.split('---\n\n')[1].split('\n')[:6] == ['Remote', 'www.halloway.com', '(856) 395 0125',
+                                                         'jo@halloway.com', '', 'leads the team.'], text
+
+
 def test_jd_removed_lists_every_deleted_or_shortened_line():
     """Shipped 2026-12-04 (jd-form-at-intake-2026-12): the user deletes
     non-posting text from jd.md, and jd_removed.py lists every jd_raw.txt line
@@ -2686,7 +2732,7 @@ def test_jd_normalize_puts_every_kind_of_layout_problem_into_form():
     flags = {(step, why.split(';')[0].split(':')[0]) for step, _, why in report.flags}
     assert (jd_normalize.REJOIN, 'may be one sentence broken across two lines') in flags, report.flags
     assert (jd_normalize.REPEATS, 'appears 2 times') in flags, report.flags
-    assert (jd_normalize.PUNCTUATION, 'a semicolon inside brackets') in flags, report.flags
+    assert not any('semicolon' in why for _, _, why in report.flags), report.flags
     assert jd_normalize.run(text, 'before-headings')[0] == text, 'a second before-headings run changed the text'
     # Step 9 stand-in: mark the headings the user would confirm.
     lines = text.split('\n')
@@ -2817,6 +2863,48 @@ def test_jd_review_applies_only_approved_fixes_and_never_reviews_twice():
     code, out = run(os.path.join('ingest', 'jd_normalize.py'), 'before-headings', '--jd', jd_md, '--write')
     code, out = run(review, 'items', '--folder', folder)
     assert code == 0 and 'Nothing to review.' in out, out
+
+
+def test_jd_repeated_block_with_one_word_lines_is_one_flag():
+    """Shipped 2026-12-04: a repeated list holding one-word lines ('Self-Awareness')
+    was flagged as several blocks, since a one-word line ended the run (BeOne
+    APP-009, three questions for one repeated list).
+    """
+    sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
+    import jd_normalize
+    block = ['Fosters Teamwork', 'Self-Awareness', 'Acts Inclusively', 'Results-Oriented', 'Embraces Change']
+    text = '**Role:** X\n**Company:** Y\n\n---\n\n' + '\n'.join(['Competencies', ''] + block + ['', 'Again', ''] + block)
+    _, report, _ = jd_normalize.run(text, 'before-headings')
+    repeats = [f for f in report.flags if f[0] == jd_normalize.REPEATS]
+    assert len(repeats) == 1 and 'with the 4 line(s) after it' in repeats[0][2], repeats
+
+
+def test_jd_repeat_differing_only_in_a_look_alike_mark_is_flagged():
+    """Shipped 2026-12-04: repeats were compared character by character, so a
+    paragraph repeated with a non-breaking hyphen ('COVID‑19', Gilead APP-011)
+    was not flagged. Repeats are now compared by their words; jd_review.py
+    finds the copies the same way.
+    """
+    sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
+    import jd_normalize
+    import jd_review
+    one, two = 'We treat COVID-19 and cancer.', 'We treat COVID‑19 and cancer.'
+    text = '**Role:** X\n**Company:** Y\n\n---\n\n' + '\n'.join([one, '', 'Duties', '', two])
+    _, report, _ = jd_normalize.run(text, 'before-headings')
+    repeats = [f for f in report.flags if f[0] == jd_normalize.REPEATS]
+    assert len(repeats) == 1 and 'appears 2 times' in repeats[0][2], report.flags
+    assert jd_review._norm(one) == jd_review._norm(two)
+
+
+def test_jd_units_are_not_cut_at_a_semicolon_inside_brackets():
+    """Shipped 2026-12-04: every semicolon cut a unit, so 'Paid Time Off
+    (Flexible Vacation Policy; Paid Sick ...)' (Faro APP-020) became two
+    half-sentences. A semicolon inside brackets no longer cuts; one outside does.
+    """
+    import jd_sentences
+    texts = [u['text'] for u in jd_sentences.units(
+        '- Paid Time Off (Flexible Vacation Policy; Paid Sick Days)\nLead the team; own the budget.\n')]
+    assert texts == ['Paid Time Off (Flexible Vacation Policy; Paid Sick Days)', 'Lead the team', 'own the budget.'], texts
 
 
 def test_jd_review_applies_fixes_together_and_deletes_a_later_copy():

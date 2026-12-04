@@ -8,6 +8,7 @@ Please open the job description working file [jd.md link] and follow the instruc
 
 Delete anything that is not part of the job posting itself, such as:
 - website menus, buttons and links (Apply, Share, Save job, Sign in)
+- the application site's consent or privacy notices ("By clicking the Apply button, I understand...")
 - other job listings or "similar jobs"
 - cookie notices, page footers, copyright lines
 - recruiter or agency contact details (names, phone numbers, emails)

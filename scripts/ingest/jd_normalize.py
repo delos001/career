@@ -260,11 +260,21 @@ def split_parts(lines, report):
 # mistake, and only the user can tell.
 # ---------------------------------------------------------------------------
 
+def repeat_key(line):
+    """A line as repeats are compared: its words only, lower case.
+
+    Words, not characters, so a copy that differs only in a look-alike mark
+    still matches (Gilead APP-011: 'COVID-19' and 'COVID‑19', a non-breaking
+    hyphen, hid a repeated 449-character paragraph).
+    """
+    return ' '.join(_words(line)).lower()
+
+
 def repeated_lines(lines, report):
     seen, first = Counter(), {}
     for line in lines:
-        if line.strip() and not _is_heading(line):
-            key = re.sub(r'\s+', ' ', _item_text(line.strip())).lower()
+        if line.strip() and not _is_heading(line) and repeat_key(line):
+            key = repeat_key(line)
             seen[key] += 1
             first.setdefault(key, line.strip())
     # A run of repeated lines (a block pasted twice) is one flag, on its first line.
@@ -279,10 +289,12 @@ def repeated_lines(lines, report):
             run.clear()
 
     for line in lines:
-        if not line.strip() or _is_heading(line):
+        if not line.strip() or _is_heading(line) or not repeat_key(line):
             continue
-        key = re.sub(r'\s+', ' ', _item_text(line.strip())).lower()
-        if seen[key] > 1 and len(key.split()) >= 2 and key not in reported:
+        key = repeat_key(line)
+        # A one-word line ('Self-Awareness') does not start a run, but one
+        # repeated inside a run continues it, so a pasted list stays one flag.
+        if seen[key] > 1 and key not in reported and (run or len(_item_text(line.strip()).split()) >= 2):
             reported.add(key)
             run.append((key, line))
         else:
@@ -294,8 +306,8 @@ def repeated_lines(lines, report):
 # ---------------------------------------------------------------------------
 # Fix punctuation
 # Fixed: a doubled mark (',,' '..' but not '...'), ',.' to '.', a space before
-# , ; : . ? ! that ends a clause. Shown: a semicolon inside brackets (it would
-# split the bracket into two units), and brackets left open or closed alone.
+# , ; : . ? ! that ends a clause. Shown: brackets left open or closed alone. A
+# semicolon inside brackets is left alone: jd_sentences.py does not cut there.
 # ---------------------------------------------------------------------------
 
 _PUNCT_FIXES = (
@@ -317,8 +329,6 @@ def fix_punctuation(lines, report):
                 new = pattern.sub(repl, new)
         if new != line:
             report.change(PUNCTUATION, f'punctuation:{line[:90]}\n      -> {new[:90]}')
-        if re.search(r'\([^)]*;[^)]*\)', new):
-            report.flag(PUNCTUATION, new, 'a semicolon inside brackets; change it to a comma if it only separates list words')
         if new.count('(') != new.count(')'):
             report.flag(PUNCTUATION, new, 'a bracket is opened or closed without its partner')
         out.append(new)
