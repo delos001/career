@@ -60,6 +60,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 **Built** (detailed entries below):
 - role-intake
+- jd-clean
 - role-research
 - role-extract
 - role-classify
@@ -96,24 +97,45 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### role-intake
 
-- **Purpose**: Start a new application — read in the JD and any recruiter messages, confirm title and company, create the application folder, save `jd.md` / `comms.md`, have the user delete what is not the posting, put `jd.md` into consistent markdown form with its confirmed headings marked (`jd-form-at-intake-2026-12`), and start the session log. Research is role-research's (split out 2026-11-16, `role-research-split-2026-11`).
+- **Purpose**: Start a new application: read in the JD and any recruiter messages, confirm title, company and slug, create the application folder, start the session log, and save `jd_raw.txt`, `jd.md` and `comms.md`. Cleaning `jd.md` is jd-clean's (split out 2026-12-04); research is role-research's (split out 2026-11-16, `role-research-split-2026-11`).
 - **Status**: Designed
 - **Inputs**:
   - Rules: `rules/global-rules.md`.
-  - Scripts: `scripts/display/introduce.py`, `scripts/paths.py` (resume: finds the folder for an APP-NNN), `scripts/dispatch_prompt.py`, `scripts/ingest/jd_extract.py`, `scripts/ingest/jd_headings.py`, `scripts/ingest/jd_removed.py`, `scripts/ingest/jd_leftover.py`, `scripts/ingest/jd_normalize.py`, `scripts/ingest/jd_review.py`, `scripts/app_folder.py` (which calls `app_id.py` and `company_slug.py`), `scripts/role_intake_assemble.py`, `scripts/role_intake_qc.py`.
-  - Templates: `templates/session_log.md`, `templates/jd_edit_instruction.md` (what the user deletes from `jd.md`).
-  - Agents: `jd-leftover-reviewer` (Phase 7: lists the lines the job site added that the user did not delete, `jd-leftover-review-2026-12`); `jd-form-reviewer` (Phase 8: fix, dismiss or ask for each possible form problem the script flags, `jd-form-review-2026-12`).
-  - User input: job description (paste / file / URL), role communications (optional), a slug only for a new company, deletions from `jd.md`, approval of each fix the reviewer proposes and answers to its questions, JD heading and title/company confirmation.
+  - Scripts: `scripts/display/introduce.py`, `scripts/paths.py` (resume: finds the folder for an APP-NNN), `scripts/ingest/jd_extract.py`, `scripts/company_slug.py` (lookup), `scripts/app_folder.py` (which calls `app_id.py` and `company_slug.py`), `scripts/role_intake_assemble.py`, `scripts/role_intake_qc.py`.
+  - Templates: `templates/session_log.md`.
+  - User input: job description (paste / file / URL), role communications (optional), title, company and slug confirmation.
 - **Outputs**:
-  - Files: in `personal/applications/<SLUG>_APP-NNN_YYYY-MM/`: `jd_raw.txt` (the JD as it arrived, never edited), `jd.md`, `comms.md` (optional), `session_log.md`.
-  - Skills: hands off to role-research.
-  - Side effects: consumes the next APP-NNN; records a new company's slug; appends each proposed fix and the user's answer to `personal/jd-review-log.md`.
+  - Files: in `personal/applications/<SLUG>_APP-NNN_YYYY-MM/`: `jd_raw.txt` (the JD as it arrived, never edited), `jd.md` (its working copy), `comms.md` (optional), `session_log.md`.
+  - Skills: hands off to jd-clean.
+  - Side effects: consumes the next APP-NNN; records a new company's slug.
 - **Triggers**:
   - User invocation: `/role-intake` for a new role; also resumes an interrupted run by APP-NNN.
 - **Update Triggers**:
   - When `rules/global-rules.md` changes.
   - When its scripts change.
-  - When the role-research handoff contract changes.
+  - When the jd-clean handoff contract changes.
+
+#### jd-clean
+
+- **Purpose**: Clean the `jd.md` role-intake saved: the user deletes what is not the posting, the layout is put into consistent markdown form with its confirmed headings marked (`jd-form-at-intake-2026-12`), and the session log's `JD Cleaned Date` is written at the user's approval. A rerun on any application rebuilds `jd.md` from `jd_raw.txt` and reuses or redoes the earlier deletions and headings, at the user's choice (`jd-clean-split-2026-12`).
+- **Status**: Designed
+- **Inputs**:
+  - Rules: `rules/global-rules.md`.
+  - Scripts: `scripts/display/introduce.py`, `scripts/paths.py`, `scripts/dispatch_prompt.py`, `scripts/ingest/jd_rerun.py`, `scripts/ingest/jd_removed.py`, `scripts/ingest/jd_leftover.py`, `scripts/ingest/jd_normalize.py`, `scripts/ingest/jd_review.py`, `scripts/ingest/jd_headings.py`, `scripts/role_intake_assemble.py` (`ingest` for a rebuild, `cleaned`), `scripts/role_intake_qc.py`.
+  - Templates: `templates/jd_edit_instruction.md` (what the user deletes from `jd.md`).
+  - Agents: `jd-leftover-reviewer` (Phase 3: lists the lines the job site added that the user did not delete, `jd-leftover-review-2026-12`); `jd-form-reviewer` (Phase 4: fix, dismiss or ask for each possible form problem the script flags, `jd-form-review-2026-12`).
+  - Files: `jd_raw.txt`, `jd.md`, `session_log.md`.
+  - User input: APP-NNN; deletions from `jd.md`, approval of each fix the reviewer proposes and answers to its questions, JD heading confirmation; on a rerun, reuse or redo for deletions and for headings.
+- **Outputs**:
+  - Files: `jd.md`; the session log's `JD Cleaned Date`.
+  - Skills: hands off to role-research (role-extract on a rerun where research exists).
+  - Side effects: appends each proposed fix and the user's answer to `personal/jd-review-log.md`.
+- **Triggers**:
+  - User invocation: `/jd-clean` after role-intake, or on any application to rebuild `jd.md`; also resumes an interrupted run by APP-NNN.
+- **Update Triggers**:
+  - When `rules/global-rules.md` changes.
+  - When its scripts or agents change.
+  - When the role-research or role-extract handoff contract changes.
 
 #### role-research
 
@@ -127,7 +149,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
   - Files: `jd.md`, `session_log.md`.
   - User input: APP-NNN; approval.
 - **Outputs**: `research.md` (`## Industry`, `## Company`, `## Title`, `## Interview prep`, then one `## Sources` list in citation order); the session log's research-completed date. Hands off to role-extract.
-- **Triggers**: User invocation `/role-research` after role-intake.
+- **Triggers**: User invocation `/role-research` after jd-clean.
 - **Update Triggers**: When the research template or the research agents change; when the role-extract handoff contract changes.
 
 #### role-extract
@@ -343,7 +365,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 ### Roster
 
 **Built** (detailed entries below):
-- jd-form-reviewer, jd-leftover-reviewer (role-intake skill)
+- jd-form-reviewer, jd-leftover-reviewer (jd-clean skill)
 - company-research, title-research, industry-research, qc-role-research (role-research skill family)
 - jd-marker, jd-splitter (role-extract skill family)
 - axis-classifier, qc-role-classify (role-classify skill family)
@@ -392,20 +414,20 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### jd-form-reviewer
 
-- **Purpose**: Give each possible form problem that `jd_normalize.py before-headings` flagged in `jd.md` a verdict: fix (an exact line-break or punctuation edit), dismiss (a false alarm, never shown to the user) or ask (only the user can tell from the posting; the changes the user could choose given as option edits, which `jd_review.py apply` makes), for the role-intake skill (`jd-form-review-2026-12`).
+- **Purpose**: Give each possible form problem that `jd_normalize.py before-headings` flagged in `jd.md` a verdict: fix (an exact line-break or punctuation edit), dismiss (a false alarm, never shown to the user) or ask (only the user can tell from the posting; the changes the user could choose given as option edits, which `jd_review.py apply` makes), for the jd-clean skill (`jd-form-review-2026-12`).
 - **Status**: Built 2026-12-04; measured on the 26 saved JDs plus two planted cases before build (all 3 real problems fixed, 79 false alarms dismissed, no wrong fix, two agents agreeing on 101 of 103).
-- **Inputs**: Skill-passed (by `role-intake` Phase 9): `<scratch>/jd_review_items.md`, written by `jd_review.py items`; each item shows the flagged line with the nearest line of text either side, or every copy of a repeated line or block, each labelled with the nearest likely heading above it. Tools: Read, Write.
+- **Inputs**: Skill-passed (by `jd-clean` Phase 4): `<scratch>/jd_review_items.md`, written by `jd_review.py items`; each item shows the flagged line with the nearest line of text either side, or every copy of a repeated line or block, each labelled with the nearest likely heading above it. Tools: Read, Write.
 - **Outputs**: `<scratch>/jd_review_verdicts.md`, one line per item; `jd_review.py show` checks it and `apply` applies the fixes the user approved.
-- **Triggers**: Invoked by `role-intake` Phase 9.
+- **Triggers**: Invoked by `jd-clean` Phase 4.
 - **Update Triggers**: When the flag kinds in `jd_normalize.py`, the edit forms in `jd_review.py`, or the item format change.
 
 #### jd-leftover-reviewer
 
-- **Purpose**: List each line of `jd.md` the job site added rather than the employer (menus, buttons, site panels and summaries, site labels and fields, other listings, recruiter contact details), so the user can delete what they missed, for the role-intake skill (`jd-leftover-review-2026-12`).
+- **Purpose**: List each line of `jd.md` the job site added rather than the employer (menus, buttons, site panels and summaries, site labels and fields, other listings, recruiter contact details), so the user can delete what they missed, for the jd-clean skill (`jd-leftover-review-2026-12`).
 - **Status**: Built 2026-12-04; measured on 11 unedited ads from LinkedIn, Indeed, Ladders, a job board and a company careers page before build.
-- **Inputs**: Skill-passed (by `role-intake` Phase 8): `<app_folder>/jd.md`. Tools: Read, Write.
+- **Inputs**: Skill-passed (by `jd-clean` Phase 3): `<app_folder>/jd.md`. Tools: Read, Write.
 - **Outputs**: `<scratch>/jd_leftover.md`, one `L<n> | <reason>` line per line to delete, or `none`; `jd_leftover.py show` checks it and `delete` removes the lines the user chose.
-- **Triggers**: Invoked by `role-intake` Phase 8, after the user's deletions are checked.
+- **Triggers**: Invoked by `jd-clean` Phase 3, after the user's deletions are checked.
 - **Update Triggers**: When `templates/jd_edit_instruction.md`'s list of what to delete changes.
 
 #### jd-marker
@@ -455,7 +477,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### scripts/role_research_qc.py
 
-- **Purpose**: Deterministic QC for role-research's hand-off (I1, I2, I3): research file structure and block subsections (with URL presence in Sources, and `[i1]` / `[c1]` / `[t1]` citation markers resolving one-to-one to Sources entries), session log metadata (with date form and pending-marker detection outside role-classify's sections), and cross-file field equality (company / role / APP-NNN). Holds the parsing helpers `role_classify_qc.py`, `role_classify_assemble.py`, `role_research_assemble.py` and `dispatch_prompt.py` import. Named `role_intake_qc.py` until 2026-11-16.
+- **Purpose**: Deterministic QC for role-research's hand-off (I1, I2, I3): research file structure and block subsections (with URL presence in Sources, and `[i1]` / `[c1]` / `[t1]` citation markers resolving one-to-one to Sources entries), session log metadata (with date form and pending-marker detection outside role-classify's sections, so a pending intake date fails), and cross-file field equality (company / role / APP-NNN). Holds the parsing helpers `role_classify_qc.py`, `role_classify_assemble.py`, `role_research_assemble.py` and `dispatch_prompt.py` import. Named `role_intake_qc.py` until 2026-11-16.
 - **Status**: Designed
 - **Inputs**: Args (`check --folder <app_folder>`). Config: `config.yaml` (filenames) via `scripts/_config.py`. Filesystem: research.md and session_log.md in the folder.
 - **Outputs**: Per-check `PASS`/`FAIL` lines and a `RESULT` line to stdout; exit 0 when all pass, 1 otherwise.
@@ -473,11 +495,11 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### scripts/role_intake_qc.py
 
-- **Purpose**: Deterministic QC for role-intake's hand-off (S1 to S5): folder name form, `jd.md` opening with its Role, Company and `---` header and having a body, `jd_raw.txt` present and non-empty, `comms.md` present exactly when the session log names a comms source, session log fields filled (only the research date, level, industry and axes may be pending), and the log's APP-NNN matching the folder. Imports parsing helpers from `role_research_qc.py`. (The name previously belonged to what is now `role_research_qc.py`.)
+- **Purpose**: Deterministic QC for role-intake's hand-off (S1 to S5): folder name form, `jd.md` opening with its Role, Company and `---` header and having a body, `jd_raw.txt` present and non-empty, `comms.md` present exactly when the session log names a comms source, session log fields filled (only the JD cleaned and research dates, level, industry and axes may be pending), and the log's APP-NNN matching the folder. Imports parsing helpers from `role_research_qc.py`. (The name previously belonged to what is now `role_research_qc.py`.)
 - **Status**: Designed
 - **Inputs**: Args (`check --folder <app_folder>`). Config via `scripts/_config.py`.
 - **Outputs**: Per-check `PASS`/`FAIL` lines and a `RESULT` line; exit 0 when all pass, 1 otherwise.
-- **Triggers**: Invoked by `role-intake` Phase 12, before the user reviews the files.
+- **Triggers**: Invoked by `role-intake` Phase 7 and `jd-clean` Phase 7, before the user reviews the files.
 - **Update Triggers**: When `templates/session_log.md` or the application folder naming changes.
 
 #### scripts/role_research_assemble.py
@@ -605,11 +627,12 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 **Built** (detailed entries below unless noted):
 - `scripts/ingest/jd_extract.py`, `scripts/app_id.py`, `scripts/app_folder.py`, `scripts/display/introduce.py`, `scripts/role_intake_assemble.py`
-- `scripts/ingest/jd_headings.py` (puts named JD section headings on their own lines, marked `## `, and subheadings marked `### ` (`--subheading`), moving line breaks and adding marks only, except `--add`/`--add-sub`, which insert a heading the posting lacks as `## [added] <heading>` and are refused once role-research has written `research.md`; `--unmark` takes the mark off a line wrongly made a heading, in place, and deletes an added one (refused like `--add` once research has run); refuses a missing or repeated heading; role-intake Phase 10 runs it on `jd.md` once the user confirms the heading list; roster entry only)
-- `scripts/ingest/jd_removed.py` (lists every `jd_raw.txt` line no longer in `jd.md` after the user's deletions; `--restore` puts the lines the user wants back in place, an edited (shortened or reworded) line in full where it stands, a deleted one after the line that preceded it in `jd_raw.txt`, and records each in the scratch restored file; role-intake Phase 8; roster entry only)
-- `scripts/ingest/jd_leftover.py` (role-intake Phase 8: `show` checks the `jd-leftover-reviewer` agent's list and prints each line with its reason, leaving out lines the user put back, and saves what it showed (run again on resume, it lists only the saved lines still in `jd.md`); `delete` removes the lines the user chose, finding each by its shown text and refusing any line not shown or changed since; roster entry only)
-- `scripts/ingest/jd_normalize.py` (named `jd_form.py` until 2026-12-04; puts `jd.md` into consistent markdown form by fixed rules, words unchanged: `before-headings` cleans characters, rejoins a sentence hard-wrapped across lines when the next line opens in lower case (merged from `jd_unwrap.py` 2026-12-04), splits lines holding several parts, fixes obvious punctuation, flags what a rule cannot settle (repeated lines, possible broken lines, missing full stops, heading-like lines on adjacent lines) to `<scratch>/jd_flags.tsv`, and lists likely headings (role-intake Phase 9); `after-headings` marks list items, sets blank lines and checks the result, requiring a marked heading unless `--no-headings` (Phase 11); roster entry only)
-- `scripts/ingest/jd_review.py` (role-intake Phase 9: `items` writes the open flags for the `jd-form-reviewer` agent; `show` checks its verdicts and prints the proposed fixes and the questions with their options; `apply` applies the fixes the user approved and the options they chose (`--choose <id>:<letter>`) with the words unchanged, records answered flags so a re-run skips them, and logs each fix and answer to `personal/jd-review-log.md`; roster entry only)
+- `scripts/ingest/jd_headings.py` (puts named JD section headings on their own lines, marked `## `, and subheadings marked `### ` (`--subheading`), moving line breaks and adding marks only, except `--add`/`--add-sub`, which insert a heading the posting lacks as `## [added] <heading>` and are refused once role-research has written `research.md` unless a jd-clean rerun is rebuilding `jd.md` (its JD cleaned date pending); `--unmark` takes the mark off a line wrongly made a heading, in place, and deletes an added one (refused like `--add` once research has run); refuses a missing or repeated heading; jd-clean Phase 5 runs it on `jd.md` once the user confirms the heading list; roster entry only)
+- `scripts/ingest/jd_removed.py` (lists every `jd_raw.txt` line no longer in `jd.md` after the user's deletions; `--restore` puts the lines the user wants back in place, an edited (shortened or reworded) line in full where it stands, a deleted one after the line that preceded it in `jd_raw.txt`, and records each in the scratch restored file; jd-clean Phase 3; roster entry only)
+- `scripts/ingest/jd_leftover.py` (jd-clean Phase 3: `show` checks the `jd-leftover-reviewer` agent's list and prints each line with its reason, leaving out lines the user put back, and saves what it showed (run again on resume, it lists only the saved lines still in `jd.md`); `delete` removes the lines the user chose, finding each by its shown text and refusing any line not shown or changed since; roster entry only)
+- `scripts/ingest/jd_normalize.py` (named `jd_form.py` until 2026-12-04; puts `jd.md` into consistent markdown form by fixed rules, words unchanged: `before-headings` cleans characters, rejoins a sentence hard-wrapped across lines when the next line opens in lower case (merged from `jd_unwrap.py` 2026-12-04), splits lines holding several parts, fixes obvious punctuation, flags what a rule cannot settle (repeated lines, possible broken lines, missing full stops, heading-like lines on adjacent lines) to `<scratch>/jd_flags.tsv`, and lists likely headings (jd-clean Phase 4); `after-headings` marks list items, sets blank lines and checks the result, requiring a marked heading unless `--no-headings` (Phase 6); roster entry only)
+- `scripts/ingest/jd_review.py` (jd-clean Phase 4: `items` writes the open flags for the `jd-form-reviewer` agent; `show` checks its verdicts and prints the proposed fixes and the questions with their options; `apply` applies the fixes the user approved and the options they chose (`--choose <id>:<letter>`) with the words unchanged, records answered flags so a re-run skips them, and logs each fix and answer to `personal/jd-review-log.md`; roster entry only)
+- `scripts/ingest/jd_rerun.py` (jd-clean rerun: `save` keeps the cleaned `jd.md` in scratch before the rebuild, refused while a rerun is under way; `deletions` deletes the `jd_raw.txt` lines the saved copy left out, matched by words since the layout steps changed lines; `headings` marks the saved copy's headings and adds its added ones, placing each only when it is unambiguous and listing the rest for the user; roster entry only)
 - `scripts/jd_bar.py` (imported module: sets each JD part's Bar, exposure, working or blank, by rule from the `bar_*_words` lists in `config.yaml`; no caller since 2026-12-01; kept for the next split's parts; roster entry only)
 - `scripts/jd_demand.py` (imported module: sets each JD part's Demand by rule from the word lists `requirement_optional_words` and `requirement_preferred_headings` in `config.yaml`; no caller since 2026-12-01; kept for the next split's parts; roster entry only)
 - `scripts/jd_sentences.py` (role-extract Phase 1: breaks `jd.md` into numbered units, one per sentence or semicolon part (not at a semicolon inside brackets), under their headings (only lines marked `## ` or `### ` by `jd_headings.py`, at the marked level), each with its `jd.md` line; writes `<scratch>/jd_sentences.md` as an outline, one `- <Unit ID> (L<line>) <text>` line per unit, marked units in an appendix when `jd_marks.py apply` rewrites it; roster entry only)
@@ -628,7 +651,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - `tests/run_tests.py` (invariant checks for the profile-update machinery; drives the real CLIs against a throwaway copy of the `tests/fixture/` corpus. Redirection is `CAREER_FIXTURE`, read by `scripts/_config.py`, which rebases every personal-rooted path onto the named folder. The runner refuses to start unless the resolved profile path is inside `tests/`. See `tests/README.md` and `test-corpus-and-invariant-checks-2026-08-26`.)
 - `scripts/gap_verdicts.py` (gap-analysis Phase 3: checks the gap-detector's quotes and absence claims, derives each verdict; roster entry only)
 - `scripts/axis_dispatch.py` (all five axis builders: writes sibling Adjacency slices and prints the research, reconciler, and QC dispatch prompts; roster entry only)
-- `scripts/dispatch_prompt.py` (role-intake (before the session log exists), role-research, role-extract, role-classify, cv-targeted, gap-analysis, and both prep skills: prints a subagent's complete dispatch prompt from the application folder; roster entry only)
+- `scripts/dispatch_prompt.py` (jd-clean, role-research, role-extract, role-classify, cv-targeted, gap-analysis, and both prep skills: prints a subagent's complete dispatch prompt from the application folder; roster entry only)
 - `scripts/cv_to_docx.py` (cv-render skill: renders cv_content.md to a formatted .docx; refuses to overwrite a .docx changed since its last render)
 - `scripts/cv_measure.py` (cv-targeted Phase 4: renders a throwaway .docx with `cv_to_docx.build_cv` and asks Word, via pywin32 in a private hidden instance, for the page count and the lines past the level's ceiling; JSON result, with `trim_candidates` when over; `measured: false` when Word is unavailable, and nothing is cut; roster entry only)
 - `scripts/prep_qc.py` (preparation-screen skill: deterministic QC; detailed entry below)
@@ -693,11 +716,11 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### scripts/role_intake_assemble.py
 
-- **Purpose**: Write role-intake's artifacts deterministically rather than by hand. Writes into the folder `app_folder.py` created. Subcommands: `ingest` (Phase 6; `--folder`, `--title`, `--company`; saves the JD text unchanged as `jd_raw.txt` and copies it to `jd.md` unchanged but for a job site's page label near the top (config `job_site_labels`) and any line that is only a web address, plus `comms.md` from `--comms FILE SOURCE` pairs (one per message, each opened by a `Source:` line; without `--jd-text-file` only `comms.md` is written), `jd.md` always headed by `**Role:**` and `**Company:**` lines, refuses a folder never created, clears the scratch review files a previous `jd.md` left, then deletes its input files if they sit in `temp/`), `init` (Phase 5, before `ingest`; `--folder`; reads the APP-NNN and month from the folder name; `--replace` rewrites the log, refused once research or a later section exists), `relabel` (a title, company or slug corrected in role-intake or role-research: rewrites the labels in place, keeps the APP-NNN, renames the folder on a slug change, skips `jd.md` when it is not yet saved, refuses a folder later skills have written to; a slug change for a recorded company replaces its registry slug and is refused while another application uses the old one). `ingest` and `init` write whole files. The template and section helpers it uses (`skeleton`, `fill`, `replace_section`) live in `scripts/_util.py`, shared with the other assemble scripts.
+- **Purpose**: Write role-intake's artifacts deterministically rather than by hand. Writes into the folder `app_folder.py` created. Subcommands: `ingest` (Phase 6; `--folder`, `--title`, `--company`; saves the JD text unchanged as `jd_raw.txt` and copies it to `jd.md` unchanged but for a job site's page label near the top (config `job_site_labels`) and any line that is only a web address, plus `comms.md` from `--comms FILE SOURCE` pairs (one per message, each opened by a `Source:` line; without `--jd-text-file` only `comms.md` is written), `jd.md` always headed by `**Role:**` and `**Company:**` lines, refuses a folder never created, clears the scratch review files a previous `jd.md` left and sets the JD cleaned date back to pending, then deletes its input files if they sit in `temp/`), `init` (Phase 5, before `ingest`; `--folder`; reads the APP-NNN and month from the folder name; `--replace` rewrites the log, refused once research or a later section exists), `cleaned` (end of jd-clean; writes the session log's `JD Cleaned Date` at the user's approval, adding the line to an older log; role-research waits for it), `relabel` (a title, company or slug corrected in role-intake or role-research: rewrites the labels in place, keeps the APP-NNN, renames the folder on a slug change, skips `jd.md` when it is not yet saved, refuses a folder later skills have written to; a slug change for a recorded company replaces its registry slug and is refused while another application uses the old one). `ingest` and `init` write whole files. The template and section helpers it uses (`skeleton`, `fill`, `replace_section`) live in `scripts/_util.py`, shared with the other assemble scripts.
 - **Status**: Designed
 - **Inputs**: Skill-passed args (company, title, dates, sources, paths) and the Phase 1 text files. Config: `config.yaml` (paths, filenames, naming patterns) via `scripts/_config.py`. Templates: `session_log.md` (read as the structure source).
 - **Outputs**: inside the application folder, `jd_raw.txt`, `jd.md`, `comms.md` and `session_log.md`. Paths echoed to stdout.
-- **Triggers**: Invoked by `role-intake` Phases 5 and 6, and `relabel` in *Fixes* and by `role-research`.
+- **Triggers**: Invoked by `role-intake` Phases 5 and 6, `jd-clean` Phases 1 (`ingest`) and 7 (`cleaned`), and `relabel` in *Fixes* and by `role-research`.
 - **Update Triggers**: When `templates/session_log.md` changes shape; when the role-intake phase structure changes.
 
 #### scripts/session_log.py

@@ -30,7 +30,8 @@ Checks:
       facts. No pending markers outside role-classify's sections.
   I2  Session log completeness: every Metadata field line present, the
       required ones non-empty, dates well-formed (Research Completed Date may
-      be pending until the user approves). No other pending markers outside
+      be pending until the user approves; JD Cleaned Date, absent in
+      logs older than 2026-12-04, may not). No other pending markers outside
       role-classify's sections.
   I3  Cross-file consistency: company, role, and APP-NNN match between the
       two files.
@@ -82,7 +83,7 @@ METADATA_REQUIRED = ['APP-NNN', 'Company', 'Role',
 METADATA_OPTIONAL = ['Comms file', 'Comms source', 'Role Level', 'Industry']
 
 # Metadata date fields that must be YYYY-MM-DD.
-DATE_FIELDS = ['Session Start Date', 'Research Completed Date']
+DATE_FIELDS = ['Session Start Date', 'JD Cleaned Date', 'Research Completed Date']
 
 # The research-completed date stays pending until the user approves the
 # research (2026-11-19), and these checks run before approval, so it may be

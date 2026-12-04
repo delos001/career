@@ -36,7 +36,7 @@ filenames:
   jd_marks_file: jd_marks.md                   # in <app-folder>/scratch/; scripts/jd_marks.py prefill lists every unit, the jd-marker agent fills each Answer, jd_marks.py apply reads it
   jd_split_file: jd_split.md                   # in <app-folder>/scratch/; the jd-splitter agent writes each kept unit as single statements, scripts/jd_split_check.py checks them
   jd_split_review_file: jd_split_review.md     # in <app-folder>/scratch/; scripts/jd_split_review.py pairs each kept unit with its split block, for a person to read
-  jd_normalize_report_file: jd_normalize_report.md  # in <app-folder>/scratch/; scripts/ingest/jd_normalize.py --write saves its last report there; role-intake's resume check reads its presence
+  jd_normalize_report_file: jd_normalize_report.md  # in <app-folder>/scratch/; scripts/ingest/jd_normalize.py --write saves its last report there; jd-clean's resume check reads its presence
   jd_leftover_file: jd_leftover.md             # in <app-folder>/scratch/; the jd-leftover-reviewer agent lists the jd.md lines it thinks the job site added, for scripts/ingest/jd_leftover.py
   jd_restored_file: jd_restored.txt            # in <app-folder>/scratch/; scripts/ingest/jd_removed.py --restore adds each line the user put back, so jd_leftover.py show never offers it for deletion
   jd_leftover_shown_file: jd_leftover_shown.tsv  # in <app-folder>/scratch/; jd_leftover.py show saves each listed line's number and text, so delete finds the line even if jd.md changed
@@ -44,7 +44,8 @@ filenames:
   jd_review_items_file: jd_review_items.md     # in <app-folder>/scratch/; jd_review.py items writes the flags not yet answered, with the lines around each, for the jd-form-reviewer agent
   jd_review_verdicts_file: jd_review_verdicts.md  # in <app-folder>/scratch/; the jd-form-reviewer agent writes fix, dismiss or ask for each item
   jd_review_answered_file: jd_review_answered.tsv # in <app-folder>/scratch/; jd_review.py apply records each answered flag, so a re-run does not review it again
-  jd_review_log_file: jd-review-log.md         # at the personal/ root; every fix the reviewer proposed and the user's answer, across applications; counts toward dropping the approval step
+  jd_before_rerun_file: jd_before_rerun.md      # in <app-folder>/scratch/; scripts/ingest/jd_rerun.py save keeps the cleaned jd.md here before a jd-clean rerun rebuilds it, and replays its deletions and headings from it
+  jd_review_log_file: jd-review-log.md        # at the personal/ root; every fix the reviewer proposed and the user's answer, across applications; counts toward dropping the approval step
   build_issues_log: build_issues.md            # in the design/ folder; appended to on provisional builds
   retrieval_manifest: retrieval.md             # written into each application folder by the retrieval skill
   gap_analysis_file: gap_analysis.md           # written into each application folder by the gap-analysis skill

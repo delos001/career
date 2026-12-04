@@ -4,30 +4,40 @@
 role-intake: |
   # role-intake - start a new application
 
-  The process takes in the job description and any role-related communications, creates the application's folder and the session log.
+  The process takes in the job description and any role-related communications, creates the application's folder and the session log, and saves the job description for cleaning.
 
   Have ready: the job description, and any recruiter / hiring-manager messages.
-  Keep the original job posting open until you approve the saved files at the end: you will compare against it when deleting text, checking the layout and confirming the headings.
 
   Steps:
-    1. Read in the job description - paste it, or give a .txt / .docx / .pdf path or a URL.
+    1. Give the job description and any recruiter or hiring-manager messages - paste them, or give a .txt / .docx / .pdf path or a URL. To resume an application, give its APP-NNN instead.
     2. Confirm the role title and company.
-    3. Add any recruiter or hiring-manager messages.
-    4. Create the application folder.
-    5. The job description and any communications are saved and a working file of the job description is created.
-    6. You open the working copy and delete anything that is not part of the job posting, such as website menus, other job listings or page footers.
-    7. You are shown each deleted line that looks needed, one at a time, and the rest in one list, and can put back any that should stay; then any lines that still look like they came from the website, to delete or keep.
-    8. The layout is tidied by fixed rules; you check anything the rules can't decide.
-    9. You confirm the headings, which are then formatted.
-   10. The session log is created.
-   11. Final approval is requested.
+    3. The application folder and the session log are created.
+    4. The job description and any messages are saved and a working copy of the job description is created.
+    5. You raise anything else to address, or approve moving on to cleaning the job description.
+
+  Next: jd-clean cleans the working copy of the job description.
+
+jd-clean: |
+  # jd-clean - clean the job description
+
+  The working copy of the job description is cleaned so later steps read only the posting, in a regular layout, under its own headings. Run again on any application to rebuild it from the original text.
+
+  Have ready: the APP-NNN. Keep the original job posting open until the headings are confirmed: you will compare against it when deleting text, checking the layout and confirming the headings.
+
+  Steps:
+    1. On a rerun, the working copy is rebuilt from the original text, and you choose whether to reuse your earlier deletions and headings or make them again.
+    2. You open the working copy and delete anything that is not part of the job posting, such as website menus, other job listings or page footers.
+    3. You are shown each deleted line that looks needed, one at a time, and the rest in one list, and can put back any that should stay; then any lines that still look like they came from the website, to delete or keep.
+    4. The layout is tidied by fixed rules; you check anything the rules can't decide.
+    5. You confirm the headings, which are then formatted.
+    6. You raise anything else to address, or approve moving on.
 
   Next: role-research researches the industry, company and title.
 
 role-research: |
   # role-research - research the industry, company and title
 
-  Runs after role-intake, from the application folder, so a fresh session works.
+  Runs after jd-clean, from the application folder, so a fresh session works.
 
   Steps:
     1. Research the industry, the company and the title - scoped to what later
@@ -37,7 +47,7 @@ role-research: |
 
   Next: role-extract pulls out the job's requirements and ranks its needs.
 
-  Have ready: the APP-NNN of a role that has finished role-intake.
+  Have ready: the APP-NNN of a role whose job description jd-clean has finished.
 
 role-extract: |
   # role-extract - extract the requirements and rank the needs

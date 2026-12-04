@@ -2022,6 +2022,30 @@ def test_role_intake_checks_its_own_handoff():
     assert code != 0 and 'APP-999' in out, f'a mismatched APP-NNN passed:\n{out}'
     _util.write(log_path, log)
 
+    # role-research waits for jd-clean to finish (2026-12-04): the session log
+    # exists from role-intake Phase 5, before jd.md is cleaned, so its
+    # existence does not mean jd.md is ready. The date stays pending until
+    # the user approves moving on.
+    import role_research_qc as riq
+    def research_log_check():
+        findings = []
+        text = _util.read(log_path)
+        riq.check_session_log(text, riq._metadata_fields(text), findings)
+        return findings[0][2]
+    assert '- JD Cleaned Date: _(pending)_' in log, 'init did not leave the JD cleaned date pending'
+    assert 'pending' in research_log_check(), 'role-research accepted a pending JD cleaned date'
+    code, out = run('role_intake_assemble.py', 'cleaned', '--folder', folder, '--date', '2026-02-04')
+    assert code == 0, out
+    assert '- JD Cleaned Date: 2026-02-04' in _util.read(log_path), out
+    assert 'pending' not in research_log_check(), 'role-research refused a dated JD'
+    code, out = run('role_intake_qc.py', 'check', '--folder', folder)
+    assert code == 0, f'a dated JD failed its check:\n{out}'
+    # A log from before 2026-12-04 has no such line; writing the date adds it.
+    _util.write(log_path, re.sub(r'(?m)^- JD Cleaned Date:.*\n', '', log))
+    code, out = run('role_intake_assemble.py', 'cleaned', '--folder', folder, '--date', '2026-02-04')
+    assert code == 0 and '- Session Start Date: 2026-02-03\n- JD Cleaned Date: 2026-02-04' in _util.read(log_path), out
+    _util.write(log_path, log)
+
     # A wrong session log is rewritten with --replace while role-intake still owns
     # it; once research exists, replacing it would drop later work.
     init = ('role_intake_assemble.py', 'init', '--folder', folder, '--company', 'Halloway Labs',
@@ -2044,28 +2068,91 @@ def test_role_intake_checks_its_own_handoff():
     # GitHub #93 (2026-11-17): the user confirms the JD's headings and they are
     # put on their own lines before ingest writes jd.md, and the intro tells the
     # user to keep the original posting open for that check.
-    skill = _util.read(os.path.join(REPO_ROOT, '.claude', 'skills', 'role-intake', 'SKILL.md'))
-    phases = re.split(r'(?m)^## Phase ', skill)[1:]
-    def phase_of(*needles):
-        hits = [i for i, p in enumerate(phases) if all(n in p for n in needles)]
-        return hits[0] if hits else None
-    # 2026-11-24: reordered to after ingest, so headings are always marked on
-    # jd.md itself. 2026-12-04: the session log starts before ingest, so a run
-    # stopped later keeps its sources on disk; resume reads the step from the
-    # scratch files, not from whether a session log exists.
-    headings = phase_of('jd_headings.py', '--write', 'Reply with corrections or "confirmed"')
-    ingest = phase_of('role_intake_assemble.py ingest')
-    init = phase_of('role_intake_assemble.py init')
-    assert None not in (headings, ingest, init) and init < ingest < headings, \
-        'role-intake does not start the session log before ingest and confirm the JD headings after ingest'
-    # Within the phase, the user confirms before the write ('--write' also
-    # appears earlier, in the dry run's 'without --write').
-    text = phases[headings]
+    def phases_of(skill_name):
+        skill = _util.read(os.path.join(REPO_ROOT, '.claude', 'skills', skill_name, 'SKILL.md'))
+        phases = re.split(r'(?m)^## Phase ', skill)[1:]
+        def phase_of(*needles):
+            hits = [i for i, p in enumerate(phases) if all(n in p for n in needles)]
+            return hits[0] if hits else None
+        return phases, phase_of
+    # 2026-12-04: the session log starts before ingest, so a run stopped later
+    # keeps its sources on disk.
+    _, intake_phase = phases_of('role-intake')
+    ingest = intake_phase('role_intake_assemble.py ingest')
+    init = intake_phase('role_intake_assemble.py init')
+    assert None not in (ingest, init) and init < ingest, 'role-intake does not start the session log before ingest'
+    # 2026-11-24: headings are marked on jd.md itself, after ingest; since
+    # 2026-12-04 in jd-clean. Within the phase, the user confirms before the
+    # write ('--write' also appears earlier, in the dry run's 'without --write').
+    clean_phases, clean_phase = phases_of('jd-clean')
+    headings = clean_phase('jd_headings.py', '--write', 'Reply with corrections or "confirmed"')
+    assert headings is not None, 'jd-clean has no heading confirmation phase'
+    text = clean_phases[headings]
     assert text.index('Reply with corrections') < text.rindex('`--write`'), \
-        'role-intake writes the JD headings before the user confirms them'
+        'jd-clean writes the JD headings before the user confirms them'
     intro = _util.read(os.path.join(SCRIPTS_DIR, 'display', 'introductions.yaml'))
-    intro = intro.split('\nrole-intake: |', 1)[1].split('\nrole-research: |', 1)[0]
+    intro = intro.split('\njd-clean: |', 1)[1].split('\nrole-research: |', 1)[0]
     assert 'keep the original job posting open' in intro.lower(),'the intro does not tell the user to keep the posting open'
+
+
+def test_jd_clean_rerun_replays_deletions_and_headings():
+    """Built 2026-12-04 (jd-clean split): a rerun on a cleaned application
+    rebuilds jd.md from jd_raw.txt, so it shows what the current steps do, and
+    replays the user's earlier deletions and headings when they choose to
+    reuse them. The rebuild sets the JD cleaned date back to pending, so
+    role-research waits, and the heading script may add headings again.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    code, out = run('role_intake_assemble.py', 'init', '--folder', folder, '--company', 'Halloway Labs',
+                    '--role', 'Director, Data Operations', '--start-date', '2026-02-03', '--jd-source', 'pasted')
+    assert code == 0, out
+    raw = ('Apply now\nDuties & Responsibilities\nRuns the data office.\nOwns the roadmap.\n'
+           'Responsibilities\nLeads the team.\nThe salary range is $1 to $2.\n')
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('rerun_raw.txt', raw), *JD_IDENT)
+    assert code == 0, out
+    # The cleaned jd.md: 'Apply now' deleted, two sentences joined by the layout
+    # step, a heading inside a longer one marked too, and a heading added.
+    head = '**Role:** Director, Data Operations\n**Company:** Halloway Labs\n\n---\n\n'
+    cleaned = (head + '## Duties & Responsibilities\nRuns the data office. Owns the roadmap.\n'
+               '## Responsibilities\nLeads the team.\n## [added] Compensation\nThe salary range is $1 to $2.\n')
+    jd_md = os.path.join(folder, 'jd.md')
+    log_path = os.path.join(folder, 'session_log.md')
+    _util.write(jd_md, cleaned)
+    code, out = run('role_intake_assemble.py', 'cleaned', '--folder', folder, '--date', '2026-02-04')
+    assert code == 0 and '- JD Cleaned Date: 2026-02-04' in _util.read(log_path), out
+    _util.write(os.path.join(folder, 'research.md'), '# Research\n')
+
+    rerun = os.path.join('ingest', 'jd_rerun.py')
+    code, out = run(rerun, 'save', '--folder', folder)
+    assert code == 0, out
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    os.path.join(folder, 'jd_raw.txt'), *JD_IDENT)
+    assert code == 0, out
+    assert '- JD Cleaned Date: _(pending)_' in _util.read(log_path), 'a rebuilt jd.md kept its cleaned date'
+    # A resumed rerun must not save the half-cleaned jd.md over the cleaned one.
+    code, out = run(rerun, 'save', '--folder', folder)
+    assert code != 0 and 'under way' in out, f'a second save ran mid-rerun:\n{out}'
+
+    code, out = run(rerun, 'deletions', '--folder', folder)
+    assert code == 0 and 'Deleted 1 line' in out, out
+    assert 'Apply now' not in _util.read(jd_md), _util.read(jd_md)
+    code, out = run(rerun, 'headings', '--folder', folder)
+    assert code == 0 and 'Placed 3 heading' in out and 'Could not place' not in out, out
+    assert _util.read(jd_md) == (head + '## Duties & Responsibilities\nRuns the data office.\nOwns the roadmap.\n'
+                                 '## Responsibilities\nLeads the team.\n## [added] Compensation\n'
+                                 'The salary range is $1 to $2.\n'), _util.read(jd_md)
+
+    # The heading script adds again while the rebuild is under way, and refuses
+    # once the cleaned date is written and research exists.
+    script = os.path.join('ingest', 'jd_headings.py')
+    code, out = run(script, jd_md, '--add', 'Team', '8')
+    assert code == 0, f'--add was refused during a rerun:\n{out}'
+    run('role_intake_assemble.py', 'cleaned', '--folder', folder, '--date', '2026-02-05')
+    code, out = run(script, jd_md, '--add', 'Team', '8')
+    assert code != 0 and 'refused' in out, f'--add ran on a cleaned jd.md after research:\n{out}'
 
 
 def test_jd_reaches_disk_without_being_retyped():
@@ -3795,7 +3882,7 @@ def test_dispatch_prompts_are_printed_not_composed():
                           ('role-extract', ['jd-marker']),
                           ('role-classify', ['axis-classifier', 'qc-role-classify']),
                           ('cv-targeted', ['<agent>', 'cv-architect']), ('gap-analysis', ['qc-gap-analysis']),
-                          ('role-intake', ['jd-leftover-reviewer', 'jd-form-reviewer'])):
+                          ('jd-clean', ['jd-leftover-reviewer', 'jd-form-reviewer'])):
         text = _util.read(os.path.join(skills, skill, 'SKILL.md'))
         for agent in agents:
             assert f'dispatch_prompt.py {agent}' in text, f'{skill} does not print the {agent} prompt'

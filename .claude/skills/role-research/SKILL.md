@@ -1,6 +1,6 @@
 ---
 name: role-research
-description: Research the industry, company, and the role title for an application that role-intake started, and write the research file. Run after role-intake; role-extract runs next.
+description: Research the industry, company, and the role title for an application that role-intake started, and write the research file. Run after jd-clean; role-extract runs next.
 ---
 
 # role-research - research the industry, company and title
@@ -15,6 +15,7 @@ description: Research the industry, company, and the role title for an applicati
 Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_folder>`. Then check the folder against the cases below, in order, and follow the first one that is true:
 
 - **There is no folder or no session log:** role-intake has not finished for this APP-NNN. Tell the user role intake must be completed first and stop.
+- **`JD Cleaned Date` in the session log is still pending:** the job description is not yet cleaned. Tell the user to run `/jd-clean` first and stop.
 - **`research.md` already exists:** tell the user the research is already written, then go to Phase 3 to re-check it.
 - **All three research blocks are in `<scratch>` (`research_company.md`, `research_role.md`, `research_industry.md`):** tell the user the research finished but was never written up, then go to Phase 2.
 - **Otherwise:** go to Phase 0.

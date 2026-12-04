@@ -3,7 +3,7 @@
 jd_removed.py - list the job description lines the user deleted, and put back
 the ones they choose
 
-role-intake copies jd_raw.txt to jd.md unchanged and the user deletes what is
+role-intake copies jd_raw.txt to jd.md unchanged and, in jd-clean, the user deletes what is
 not part of the posting. This lists every line of jd_raw.txt that is no longer
 in jd.md, so the user can say which were needed. A line the user edited
 (shortened or reworded) counts as removed. Blank lines and jd.md's identity

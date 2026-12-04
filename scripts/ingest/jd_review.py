@@ -135,7 +135,7 @@ def _copies(lines, first, why):
 def _under(lines, first):
     """'Under: ...' for a copy starting at line first: the nearest likely heading above it.
 
-    Headings are not marked until Phase 10, so this is jd_normalize.py's
+    Headings are not marked until jd-clean Phase 5, so this is jd_normalize.py's
     likely-heading guess (whole lines only, not 'Label: text' run-ins).
     """
     start = _body_start(lines)

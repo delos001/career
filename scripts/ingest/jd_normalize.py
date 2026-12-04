@@ -2,12 +2,12 @@
 """
 jd_normalize.py - put a job description into consistent markdown form (named jd_form.py until 2026-12-04)
 
-role-intake runs this on jd.md after the user has deleted the text that is not
+jd-clean runs this on jd.md after the user has deleted the text that is not
 part of the posting (design_decisions.md jd-form-at-intake-2026-12). It fixes
 layout and punctuation by fixed rules, never words, and lists what it changed
 and what it could not decide, for the reviewer agent (ingest/jd_review.py).
 
-Two runs, with role-intake's heading step between them:
+Two runs, with jd-clean's heading step between them:
 
   before-headings   clean characters     (invisible or odd spaces, tabs, extra spaces)
                     rejoin wrapped lines
@@ -676,7 +676,7 @@ def _place(text, step, snippet):
 
 
 def _next_step_sections(report, findings):
-    """The parts of the report a later role-intake step reads: lines not yet in form, likely headings."""
+    """The parts of the report a later jd-clean step reads: lines not yet in form, likely headings."""
     out = []
     if findings:
         out.append('Not yet in form:')

@@ -13,15 +13,18 @@ by hand. One subcommand per write point:
             confirmed title and company, leaving out a job site's page label near the top (config
             job_site_labels) and any line that is only a web address. Layout
             fixes come later, after the user's deletions (ingest/jd_normalize.py).
-            Clears the review files a previous jd.md left in scratch. Without
+            Clears the review files a previous jd.md left in scratch and sets
+            the session log's JD cleaned date back to pending. Without
             --jd-text-file only comms.md is written (a messages fix). Refuses a
             folder that was never created. Deletes its input files once saved,
             but only those inside temp/ (the working files of Phases 1 and 3).
   init      Phase 5 - write the initial session log (metadata filled in, the
-            research date and axis sections marked pending) into the folder,
-            before ingest, so the sources are on disk if the run stops.
-            --replace rewrites it, refused once research or a later section
-            exists.
+            intake and research dates and axis sections marked pending) into
+            the folder, before ingest, so the sources are on disk if the run
+            stops. --replace rewrites it, refused once research or a later
+            section exists.
+  cleaned   End of jd-clean - write the JD cleaned date once the user
+            approves moving on; role-research waits for it.
   relabel   Correction - fix the company and/or title in place, keeping the
             APP-NNN, and rename the folder when the slug changes. Used by
             role-intake and role-research.
@@ -40,6 +43,7 @@ Created   : 2026-05-14
 Project   : career
 Usage     : python scripts/role_intake_assemble.py ingest  --folder ... [--jd-text-file ... --title ... --company ...] [--comms FILE SOURCE ...]
             python scripts/role_intake_assemble.py init     --folder ... --company ... --role ... --start-date ... --jd-source ... [--comms-source ...] [--replace]
+            python scripts/role_intake_assemble.py cleaned  --folder ... --date ...
             python scripts/role_intake_assemble.py relabel  --folder ... [--company ... [--slug ...]] [--role ...]
 Depends   : pyyaml (via _config)
 """
@@ -53,6 +57,8 @@ import _config
 import _util
 import company_slug
 
+# The marker a field carries until the skill that fills it has run.
+PENDING = '_(pending)_'
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -181,6 +187,11 @@ def _save_jd(args, app_folder, cfg):
         stale = os.path.join(scratch, cfg['filenames'][key])
         if os.path.isfile(stale):
             os.remove(stale)
+    # A rebuilt jd.md is not a cleaned one: role-research waits until jd-clean
+    # dates it again. On a first run the session log already reads pending.
+    log_path = os.path.join(app_folder, cfg['filenames']['session_log_file'])
+    if os.path.isfile(log_path):
+        _set_cleaned(log_path, PENDING)
 
 
 # ---------------------------------------------------------------------------
@@ -238,21 +249,59 @@ def cmd_init(args, repo_root, cfg):
         'app_id': app_id_value,
         # Level and industry are decided by the role-classify skill, which
         # writes them; init leaves them pending.
-        'role_level': '_(pending)_',
-        'industry': '_(pending)_',
+        'role_level': PENDING,
+        'industry': PENDING,
         'start_date': args.start_date,
         'jd_file': jd_file_name,
         'jd_source': args.jd_source,
         'comms_file': comms_file_value,
         'comms_source': comms_source_value,
-        # Not known yet: the research step fills the date, role-classify the axes.
-        'research_completed_date': '_(pending)_',
+        # Not known yet: cleaned fills the JD cleaned date (jd-clean),
+        # role-research the research date, role-classify the axes.
+        'jd_cleaned_date': PENDING,
+        'research_completed_date': PENDING,
         'axis_classification': '## Axis Classification\n\n_(pending)_',
         'axis_gaps': '## Axis Gaps\n\n_(pending)_',
     })
     _util.write(session_log, body)
     print(app_folder)
     print(session_log)
+
+
+# ---------------------------------------------------------------------------
+# Subcommand: cleaned  (end of jd-clean)
+# Writes the JD cleaned date once the user approves moving on. role-research
+# refuses to start while it is pending: the session log exists from
+# role-intake Phase 5, before jd.md is cleaned, so its presence alone does not
+# mean jd.md is ready. Rebuilding jd.md (ingest) sets it back to pending.
+# ---------------------------------------------------------------------------
+
+def _set_cleaned(log_path, value):
+    """Write value as the session log's JD cleaned date.
+
+    A log from before 2026-12-04 has no such line; it is added after the
+    Session Start Date line, so a rerun on an older application is gated too.
+    """
+    line = f'- JD Cleaned Date: {value}'
+    text = _util.read(log_path)
+    # Lambda replacement: the value is inserted literally.
+    new, count = re.subn(r'(?m)^- JD Cleaned Date:.*$', lambda _m: line, text, count=1)
+    if not count:
+        new, count = re.subn(r'(?m)^(- Session Start Date:.*)$', lambda m: m.group(1) + '\n' + line, text, count=1)
+    if not count:
+        raise ValueError(f'the session log has no Session Start Date line to place the JD cleaned date after: {log_path}')
+    _util.write(log_path, new)
+
+
+def cmd_cleaned(args, repo_root, cfg):
+    folder = _existing_folder(args.folder)
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', args.date):
+        raise ValueError(f'--date must be YYYY-MM-DD: {args.date}')
+    log_path = os.path.join(folder, cfg['filenames']['session_log_file'])
+    if not os.path.isfile(log_path):
+        raise FileNotFoundError(f'session log not found: {log_path}')
+    _set_cleaned(log_path, args.date)
+    print(log_path)
 
 
 # ---------------------------------------------------------------------------
@@ -422,6 +471,11 @@ def main():
     p_init.add_argument('--replace', action='store_true',
                         help='rewrite an existing session log; refused once research or a later section exists')
     p_init.set_defaults(func=cmd_init)
+
+    p_done = sub.add_parser('cleaned', help='end of jd-clean: write the JD cleaned date once the user approves moving on')
+    p_done.add_argument('--folder', required=True, help='the application folder')
+    p_done.add_argument('--date', required=True, help='YYYY-MM-DD')
+    p_done.set_defaults(func=cmd_cleaned)
 
     p_rel = sub.add_parser('relabel', help='correct company and/or title, keeping the APP-NNN')
     p_rel.add_argument('--folder', required=True, help='the application folder')

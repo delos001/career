@@ -1,6 +1,6 @@
 ---
 name: jd-leftover-reviewer
-description: Reads a job description (jd.md) for the role-intake skill and lists each line the job site added rather than the employer - menus, buttons, panels, other listings, a site's own summary of the ad - and recruiter contact details, so the user can delete what they missed. Writes the list to the output file it is given.
+description: Reads a job description (jd.md) for the jd-clean skill and lists each line the job site added rather than the employer - menus, buttons, panels, other listings, a site's own summary of the ad - and recruiter contact details, so the user can delete what they missed. Writes the list to the output file it is given.
 tools: Read, Write
 ---
 

@@ -33,8 +33,9 @@ heading of its own, such as pay, would otherwise fall under the heading above
 it), as its own line '## [added] <heading>' before the given line. It is the
 one change that adds words, so the tag keeps it visibly not from the posting
 and the word check skips it. It shifts every later line number, so it is
-refused once role-research has written the application's research file:
-the skills from there on cite jd.md lines.
+refused once role-research has written the application's research file (the
+skills from there on cite jd.md lines), unless a jd-clean rerun is rebuilding
+jd.md (the session log's JD cleaned date is pending).
 
 --unmark takes the mark off a line wrongly made a heading, leaving the line in
 place (a line split out of a paragraph is not rejoined); a heading the user
@@ -234,6 +235,13 @@ def unmark_headings(lines, names, start):
     return new_lines, sorted(changes), []
 
 
+def _rebuilding(folder, cfg):
+    """True when the folder's session log reads its JD cleaned date as pending."""
+    log = os.path.join(folder, cfg['filenames']['session_log_file'])
+    return os.path.isfile(log) and bool(
+        re.search(r'(?m)^- JD Cleaned Date: _\(pending\)_\s*$', _util.read(log)))
+
+
 # ---------------------------------------------------------------------------
 # Reporting
 # Each changed line is shown with its original line number, then the lines it
@@ -277,9 +285,11 @@ def main():
                         help='a heading or subheading that appears more than once: use its Nth occurrence; '
                              'repeat for each one (a subheading is also named with --subheading)')
     parser.add_argument('--add', action='append', nargs=2, default=[], metavar=('HEADING', 'LINE'),
-                        help='add a section heading the posting lacks, before line LINE; refused once research.md exists')
+                        help='add a section heading the posting lacks, before line LINE; refused once research.md '
+                             'exists, unless jd.md is being rebuilt')
     parser.add_argument('--add-sub', action='append', nargs=2, default=[], metavar=('HEADING', 'LINE'),
-                        help='add a subheading the posting lacks, before line LINE; refused once research.md exists')
+                        help='add a subheading the posting lacks, before line LINE; refused once research.md '
+                             'exists, unless jd.md is being rebuilt')
     parser.add_argument('--unmark', action='append', default=[], metavar='HEADING',
                         help='take the mark off a line wrongly made a heading (an added heading is deleted, '
                              'refused once research.md exists); repeat for each one')
@@ -337,13 +347,15 @@ def main():
         problems.append('--unmark of an added heading deletes a line, which would shift the --add line '
                         'numbers; run them separately')
     # An added or deleted line shifts every later line number, and the skills
-    # after role-intake cite jd.md lines, so either is refused once the first
-    # of them (role-research) has written its file. role-intake's own
-    # corrections, which can come after its session log, may still add.
+    # after jd-clean cite jd.md lines, so either is refused once the first of
+    # them (role-research) has written its file. A jd.md being rebuilt by a
+    # jd-clean rerun is exempt: the rebuild sets the session log's JD cleaned
+    # date back to pending, and every later step must run again anyway.
     if adds or removes_line:
         _, cfg = _config.load()
-        research = os.path.join(os.path.dirname(os.path.abspath(args.file)), cfg['filenames']['research_file'])
-        if os.path.isfile(research):
+        folder = os.path.dirname(os.path.abspath(args.file))
+        research = os.path.join(folder, cfg['filenames']['research_file'])
+        if os.path.isfile(research) and not _rebuilding(folder, cfg):
             flag = '--add' if adds else '--unmark of an added heading'
             problems.append(f'{flag} refused: {research} exists, so later steps may cite this file\'s line numbers')
     if adds and not problems:

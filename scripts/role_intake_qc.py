@@ -16,8 +16,8 @@ Checks:
       jd_raw.txt exists and is not empty.
   S3  comms.md exists exactly when the session log names a comms source.
   S4  Session log: every metadata field filled and the start date well
-      formed; only the research date, Role Level, Industry and the axis
-      sections may still be pending.
+      formed; only the JD cleaned and research dates, Role Level, Industry
+      and the axis sections may still be pending.
   S5  The session log's APP-NNN matches the folder name.
 
 Output: one `<ID>  PASS|FAIL  <detail>` line per check, then a RESULT line.
@@ -48,7 +48,7 @@ from role_research_qc import _PENDING_RE, _metadata_fields, _outside_classify
 FILLED_FIELDS = ['APP-NNN', 'Company', 'Role', 'Session Start Date', 'JD file', 'JD source']
 
 # Fields filled later: present, but pending is allowed.
-LATER_FIELDS = ['Research Completed Date', 'Role Level', 'Industry']
+LATER_FIELDS = ['JD Cleaned Date', 'Research Completed Date', 'Role Level', 'Industry']
 
 # Regex: jd.md's identity header as ingest writes it.
 _HEADER_RE = re.compile(r'\*\*Role:\*\* .+\n\*\*Company:\*\* .+\n\n---\n')
@@ -111,7 +111,7 @@ def check(folder, cfg):
     start = meta.get('Session Start Date', '')
     if start and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', start):
         problems.append(f'Session Start Date malformed: {start!r}')
-    outside = re.sub(r'(?m)^- Research Completed Date:.*$', '', _outside_classify(log))
+    outside = re.sub(r'(?m)^- (?:JD Cleaned|Research Completed) Date:.*$', '', _outside_classify(log))
     if _PENDING_RE.search(outside):
         problems.append('pending markers outside the fields filled later')
     findings.append(('S4', not problems, '; '.join(problems) or 'session log complete'))

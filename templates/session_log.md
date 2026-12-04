@@ -1,8 +1,8 @@
 # Session Log - template
 
-**Used by:** role-intake (creates); role-research (fills the research date); role-classify (fills the axis fields). Downstream skills append their own sections below role-intake's; each writing skill owns its own sections.
+**Used by:** role-intake (creates); jd-clean (fills the JD cleaned date); role-research (fills the research date); role-classify (fills the axis fields). Downstream skills append their own sections below role-intake's; each writing skill owns its own sections.
 
-One per evaluated job, written to `session_log.md` in the application folder (`python scripts/paths.py app <APP-NNN>`). `scripts/role_intake_assemble.py` renders the skeleton below: tokens in `{{double braces}}` are substituted. The `{{research_completed_date}}`, `{{role_level}}`, `{{industry}}`, and `{{axis_*}}` tokens are set to a pending marker at `init` (role-intake Phase 5). `role_research_assemble.py complete` fills the date when the user approves the research (role-research Phase 4); `role_classify_assemble.py finalize` fills the rest. All other fields are populated at `init`.
+One per evaluated job, written to `session_log.md` in the application folder (`python scripts/paths.py app <APP-NNN>`). `scripts/role_intake_assemble.py` renders the skeleton below: tokens in `{{double braces}}` are substituted. The `{{jd_cleaned_date}}`, `{{research_completed_date}}`, `{{role_level}}`, `{{industry}}`, and `{{axis_*}}` tokens are set to a pending marker at `init` (role-intake Phase 5). `role_intake_assemble.py cleaned` fills the JD cleaned date when the user approves moving on at the end of jd-clean; `role_research_assemble.py complete` fills the research date when the user approves the research (role-research Phase 4); `role_classify_assemble.py finalize` fills the rest. All other fields are populated at `init`.
 
 ## Skeleton
 
@@ -16,6 +16,7 @@ One per evaluated job, written to `session_log.md` in the application folder (`p
 - Role Level: {{role_level}}
 - Industry: {{industry}}
 - Session Start Date: {{start_date}}
+- JD Cleaned Date: {{jd_cleaned_date}}
 - Research Completed Date: {{research_completed_date}}
 - JD file: {{jd_file}}
 - JD source: {{jd_source}}
@@ -70,5 +71,5 @@ The session log is the ONE home for an interview's scheduling metadata. Each fac
 - **{{industry}}** - the Industry-axis value. NOT inferred at JD read-in; `_(pending)_` at `init`, filled by `finalize` (role-classify Phase 1) from the axis-classifier's Industry result.
 - **{{jd_file}}** / **{{comms_file}}** - filenames within the application folder. `jd.md` always present after role-intake Phase 6; `comms.md` present only when role communications were ingested.
 - **{{jd_source}}** / **{{comms_source}}** - where the text came from: a URL, the original file path, or `"pasted"`. Never the copy in the application folder, which `{{jd_file}}` / `{{comms_file}}` already name; `init` refuses it. `{{comms_source}}` is blank when no comms were ingested.
-- **Dates** - `YYYY-MM-DD`. `{{start_date}}` is set at creation; `{{research_completed_date}}` is `_(pending)_` until the user approves the research.
+- **Dates** - `YYYY-MM-DD`. `{{start_date}}` is set at creation; `{{jd_cleaned_date}}` is `_(pending)_` until the user approves moving on at the end of jd-clean, so role-research does not start on a job description still being cleaned; rebuilding `jd.md` from `jd_raw.txt` sets it back to pending; `{{research_completed_date}}` is `_(pending)_` until the user approves the research.
 - **{{axis_classification}}** / **{{axis_gaps}}** - `_(pending)_` markers at `init`; replaced at `finalize` with the `axis-classifier` subagent's output, which carries the `## Axis Classification` and `## Axis Gaps` headings and the per-axis lines.
