@@ -394,7 +394,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 - **Purpose**: Give each possible form problem that `jd_normalize.py before-headings` flagged in `jd.md` a verdict: fix (an exact line-break or punctuation edit), dismiss (a false alarm, never shown to the user) or ask (only the user can tell from the posting), for the role-intake skill (`jd-form-review-2026-12`).
 - **Status**: Built 2026-12-04; measured on the 26 saved JDs plus two planted cases before build (all 3 real problems fixed, 79 false alarms dismissed, no wrong fix, two agents agreeing on 101 of 103).
-- **Inputs**: Skill-passed (by `role-intake` Phase 8): `<scratch>/jd_review_items.md`, written by `jd_review.py items`; each item shows the flagged line with one line either side. Tools: Read, Write.
+- **Inputs**: Skill-passed (by `role-intake` Phase 8): `<scratch>/jd_review_items.md`, written by `jd_review.py items`; each item shows the flagged line with one line either side, or every copy of a repeated line or block. Tools: Read, Write.
 - **Outputs**: `<scratch>/jd_review_verdicts.md`, one line per item; `jd_review.py show` checks it and `apply` applies the fixes the user approved.
 - **Triggers**: Invoked by `role-intake` Phase 8.
 - **Update Triggers**: When the flag kinds in `jd_normalize.py`, the edit forms in `jd_review.py`, or the item format change.

@@ -21,8 +21,9 @@ never shown, only recorded (jd-form-review-2026-12).
          print the questions with their current line numbers.
 
 Edits change line breaks and punctuation only. Before writing, apply checks that
-the words of jd.md are unchanged, except a 'delete L<n>' edit, which may only
-remove a line that appears elsewhere in jd.md (an accidental copy).
+the words of jd.md are unchanged, except a 'delete L<n>' or 'delete L<a>-L<b>'
+edit, which may only remove a line or block that appears elsewhere in jd.md
+(an accidental copy).
 
 The approval step stays until the review log holds 20 approved fixes and none
 rejected or replaced; the count is printed so the user can decide then.
@@ -41,6 +42,7 @@ import csv
 import os
 import re
 import sys
+from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -91,14 +93,40 @@ def _key(step, why, text):
 # Items
 # One block per open flag, for the agent: id, step, the flagged line number,
 # the check's message, the flag's own text, then the flagged line(s) with one
-# line either side. A flag naming two lines ('a / b') shows both.
+# line either side. A flag naming two lines ('a / b') shows both. A repeated
+# line or block shows every copy, each with a line either side, so the agent
+# can name the copy to delete.
 # ---------------------------------------------------------------------------
 
 _ITEM_RE = re.compile(r'^## (R-\d{3}) \| (.+?) \| L(\d+)$')
+# jd_normalize.py's repeated-lines message for a block: 'with the <n> line(s) after it'.
+_BLOCK_RE = re.compile(r'with the (\d+) line\(s\) after it')
 
 
 def _clip(text, n=220):
     return text if len(text) <= n else text[:n] + ' [...]'
+
+
+def _norm(line):
+    """A line as jd_normalize.py compares repeats: marker dropped, spaces collapsed, lower case."""
+    return _squash(jd_normalize._item_text(line.strip())).lower()
+
+
+def _copies(lines, first, why):
+    """Return [(first line, last line)] of every copy of the repeated block that starts at line first.
+
+    A block is the flagged line and the non-blank lines after it that the
+    message counts; blank lines between them belong to the copy.
+    """
+    m = _BLOCK_RE.search(why)
+    size = 1 + (int(m.group(1)) if m else 0)
+    nums = [k for k in range(_body_start(lines) + 1, len(lines) + 1) if lines[k - 1].strip()]
+    keys = [_norm(lines[k - 1]) for k in nums]
+    if first not in nums:
+        return []
+    at = nums.index(first)
+    want = keys[at:at + size]
+    return [(nums[i], nums[i + size - 1]) for i in range(len(nums) - size + 1) if keys[i:i + size] == want]
 
 
 def items(folder):
@@ -118,15 +146,21 @@ def items(folder):
             continue
         n += 1
         first = int(row['line'])
-        last = first + (1 if ' / ' in row['text'] else 0)
+        if row['step'] == jd_normalize.REPEATS:
+            spans = _copies(lines, first, row['why']) or [(first, first)]
+        else:
+            spans = [(first, first + (1 if ' / ' in row['text'] else 0))]
         blocks += [f'## R-{n:03d} | {row["step"]} | L{first}',
                    f'Check says: {row["why"]}',
                    f'Flag text: {row["text"]}',
                    'Lines:']
-        for k in range(max(1, first - 1), min(len(lines), last + 1) + 1):
-            flagged = first <= k <= last
-            blocks.append(f'L{k}: {lines[k - 1] if flagged else _clip(lines[k - 1])}'
-                          + ('  <- flagged' if flagged else ''))
+        for s, (a, b) in enumerate(spans):
+            if s:
+                blocks.append('...')
+            for k in range(max(1, a - 1), min(len(lines), b + 1) + 1):
+                flagged = a <= k <= b
+                blocks.append(f'L{k}: {lines[k - 1] if flagged else _clip(lines[k - 1])}'
+                              + ('  <- flagged' if flagged and lines[k - 1].strip() else ''))
         blocks.append('')
     for text in unplaced:
         print(f'Warning: a flagged line was not found in jd.md, so it is not reviewed: {text}', file=sys.stderr)
@@ -169,7 +203,7 @@ _EDIT_RES = (
     ('insert', re.compile(rf'^insert {_MARK} after "(.+)" on L(\d+)$')),
     ('delete-mark', re.compile(rf'^delete {_MARK} after "(.+)" on L(\d+)$')),
     ('replace', re.compile(rf'^replace {_MARK} with {_MARK} after "(.+)" on L(\d+)$')),
-    ('delete-line', re.compile(r'^delete L(\d+)$')),
+    ('delete-line', re.compile(r'^delete L(\d+)(?:-L(\d+))?$')),   # one line, or a block L<a>-L<b>
 )
 
 
@@ -186,6 +220,9 @@ def _edit_lines(kind, g):
     """The jd.md line numbers an edit touches."""
     if kind == 'join':
         return [int(g[0]), int(g[1])]
+    if kind == 'delete-line':
+        a = int(g[0])
+        return list(range(a, int(g[1] or a) + 1))
     return [int(g[-1])]
 
 
@@ -198,6 +235,8 @@ def _apply_edit(lines, kind, g):
     """Return a new list of lines with the edit applied, or raise ValueError saying why it cannot be."""
     lines = list(lines)
     nums = _edit_lines(kind, g)
+    if not nums:
+        raise ValueError(f'L{g[0]}-L{g[1]} runs backwards')
     if any(n < 1 or n > len(lines) for n in nums):
         raise ValueError(f'line {max(nums)} is past the end of jd.md')
     if min(nums) <= _body_start(lines):
@@ -210,11 +249,18 @@ def _apply_edit(lines, kind, g):
         del lines[b - 1]
         return lines
     if kind == 'delete-line':
-        n = nums[0]
-        target = lines[n - 1].strip()
-        if not target or [l.strip() for l in lines].count(target) < 2:
-            raise ValueError(f'L{n} appears only once in jd.md, so it is not an extra copy')
-        del lines[n - 1]
+        # The deleted lines must appear elsewhere in jd.md, in the same order
+        # and compared as the repeat check compares them; blank lines between
+        # them are ignored.
+        a, b = nums[0], nums[-1]
+        where = f'L{a}' if a == b else f'L{a}-L{b}'
+        block = [_norm(l) for l in lines[a - 1:b] if l.strip()]
+        rest = [_norm(l) for l in lines[:a - 1] + lines[b:] if l.strip()]
+        if not block or not lines[a - 1].strip() or not lines[b - 1].strip():
+            raise ValueError(f'{where} does not start and end on a line of text')
+        if not any(rest[i:i + len(block)] == block for i in range(len(rest) - len(block) + 1)):
+            raise ValueError(f'{where} appears only once in jd.md, so it is not an extra copy')
+        del lines[a - 1:b]
         return lines
     n = nums[0]
     line, anchor = lines[n - 1], g[-2]
@@ -233,6 +279,45 @@ def _apply_edit(lines, kind, g):
             raise ValueError(f'"{g[0]}" does not follow "{anchor}" on L{n}')
         lines[n - 1] = head + g[1] + tail[len(g[0]):]
     return lines
+
+
+# Edits that change which line a number names: joins and line deletions.
+_MOVES = ('join', 'delete-line')
+
+
+def _apply_all(lines, edits):
+    """Return lines with every edit [(kind, groups)] applied, or raise ValueError saying why not.
+
+    All line numbers name lines of the original. Mark edits change no line
+    numbers, so they go first; joins and deletions then go from the bottom up,
+    so each one's lines still hold their original numbers. A chain of joins
+    (L5+L6, L6+L7: a title broken over three lines) works that way; two moves
+    on one line in the same role (two joins starting there, or a deleted line
+    another fix also moves) cannot both apply, and are refused. The words must
+    come out unchanged, apart from the lines deleted as copies.
+    """
+    marks = [e for e in edits if e[0] not in _MOVES]
+    moves = [e for e in edits if e[0] in _MOVES]
+    firsts = Counter(int(g[0]) for k, g in moves if k == 'join')
+    seconds = Counter(int(g[1]) for k, g in moves if k == 'join')
+    touched = Counter(n for e in moves for n in _edit_lines(*e))
+    deleted = {n for k, g in moves if k == 'delete-line' for n in _edit_lines(k, g)}
+    clash = sorted({n for n, c in firsts.items() if c > 1} | {n for n, c in seconds.items() if c > 1}
+                   | {n for n in deleted if touched[n] > 1})
+    if clash:
+        raise ValueError(f'two fixes join or delete L{clash[0]}, so they cannot both be applied')
+    out = list(lines)
+    for kind, g in marks:
+        out = _apply_edit(out, kind, g)
+    for kind, g in sorted(moves, key=lambda e: -max(_edit_lines(*e))):
+        out = _apply_edit(out, kind, g)
+    # The deleted lines are dropped by their own position, so a word that also
+    # appears elsewhere in the JD is taken from the deleted copy, not from its
+    # first appearance.
+    expected = jd_normalize._words('\n'.join(l for n, l in enumerate(lines, 1) if n not in deleted))
+    if jd_normalize._words('\n'.join(out)) != expected:
+        raise ValueError('the fixes would change the words of jd.md')
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -285,6 +370,13 @@ def _load_verdicts(p):
             _apply_edit(jd_lines, *parsed)
         except ValueError as e:
             problems.append(f'{rid}: {e}')
+    # Each fix applies on its own; check they also apply together, as the user may approve them all.
+    fixes = [_parse_edit(v[1]) for v in verdicts.values() if v[0] == 'fix']
+    if not problems and fixes:
+        try:
+            _apply_all(jd_lines, fixes)
+        except ValueError as e:
+            problems.append(f'the proposed fixes cannot all be applied together: {e}')
     return its, verdicts, problems
 
 
@@ -313,7 +405,7 @@ def show(folder):
         print('\n'.join('  ' + s for s in _lines_of(lines, nums)))
         print('    after:')
         if kind == 'delete-line':
-            print('      (line deleted)')
+            print('      (deleted)')
         else:
             print(f'      L{nums[0]}: {after[nums[0] - 1]}')
     print(f'Questions ({len(asks)}):')
@@ -326,9 +418,9 @@ def show(folder):
 
 # ---------------------------------------------------------------------------
 # Apply
-# Approved edits are applied from the bottom of jd.md up, so each edit's line
-# numbers still hold. Every item is then recorded as answered, and every fix,
-# with the user's answer, goes to the review log.
+# Approved edits are applied together by _apply_all. Every item is then
+# recorded as answered, and every fix, with the user's answer, goes to the
+# review log.
 # ---------------------------------------------------------------------------
 
 def _tally(log_path):
@@ -358,24 +450,12 @@ def apply(folder, approve, reject, own):
                 print(f'Error: {label}: {" ".join(ids)}', file=sys.stderr)
         return 1
 
-    before = _util.read(p['jd'])
-    lines = before.split('\n')
-    edits = sorted(((_parse_edit(verdicts[r][1]), r) for r in approve),
-                   key=lambda e: -max(_edit_lines(*e[0])))
-    removed = []
-    for (kind, g), rid in edits:
-        if kind == 'delete-line':
-            removed += jd_normalize._words(lines[_edit_lines(kind, g)[0] - 1])
-        lines = _apply_edit(lines, kind, g)
-    after = '\n'.join(lines)
-    # Words unchanged, apart from the words of accidental copies deleted on purpose.
-    expected = jd_normalize._words(before)
-    for w in removed:
-        expected.remove(w)
-    if jd_normalize._words(after) != expected:
-        print('Error: the approved edits would change the words of jd.md; nothing written', file=sys.stderr)
+    try:
+        lines = _apply_all(_util.read(p['jd']).split('\n'), [_parse_edit(verdicts[r][1]) for r in approve])
+    except ValueError as e:
+        print(f'Error: {e}; nothing written', file=sys.stderr)
         return 1
-    _util.write(p['jd'], after)
+    _util.write(p['jd'], '\n'.join(lines))
 
     answered = _read_rows(p['answered'])
     keys = {r['key'] for r in answered}

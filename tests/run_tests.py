@@ -2779,6 +2779,8 @@ def test_jd_review_applies_only_approved_fixes_and_never_reviews_twice():
     assert code == 0 and '4 item(s)' in out, out
     scratch = os.path.join(folder, 'scratch')
     items = _util.read(os.path.join(scratch, 'jd_review_items.md'))
+    # A repeated line shows every copy, so the agent can name the one to delete.
+    assert items.count('Builds dashboards for leaders.  <- flagged') == 2, items
     ids = {}
     for m in re.finditer(r'^## (R-\d{3}) \| (.+?) \| L(\d+)\nCheck says: (.+)$', items, re.M):
         ids[m.group(2) + ('/teaches' if 'teaches' in m.group(4) else '')] = (m.group(1), int(m.group(3)))
@@ -2815,6 +2817,59 @@ def test_jd_review_applies_only_approved_fixes_and_never_reviews_twice():
     code, out = run(os.path.join('ingest', 'jd_normalize.py'), 'before-headings', '--jd', jd_md, '--write')
     code, out = run(review, 'items', '--folder', folder)
     assert code == 0 and 'Nothing to review.' in out, out
+
+
+def test_jd_review_applies_fixes_together_and_deletes_a_later_copy():
+    """Shipped 2026-12-04: deleting the later copy of a repeated line was always
+    refused, since the word check took the deleted words from their first
+    appearance in the JD rather than from the deleted line. Two fixes on one
+    line (a join and a full stop) failed or not depending on the order the user
+    named them, and show checked each fix only on its own.
+    """
+    sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
+    import jd_review
+    head = ['**Role:** X', '**Company:** Y', '', '---', '']
+
+    # The later copy of a repeated line, with its words also earlier in the JD.
+    lines = head + ['Work with the board.', '', 'Lead the team.', '', 'Manage budgets.', '', 'Lead the team.']
+    out = jd_review._apply_all(lines, [jd_review._parse_edit(f'delete L{len(lines)}')])
+    assert out == lines[:-1], out
+
+    # A join and a full stop on the same line, named in either order.
+    lines = head + ['Director, Data', 'Governance Lead teams', 'Other.']
+    a = len(head) + 1
+    edits = [f'join L{a}+L{a + 1}', f'insert "." after "Governance" on L{a + 1}']
+    for order in (edits, edits[::-1]):
+        out = jd_review._apply_all(lines, [jd_review._parse_edit(e) for e in order])
+        assert out[a - 1] == 'Director, Data Governance. Lead teams', out
+
+    # A title broken over three lines: two chained joins.
+    lines = head + ['Vice President,', 'Global Regulatory', 'Affairs', 'Other.']
+    out = jd_review._apply_all(lines, [jd_review._parse_edit(e) for e in (f'join L{a}+L{a + 1}',
+                                                                          f'join L{a + 1}+L{a + 2}')])
+    assert out[a - 1] == 'Vice President, Global Regulatory Affairs', out
+
+    # A block pasted twice is deleted whole; a block with no other copy is refused.
+    lines = head + ['Lead the data team.', 'Manage vendor budgets.', 'Report to the VP.',
+                    'Lead the data team.', '', 'Manage vendor budgets.', 'Report to the VP.', 'Other.']
+    out = jd_review._apply_all(lines, [jd_review._parse_edit(f'delete L{a + 3}-L{a + 6}')])
+    assert out == lines[:a + 2] + ['Other.'], out
+    assert jd_review._copies(lines, a, 'appears 2 times, with the 2 line(s) after it') == [(a, a + 2), (a + 3, a + 6)]
+    try:
+        jd_review._apply_all(lines, [jd_review._parse_edit(f'delete L{a + 5}-L{a + 7}')])
+    except ValueError as e:
+        assert 'not an extra copy' in str(e), e
+    else:
+        raise AssertionError('a block with no other copy was deleted')
+
+    # A deleted line that another fix also joins cannot apply by number.
+    lines = head + ['Lead the team.', 'Lead the team.', 'Other.']
+    try:
+        jd_review._apply_all(lines, [jd_review._parse_edit(e) for e in (f'delete L{a + 1}', f'join L{a}+L{a + 1}')])
+    except ValueError as e:
+        assert 'cannot both be applied' in str(e), e
+    else:
+        raise AssertionError('a deleted line that is also joined was let through')
 
 
 def test_relabel_corrects_company_without_a_new_application():

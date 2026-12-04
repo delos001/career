@@ -28,7 +28,8 @@ blank-line step.
 Every step checks that the words of the JD are unchanged (list markers aside)
 and refuses otherwise. jd.md's identity header (the lines up to '---') is left
 as it is. Without --write nothing is saved; with it, jd.md is rewritten and the
-full list of changes goes to <folder of jd.md>/scratch/jd_normalize_report.md.
+full list of changes goes to the scratch report file (config
+filenames.jd_normalize_report_file).
 
 What a fixed rule cannot settle is flagged, not decided: with --write,
 before-headings also writes every flag (step, jd.md line, why, line text) to
@@ -603,7 +604,8 @@ def main():
     print(text)
     if args.write:
         _util.write(args.jd, new_text)
-        report_path = os.path.join(os.path.dirname(args.jd), 'scratch', 'jd_normalize_report.md')
+        fn = _config.load()[1]['filenames']
+        report_path = os.path.join(os.path.dirname(args.jd), fn['scratch_subdir'], fn['jd_normalize_report_file'])
         _util.write(report_path, f'# jd_normalize {args.stage}\n\n```\n{text}\n```\n')
         if args.stage == 'before-headings':
             write_flags(args.jd, report, new_text)

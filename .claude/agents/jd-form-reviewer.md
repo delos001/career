@@ -31,6 +31,26 @@ L12: <flagged line>  <- flagged
 L13: <line after>
 ```
 
+For a repeated line or block, the item shows every copy, each with one line either side, separated by a `...` line:
+
+```
+## R-002 | repeated lines | L21
+Check says: appears 2 times, with the 2 line(s) after it; delete the extra copies if they are not in the posting
+Flag text: Lead the data team.
+Lines:
+L20: Requirements
+L21: Lead the data team.  <- flagged
+L22: Manage vendor budgets.  <- flagged
+L23: Report to the VP.  <- flagged
+L24: Benefits
+...
+L40: Duties
+L41: Lead the data team.  <- flagged
+L42: Manage vendor budgets.  <- flagged
+L43: Report to the VP.  <- flagged
+L44: Travel up to 20%.
+```
+
 ## Verdicts
 
 Give every item exactly one verdict.
@@ -38,6 +58,7 @@ Give every item exactly one verdict.
 **fix** - The lines as they stand are a form error, and the correction is certain and changes only line breaks or punctuation.
 - Example: L5 `Vice President, Global Regulatory` and L6 `Affairs Strategy`, where L7 describes "the Vice President, Global Regulatory Affairs Strategy". One title broken in two: join.
 - Example: `...manage vendor budgets Lead quarterly business reviews...` in a list of single duties. Two duties with the full stop lost: insert `.` after `budgets`.
+- Example: L11 to L13 are three duties and L14 to L16 repeat them straight after, in the same list. A block pasted twice: `delete L14-L16`.
 - Test: could a careful reader of the original posting doubt the correction? If yes, it is not fix.
 
 **dismiss** - The lines are correct as they are. The flag is a false alarm.
@@ -61,6 +82,7 @@ Line numbers are the `L<n>` numbers shown in the item. A mark is one to three pu
 - `delete "<mark>" after "<exact words just before>" on L<n>`
 - `replace "<mark>" with "<mark>" after "<exact words just before>" on L<n>`
 - `delete L<n>` (only an accidental extra copy of a line)
+- `delete L<a>-L<b>` (only an accidental extra copy of a block; name every line of that copy, from its first line to its last)
 
 ## Output
 
