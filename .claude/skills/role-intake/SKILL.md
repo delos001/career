@@ -36,8 +36,13 @@ Find the folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_fo
 
 ## Phase 2 - Read the JD
 
-- Ask: "Paste the job description, or give a .txt / .docx / .pdf path or a URL." Save it as `<app_folder>/jd_raw.txt`. For a file path or URL, run `python scripts/ingest/jd_extract.py <source> --out <app_folder>/jd_raw.txt`. For pasted text, write the paste to that file unchanged.
-- Run `python scripts/role_intake_assemble.py set --folder <app_folder> --jd-source "<source>"`, the source being the URL, the original file path, or `pasted`.
+- Ask: "Save the job description in the application folder (<link to `<app_folder>`>) and tell me when it is there, or paste it, or give a .txt / .docx / .pdf path or a URL." Saving it in the folder is best: the text is never retyped.
+- Save it as `<app_folder>/jd_raw.txt`:
+  - A file the user saved in the folder as `jd_raw.txt`: it is already saved; leave it as it is.
+  - Any other file, in the folder or elsewhere, or a URL: run `python scripts/ingest/jd_extract.py <source> --out <app_folder>/jd_raw.txt`. A file the user saved in the folder for this is a working copy: delete it once `jd_raw.txt` is written.
+  - Pasted text: write the paste to that file unchanged.
+- The source is the URL or the file path outside the folder. For a file saved in the folder or pasted text, ask: "Where did this job description come from? Give the URL if you have one, or say pasted."
+- Run `python scripts/role_intake_assemble.py set --folder <app_folder> --jd-source "<source>"`.
 - Read the file to work from the text. Never echo the text back to the user.
 
 ## Phase 3 - Confirm title and company

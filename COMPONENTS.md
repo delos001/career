@@ -103,7 +103,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
   - Rules: `rules/global-rules.md`.
   - Scripts: `scripts/display/introduce.py`, `scripts/paths.py` (resume: finds the folder for an APP-NNN), `scripts/ingest/jd_extract.py`, `scripts/company_slug.py` (lookup), `scripts/app_folder.py` (`start`, which calls `app_id.py`), `scripts/role_intake_assemble.py` (`init`, `set`, `relabel`, `ingest`), `scripts/role_intake_qc.py`.
   - Templates: `templates/session_log.md`.
-  - User input: job description (paste / file / URL), role communications (optional), title, company and slug confirmation.
+  - User input: job description (a file saved in the application folder, paste, file path or URL) and where it came from, role communications (optional), title, company and slug confirmation.
 - **Outputs**:
   - Files: in `personal/applications/<SLUG>_APP-NNN_YYYY-MM/`: `jd_raw.txt` (the JD as it arrived, never edited), `jd.md` (its working copy), `comms.md` (optional), `session_log.md`.
   - Skills: hands off to jd-clean.

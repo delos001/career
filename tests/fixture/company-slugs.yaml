@@ -5,5 +5,7 @@
 # asking for a slug, so a repeat application reuses the same slug. Maintained
 # by scripts/company_slug.py; edit through the script rather than by hand.
 
+akt:
+  name: Asahi Kasei Therapeutics
 veeva:
   name: Veeva Systems

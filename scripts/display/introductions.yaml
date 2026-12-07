@@ -13,7 +13,7 @@ role-intake: |
 
   Steps:
     1. The application folder and its session log are created, and you are given its APP-NNN.
-    2. Give the job description - paste it, or give a .txt / .docx / .pdf path or a URL. It is saved in the folder.
+    2. Give the job description - best saved as a file in the application folder, or paste it, or give a .txt / .docx / .pdf path or a URL - and say where it came from.
     3. Confirm the role title and company; the folder is named for the company.
     4. Give any recruiter or hiring-manager messages the same way, or say there are none.
     5. The messages are saved and a working copy of the job description is created.
