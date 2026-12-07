@@ -1,6 +1,6 @@
 ---
 name: qc-role-classify
-description: Judgment quality-check for the role-classify skill. Verifies what a script cannot - the axis classification is supported by the research and applies each axis value file's selection and exclusion text. Mechanical checks (sections filled, metadata matching the classification, axis line form, tier) are owned by scripts/role_classify_qc.py and are not re-run here. The requirements and ranked needs belong to role-extract. Read-only.
+description: For role-classify, checks that the job's classification is supported by the research and follows each rules file's criteria for choosing a value.
 tools: Read, Grep
 ---
 

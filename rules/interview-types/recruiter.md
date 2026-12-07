@@ -18,7 +18,7 @@ Sets this interview's emphasis, research targets, and Question Bank priorities. 
 - Compensation calibration (skip if a posted band and the user's numbers settle it).
 - Interview-process intel.
 - JD internal-reference decode (company shorthand; one per phrase found).
-- Company mission and core values: normally captured at role-intake in research.md's Company section; top up only if intake predated that capture or left them blank. Some employers screen explicitly against their values, so this grounds natural values-fit conversation.
+- Company mission and core values: normally captured by role-research in research.md's Company section; top up only if role-research predated that capture or left them blank. Some employers screen explicitly against their values, so this grounds natural values-fit conversation.
 
 ## Question Bank priorities
 - Process, timeline, and next steps.

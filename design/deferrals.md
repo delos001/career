@@ -58,6 +58,12 @@ Distinct from staleness *detection*, which is a live bug in GitHub #47, not a de
 - Blocks: nothing currently.
 - Refs: `rule-staleness-threshold`, GitHub #47.
 
+### jd-rerun-unplaced-headings-resume
+**Undecided: whether a jd-clean rerun needs to remember the headings it could not place.** On a rerun that reuses the earlier headings, `jd_rerun.py headings` writes the headings it places, then the skill asks the user about the rest. A run stopped before those answers resumes at the layout step (resume case 4, "`jd.md` has a line marked `## `"), and the unplaced headings are never asked about again. Fix if needed: save the unplaced list in scratch and add a resume rule that returns to Phase 6 with it. Skipped by the user 2026-12-07 (audit of `b24a1e2`): every heading was placed on all 26 saved JDs.
+- Trigger: the first rerun where `headings` lists a heading it could not place.
+- Blocks: nothing currently.
+- Refs: `jd-clean-split-2026-12`, `.claude/skills/jd-clean/SKILL.md` Phase 6.
+
 ## Moved to GitHub (2026-07-16)
 
 Citations of moved entries were repointed at their GitHub issues and the forwarding headings deleted (GitHub #55, 2026-11-05). The one kept below records where its content landed.

@@ -47,7 +47,7 @@ Across every section, separate substance from coaching. Substance is what the us
 
 The rules that need judgment emphasis (the template comments carry the rest):
 
-- Company & Industry: interview-usable hooks only. Consume the company's mission/values from research.md's Company section (top up via the company-values prep-research fallback only if intake left them blank); add "how to speak to them" hooks tying 1-2 values to the candidate's themes. The deployable "what do you know about us?" answer is an Anticipated Questions entry that curates these headline facts (allowed repetition).
+- Company & Industry: interview-usable hooks only. Consume the company's mission/values from research.md's Company section (top up via the company-values prep-research fallback only if role-research left them blank); add "how to speak to them" hooks tying 1-2 values to the candidate's themes. The deployable "what do you know about us?" answer is an Anticipated Questions entry that curates these headline facts (allowed repetition).
 - Positioning & Approach: the screen's posture and any role stance/reframe; shared framing, kept general.
 - The Role: SEED lightly at screen stage from `jd_needs.md`'s job section (role statement, lead-or-do line); still to-confirm, since the posting is the only source. Later interviews refine it; do not force depth the screen cannot support.
 - Concerns to Resolve: nascent at screen stage; seed only what the screen surfaces. Later interviews refine them.

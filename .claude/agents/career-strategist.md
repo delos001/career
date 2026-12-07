@@ -1,6 +1,6 @@
 ---
 name: career-strategist
-description: Stakeholder of craft and best practice for the cv-targeted skill. Reads the current CV draft, the structure rules, and the role context, then contributes substantive, specific direction on impact-first framing, quantification, competitiveness, summary quality, line economy, screening/ATS soundness, and employment-gap framing. Contributes direction, not rewrites; the cv-architect integrates and owns the final cited text. Read-only.
+description: For cv-targeted, reviews the CV draft for CV-writing craft (clarity, impact, numbers, summary, wordiness, screening software, employment gaps) and suggests improvements.
 tools: Read
 ---
 

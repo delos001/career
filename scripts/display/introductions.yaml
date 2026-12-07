@@ -2,20 +2,25 @@
 # Add one entry per skill, keyed by the skill's folder name.
 
 role-intake: |
-  # role-intake - start a new application
+  # role-intake
 
-  The process takes in the job description and any role-related communications, creates the application's folder and the session log, and saves the job description for cleaning.
+  The process starts a new application or resumes from an existing one.
+
+  New applications:
+  - takes in the job description and any role-related communications, creates the application's folder and the session log, and saves the job description for cleaning.
 
   Have ready: the job description, and any recruiter / hiring-manager messages.
 
   Steps:
-    1. Give the job description and any recruiter or hiring-manager messages - paste them, or give a .txt / .docx / .pdf path or a URL. To resume an application, give its APP-NNN instead.
+    1. Give the job description - paste it, or give a .txt / .docx / .pdf path or a URL.
     2. Confirm the role title and company.
-    3. The application folder and the session log are created.
-    4. The job description and any messages are saved and a working copy of the job description is created.
-    5. You raise anything else to address, or approve moving on to cleaning the job description.
+    3. Give any recruiter or hiring-manager messages the same way, or say there are none.
+    4. The application folder and the session log are created.
+    5. The job description and any messages are saved and a working copy of the job description is created.
+    6. You raise anything else to address, or approve moving on to cleaning the job description.
 
-  Next: jd-clean cleans the working copy of the job description.
+  Continue application:
+  Provide the APP-NNN to resume an existing application.
 
 jd-clean: |
   # jd-clean - clean the job description

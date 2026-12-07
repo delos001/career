@@ -13,7 +13,7 @@ description: Starts a new job application by ingesting a job description and rel
 ## Phase 0 - Show the intro
 
 - Run `python scripts/display/introduce.py role-intake` and show the output.
-- Ask: "Paste or link the job description and any recruiter messages, or give the APP-NNN to resume an application." Given an APP-NNN, run the resume check; otherwise go to Phase 1.
+- Ask: "Paste or link the job description, or give the APP-NNN to resume an application." Given an APP-NNN, run the resume check; otherwise go to Phase 1.
 
 ## Resume check
 
@@ -45,7 +45,7 @@ Find the folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_fo
 
 ## Phase 3 - Solicit other role communications
 
-- Take the messages the user gave in Phase 0, if any; do not ask for more. When this phase runs from the resume check or *Fixes*, ask for them. Put each message in its own `temp/intake/<YYYYMMDD-HHMMSS>_comms<n>.txt`, the same way as the JD in Phase 1.
+- Ask: "Do you have any recruiter or hiring-manager messages for this role? Paste or link them, or say none." If the user already gave messages with the job description, name them and ask only whether there are more. Put each message in its own `temp/intake/<YYYYMMDD-HHMMSS>_comms<n>.txt`, the same way as the JD in Phase 1.
 - Output: the JD file path and each message file path, each with its source (URL, original file path, or `"pasted"`), held in context.
 
 ## Phase 4 - Create the application folder

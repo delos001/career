@@ -1,6 +1,6 @@
 ---
 name: company-research
-description: Researches a hiring company for the role-research skill - what it is, its scale, ownership/funding stage, recent leadership / M&A / strategic shifts that bear on a job's context, and the company's stated mission and core values. Scoped to decision-supporting facts, not an exhaustive dossier. Writes a fixed summary / key facts / sources block to the output file it is given.
+description: For role-research, researches the hiring company (what it does, size, ownership, recent changes, mission and values) and writes a short summary with sources.
 tools: WebSearch, WebFetch, Read, Write
 ---
 

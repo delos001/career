@@ -1,6 +1,6 @@
 ---
 name: orientation-builder-reconciler
-description: Reconciles an orientation-builder draft against existing rules/orientations/ files. In create mode, receives each sibling's Adjacency-section slice (extracted upstream by scripts/axis_registry.py slice) and drafts per-sibling Adjacency back-edges in each sibling's voice. In refresh mode, reads the current value file and emits a structured change list against the new draft. Returns JSON that scripts/axis_qc.py and scripts/axis_apply.py consume directly.
+description: For orientation-builder, drafts the line each existing orientation rules file needs about how a new orientation relates to it, or on a refresh lists what the redrafted file changes.
 tools: Read
 ---
 

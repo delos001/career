@@ -1,6 +1,6 @@
 ---
 name: title-research
-description: Researches what a job title/role typically means in its sector for the role-research skill - scope, responsibilities, seniority calibration, common variants. Scoped to decision-supporting facts. Writes a fixed summary / key facts / sources block to the output file it is given.
+description: For role-research, researches what the job title usually means in its sector (scope, duties, seniority, pay, other names for it) and writes a short summary with sources.
 tools: WebSearch, WebFetch, Read, Write
 ---
 

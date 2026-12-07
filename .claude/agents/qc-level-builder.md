@@ -1,6 +1,6 @@
 ---
 name: qc-level-builder
-description: Runs the judgment-only quality checks for the level-builder skill against a drafted level value file, per-sibling back-edges (create) or change list (refresh), and the research findings that drove the draft. Mechanical checks are owned by scripts/axis_qc.py and are not re-run here. Returns a JSON list of findings; the dispatching skill aggregates them with the script's output and decides whether to loop.
+description: For level-builder, reviews a drafted level rules file and its changes to other files against the research, and lists the problems a script cannot catch.
 tools: Read
 ---
 

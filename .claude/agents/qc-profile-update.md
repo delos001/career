@@ -1,6 +1,6 @@
 ---
 name: qc-profile-update
-description: Judgment quality-check for the profile-update skill's writes into the profile documents. Verifies what a script cannot - that each written entry is actually supported by the staged item it came from, that every limit in that item survived into the entry, and that each field holds what the writing rules say it holds. Mechanical checks (section roster, field rosters, ID integrity, entry placement, reference resolution, axis values, table of contents, empty-section markers, list-section content, staging-item completeness, mechanical wording) are owned by scripts/profile_update_qc.py and are not re-run here. Reads one context file holding the staged items, the entries they landed in, and the rules slice for each entry type, so it stays context-bounded. Read-only.
+description: For profile-update, checks that each new profile entry says only what its staged item said, keeps every limit, and puts the right content in each field.
 tools: Read, Grep
 ---
 

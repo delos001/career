@@ -1,6 +1,6 @@
 ---
 name: orientation-builder-research
-description: Researches an orientation in depth for the orientation-builder skill. Produces the identity framing, summary-lead concepts, section-emphasis pattern, and adjacency translation considerations needed to draft a rules/orientations/<value>.md value file. Orientation is a CV-framing posture, not a field of practice; research targets reflect that.
+description: For orientation-builder, researches an orientation in depth (what the summary leads with, which sections get weight, and how it relates to other orientations) to draft its rules file.
 tools: WebSearch, WebFetch
 ---
 

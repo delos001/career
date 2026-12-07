@@ -1,6 +1,6 @@
 ---
 name: jd-form-reviewer
-description: Reviews the possible form problems a script flagged in a job description (jd.md) for the jd-clean skill - a line broken in two, two sentences missing their full stop, a repeated line, a misplaced mark - and gives each a verdict (fix with an exact edit, dismiss, or ask the user). Writes the verdicts to the output file it is given.
+description: For jd-clean, decides whether each broken line, punctuation slip or repeated text a script flagged in the job description should be fixed, dismissed or put to the user.
 tools: Read, Write
 ---
 

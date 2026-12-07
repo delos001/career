@@ -1,6 +1,6 @@
 ---
 name: specialty-builder-research
-description: Researches a specialty in depth for the specialty-builder skill. Produces the capability landscape, practice-specific terminology, knowledge-transfer convention, and adjacency considerations needed to draft a rules/specialties/<value>.md value file. Scoped to authoritative sources covering the specialty as a professional field of practice, deliberately deeper than role-research's title-research, which only supports classification.
+description: For specialty-builder, researches a specialty in depth (its skills, methods, terms, and how it relates to other specialties) to draft its rules file.
 tools: WebSearch, WebFetch
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: industry-research
-description: Researches an industry at a high level for the role-research skill - what the industry is, its key trends and dynamics. Scoped to decision-supporting context, deliberately shallow. Writes a fixed summary / key facts / sources block to the output file it is given.
+description: For role-research, researches the job's industry at a high level (what it covers, the company's sub-sector, main trends) and writes a short summary with sources.
 tools: WebSearch, WebFetch, Read, Write
 ---
 

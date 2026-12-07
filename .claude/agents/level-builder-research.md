@@ -1,6 +1,6 @@
 ---
 name: level-builder-research
-description: Researches a level in depth for the level-builder skill. Produces the identity framing, voice register, verb vocabulary, scope signals, and adjacency translation considerations needed to draft a rules/levels/<value>.md value file. Level is the IC-versus-leadership framing of a role, not a field of practice; research targets reflect that.
+description: For level-builder, researches a level in depth (how a CV at that level sounds, its verbs and scope, and how it relates to other levels) to draft its rules file.
 tools: WebSearch, WebFetch
 ---
 

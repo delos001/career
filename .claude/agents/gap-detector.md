@@ -1,6 +1,6 @@
 ---
 name: gap-detector
-description: Detects per-requirement coverage gaps for the gap-analysis skill. Reads the retrieval manifest and the evidence files holding every entry and narrative it surfaces; evaluates each critical requirement at arc-level first and entry-level second; answers each part of a requirement with proof, in a file a script checks and derives verdicts from.
+description: For gap-analysis, checks each key job requirement against the candidate's profile and records the proof found for each part of it.
 tools: Read, Write
 ---
 

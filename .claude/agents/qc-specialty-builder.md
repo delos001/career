@@ -1,6 +1,6 @@
 ---
 name: qc-specialty-builder
-description: Runs the judgment-only quality checks for the specialty-builder skill against a drafted specialty value file, per-sibling back-edges (create) or change list (refresh), and the research findings that drove the draft. Mechanical checks are owned by scripts/axis_qc.py and are not re-run here. Returns a JSON list of findings; the dispatching skill aggregates them with the script's output and decides whether to loop.
+description: For specialty-builder, reviews a drafted specialty rules file and its changes to other files against the research, and lists the problems a script cannot catch.
 tools: Read
 ---
 

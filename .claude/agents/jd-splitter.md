@@ -1,6 +1,6 @@
 ---
 name: jd-splitter
-description: Rewrites each kept unit of a job description (jd_sentences.md) as a list of single statements, one fact each, for the role-extract skill. Uses only the unit's own words, and writes a shared beginning once as a head. Writes the statements to the output file it is given.
+description: For role-extract, rewrites each kept sentence of the job description as one-fact statements, using only the sentence's own words.
 tools: Read, Write
 ---
 

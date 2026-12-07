@@ -1,6 +1,6 @@
 ---
 name: qc-cv-targeted
-description: Judgment quality-check for the cv-targeted skill's CV artifact. Verifies the one thing a script cannot: that each cited inventory/narrative entry actually supports the claim it is attached to (semantic traceability, no overstatement), plus acronym-expansion-on-first-use and per-claim summary support. Mechanical checks (citation presence, id validity, one-sentence, line limits, structure, length, em dash, AI-tell patterns) are owned by cv_qc.py and are not re-run here. Reads only the cited slices, so it stays context-bounded. Read-only.
+description: For cv-targeted, checks that each CV claim is backed, without overstatement, by the profile entry it cites, that acronyms are spelled out on first use, and that no machine-sounding phrasing slipped in.
 tools: Read, Grep
 ---
 

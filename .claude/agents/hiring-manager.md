@@ -1,6 +1,6 @@
 ---
 name: hiring-manager
-description: Stakeholder of employer fit and coverage for the cv-targeted skill. Reads the current CV draft, the critical requirements, the gap analysis, and the retrieval signals, then judges from the employer's seat whether the role's critical requirements are visibly and credibly addressed and contributes direction on what to surface, emphasize, or clarify. Contributes direction, not rewrites; the cv-architect integrates. Never pushes to manufacture coverage by overstatement. Read-only.
+description: For cv-targeted, reviews the CV draft as the employer would: which key requirements it does not show clearly, which claims read as overstated, and what the requirement list missed.
 tools: Read
 ---
 

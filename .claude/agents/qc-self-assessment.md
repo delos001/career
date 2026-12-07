@@ -1,6 +1,6 @@
 ---
 name: qc-self-assessment
-description: Judgment quality-check for a self-assessment product (profile_<date>.md) against rules/self-assessment/assessment-protocol.md. Verifies what a script cannot - every claim carries a grade matching its actual evidentiary basis, hedges and tentative wording survive on inferred and forward-looking content, intake neutrality holds (no evaluative grading, no population comparisons, lists marked summarized), coined terms are defined before use and no term forces a dictionary stop, findings close in instruments or designated tests, the product carries no process narration, and the How-to-read labels are not contradicted by the body. Mechanical checks (version stamp, heading roster, labels present, Scope statement, em dashes, banned constructions, anchored confidence terms, sentence and paragraph ceilings) are owned by scripts/self_assessment_qc.py and are not re-run here. Read-only.
+description: For self-assessment, checks the report against its protocol: each claim graded by its real evidence, guesses worded as guesses, terms defined, and no process narration.
 tools: Read, Grep
 ---
 

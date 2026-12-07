@@ -1,6 +1,6 @@
 ---
 name: qc-preparation-screen
-description: Judgment quality-check for the preparation-screen skill's interview_prep.md. Verifies what a script cannot - candidate claims trace to the profile and gap analysis without fabrication or overstatement, gap coverage is complete, the single-home rule holds, answers are spoken-cue arcs, research hedges are preserved, and diplomatic answers carry their guards. Mechanical checks (frontmatter, required headings, depth, em dashes, ledger dating, session-log fields) are owned by scripts/prep_qc.py and are not re-run here. Read-only.
+description: For preparation-screen, checks that the screen prep document makes no unsupported claims, covers every gap, keeps research caveats, and says nothing twice.
 tools: Read, Grep
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: work-state-builder-research
-description: Researches a work-state in depth for the work-state-builder skill. Produces the identity framing, achievement-framing signals, and adjacency translation considerations needed to draft a rules/work-states/<value>.md value file. Work-state is the operating state of the work environment, not a field of practice; research targets reflect that.
+description: For work-state-builder, researches a work-state such as greenfield or turnaround in depth (when it applies, how achievements in it are framed, and how it relates to other work-states) to draft its rules file.
 tools: WebSearch, WebFetch
 ---
 

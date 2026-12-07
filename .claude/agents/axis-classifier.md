@@ -1,6 +1,6 @@
 ---
 name: axis-classifier
-description: Classifies a job against the five axes (orientation, industry, specialty, level, work-state) for the role-classify skill. Registry-first - reads each axis registry, picks candidates, reads only the candidate value files, and confirms each pick before recording it. Flags an axis gap where no registry value confirms. Read-only.
+description: For role-classify, classifies the job by orientation, industry, specialty, level and work-state, and flags any of the five where no value fits or the fitting value has no rules file yet.
 tools: Read
 ---
 

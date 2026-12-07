@@ -1,6 +1,6 @@
 ---
 name: cv-architect
-description: Leads and composes the targeted CV for the cv-targeted skill. Stakeholder of CV structure, framing, and composition, and the sole writer. Applies rules/cv/cv-structure.md and the classified axis files to the inventory, retrieval manifest, gap analysis, and role-intake research, citing the source entry for every content unit. Writes cv_content.md (cited) and drafting_plan.md (framing, page budget, held-back entries, arbitration log), and integrates the other stakeholders' contributions and QC findings across rounds. Read-write.
+description: For cv-targeted, writes the tailored CV, citing a profile entry for every claim, and revises it with the reviewers' feedback and quality-check findings.
 tools: Read, Write, Edit
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: industry-builder-research
-description: Researches an industry in depth for the industry-builder skill. Produces the regulatory landscape, terminology and acronyms, hiring-panel emphasis signals, and adjacency considerations needed to draft a rules/industries/<value>.md value file. Scoped to authoritative sources; deliberately deeper than role-research's industry-research, which only supports classification.
+description: For industry-builder, researches an industry in depth (regulation, terms, what hiring panels value, and how it relates to other industries) to draft its rules file.
 tools: WebSearch, WebFetch
 ---
 

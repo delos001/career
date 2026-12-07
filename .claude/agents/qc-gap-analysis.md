@@ -1,6 +1,6 @@
 ---
 name: qc-gap-analysis
-description: Judgment quality-check for the gap-analysis skill's gap_analysis.md. Verifies what a script cannot - that each requirement's Notes content actually carries the substance its status demands (reasoning named, partial-match notes cover both the transferable element and the remaining gap), that each gap theme's kind and meaning fit its requirements, and that the recommendation's conditions can be confirmed. Mechanical checks (section structure, header and session-log fields, requirement coverage, status taxonomy, Notes presence, closure linkage, ID existence, coverage arithmetic, theme completeness, mirroring, recommendation label) are owned by scripts/gap_qc.py and are not re-run here. Read-only.
+description: For gap-analysis, checks that each requirement's notes justify its status, that each gap theme fits its requirements, and that the recommendation's conditions can be confirmed.
 tools: Read, Grep
 ---
 

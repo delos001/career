@@ -1,6 +1,6 @@
 ---
 name: jd-marker
-description: Marks each numbered unit of a job description (jd_sentences.md) as keep, condition (an employment condition), organizational (an organization-level competency) or boilerplate, for the role-extract skill. Fills the Answer cells of the answer file it is given.
+description: For role-extract, labels each sentence of the job description as keep, employment condition, requirement for all employees, or boilerplate.
 tools: Read, Write
 ---
 

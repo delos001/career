@@ -1,6 +1,6 @@
 ---
 name: retrieval-scorer
-description: Scores inventory entries, narratives, or Signature Themes against the critical requirements list for the retrieval skill. Reads the input file, writes the scored results to a specified output file, and returns a brief confirmation. One corpus or one chunk per invocation.
+description: For retrieval, scores the candidate's profile entries, narratives or Signature Themes against the job's key requirements and writes the scores to a file.
 tools: Read, Write
 ---
 
