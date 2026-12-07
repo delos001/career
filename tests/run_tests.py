@@ -2042,6 +2042,10 @@ def test_role_intake_checks_its_own_handoff():
     assert code == 0, f'a dated JD failed its check:\n{out}'
     # A log from before 2026-12-04 has no such line; writing the date adds it.
     _util.write(log_path, re.sub(r'(?m)^- JD Cleaned Date:.*\n', '', log))
+    # role-intake's check passes it too, since init --replace cannot add the
+    # line once research exists (2026-12-07 audit).
+    code, out = run('role_intake_qc.py', 'check', '--folder', folder)
+    assert code == 0, f'a log without the JD cleaned line failed its check:\n{out}'
     code, out = run('role_intake_assemble.py', 'cleaned', '--folder', folder, '--date', '2026-02-04')
     assert code == 0 and '- Session Start Date: 2026-02-03\n- JD Cleaned Date: 2026-02-04' in _util.read(log_path), out
     _util.write(log_path, log)
@@ -2125,9 +2129,20 @@ def test_jd_clean_rerun_replays_deletions_and_headings():
     assert code == 0 and '- JD Cleaned Date: 2026-02-04' in _util.read(log_path), out
     _util.write(os.path.join(folder, 'research.md'), '# Research\n')
 
+    # role-extract has run on the cleaned jd.md. Its files must move aside, or
+    # it resumes at its apply step on units the rebuilt jd.md no longer gives
+    # (2026-12-07 audit).
+    scratch = os.path.join(folder, 'scratch')
+    os.makedirs(scratch, exist_ok=True)
+    for name in ('jd_sentences.md', 'jd_marks.md'):
+        _util.write(os.path.join(scratch, name), 'old\n')
+
     rerun = os.path.join('ingest', 'jd_rerun.py')
     code, out = run(rerun, 'save', '--folder', folder)
     assert code == 0, out
+    for name in ('jd_sentences.md', 'jd_marks.md'):
+        assert not os.path.exists(os.path.join(scratch, name)), f'{name} was left where role-extract looks'
+        assert os.path.isfile(os.path.join(scratch, 'before_rerun', name)), f'{name} was not kept aside'
     code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
                     os.path.join(folder, 'jd_raw.txt'), *JD_IDENT)
     assert code == 0, out
@@ -2139,6 +2154,17 @@ def test_jd_clean_rerun_replays_deletions_and_headings():
     code, out = run(rerun, 'deletions', '--folder', folder)
     assert code == 0 and 'Deleted 1 line' in out, out
     assert 'Apply now' not in _util.read(jd_md), _util.read(jd_md)
+    assert 'Back in full' not in out, f'an unshortened line was reported as cut:\n{out}'
+    # A line the user only shortened comes back in full; it is listed with
+    # its jd.md line number for the user to shorten again (2026-12-07 audit).
+    sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
+    import jd_rerun
+    short = head + 'Runs the data office.\nLeads the team.\n'
+    text, deleted, cut = jd_rerun.delete_saved('Apply now\nRuns the data office. Call Ann at 555.\nLeads the team.\n',
+                                               head + 'Apply now\nRuns the data office. Call Ann at 555.\nLeads the team.\n',
+                                               short)
+    assert [t for _, t in deleted] == ['Apply now'], deleted
+    assert cut == [(6, 'Runs the data office. Call Ann at 555.')], cut
     code, out = run(rerun, 'headings', '--folder', folder)
     assert code == 0 and 'Placed 3 heading' in out and 'Could not place' not in out, out
     assert _util.read(jd_md) == (head + '## Duties & Responsibilities\nRuns the data office.\nOwns the roadmap.\n'
@@ -2153,6 +2179,42 @@ def test_jd_clean_rerun_replays_deletions_and_headings():
     run('role_intake_assemble.py', 'cleaned', '--folder', folder, '--date', '2026-02-05')
     code, out = run(script, jd_md, '--add', 'Team', '8')
     assert code != 0 and 'refused' in out, f'--add ran on a cleaned jd.md after research:\n{out}'
+    # Writing the date ends the rerun: the saved copy, which marks one as
+    # under way for jd-clean's resume check, is gone (2026-12-07 audit).
+    saved = os.path.join(scratch, 'jd_before_rerun.md')
+    assert not os.path.exists(saved), 'the saved copy outlived the rerun'
+
+    # A posting the earlier cleaning found without headings is reported as
+    # such, so the layout step is told none are needed (2026-12-07 audit).
+    _util.write(saved, head + 'Runs the data office.\n')
+    code, out = run(rerun, 'headings', '--folder', folder)
+    assert code == 0 and 'no headings' in out, out
+    # A text the saved copy marked at both levels is left to the user, since
+    # the level is set by text (2026-12-07 audit).
+    both = head + '## Team\nRuns the office.\n### Team\nLeads it.\n'
+    _, _, unplaced = jd_rerun.place_headings(head + 'Team\nRuns the office.\nTeam\nLeads it.\n', both)
+    assert any(u.startswith('Team') for u in unplaced), unplaced
+    os.remove(saved)
+
+    # A cancelled rerun puts back the cleaned jd.md, role-extract's files and
+    # the cleaned date, here and for a log too old to have the date line
+    # (user, 2026-12-07).
+    before = _util.read(jd_md)
+    log_before = _util.read(log_path)
+    for log_text in (log_before, re.sub(r'(?m)^- JD Cleaned Date:.*\n', '', log_before)):
+        _util.write(log_path, log_text)
+        _util.write(os.path.join(scratch, 'jd_marks.md'), 'marks\n')
+        assert run(rerun, 'save', '--folder', folder)[0] == 0
+        assert run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                   os.path.join(folder, 'jd_raw.txt'), *JD_IDENT)[0] == 0
+        code, out = run(rerun, 'restore', '--folder', folder)
+        assert code == 0, out
+        assert _util.read(jd_md) == before, 'the cleaned jd.md was not put back'
+        assert _util.read(os.path.join(scratch, 'jd_marks.md')) == 'marks\n', "role-extract's files were not put back"
+        assert _util.read(log_path) == log_text, f'the session log was not put back:\n{_util.read(log_path)}'
+        assert not os.path.exists(saved), 'the saved copy outlived the cancelled rerun'
+    code, out = run(rerun, 'restore', '--folder', folder)
+    assert code != 0 and 'no rerun' in out, f'restore ran with no rerun under way:\n{out}'
 
 
 def test_jd_reaches_disk_without_being_retyped():
@@ -2313,7 +2375,8 @@ def test_jd_headings_go_on_their_own_lines_with_words_unchanged():
     # 2026-11-24: --add inserts a heading the posting lacks, tagged '[added]',
     # so text with no heading (pay) is not filed under the heading above it.
     # It shifts line numbers, so it is refused once role-research has written
-    # research.md; role-intake's own corrections after the session log still add.
+    # research.md, unless a jd-clean rerun is rebuilding jd.md (JD cleaned date
+    # pending); before research, adding needs no more than the session log.
     import jd_sentences
     add_dir = os.path.join(RUN_DIR, 'add_heading')
     paid = os.path.join(add_dir, 'jd.md')
@@ -3863,8 +3926,8 @@ def test_dispatch_prompts_are_printed_not_composed():
     code, out = run('dispatch_prompt.py', 'qc-role-research', '--folder', FIXTURE_APP)
     assert code != 0 and 'research.md' in out, f'a prompt was printed without its source: {out}'
 
-    # 2026-12-04 (role-intake audit): role-intake's agents run before the session
-    # log exists, so their prompts must not need it.
+    # 2026-12-04 (role-intake audit): jd-clean's agents take no facts from the
+    # session log, so their prompts must not need it.
     code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
     assert code == 0, out
     early = out.splitlines()[0]

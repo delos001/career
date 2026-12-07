@@ -20,7 +20,7 @@ description: Starts a new job application by ingesting a job description and rel
 Find the folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_folder>` and never run Phase 4. Then check the folder against the cases below, in order, and follow the first one that is true. For cases 2 to 4, first tell the user in plain words which application this is (the folder name), what is already saved, and the step being picked up; then go there without asking.
 
 1. **There is no folder** (the lookup fails): the APP-NNN is probably wrong. Tell the user and ask for it again.
-2. **There is no session log:** only the folder was made. Go to Phase 1, run Phase 3, skip Phase 4, and run Phase 5. If the company confirmed in Phase 2 is not the one the folder was made for, correct it per *Fixes* after Phase 5.
+2. **There is no session log:** only the folder was made. Run Phases 1 to 3, skip Phase 4, then go on from Phase 5. If the company confirmed in Phase 2 is not the one the folder was made for, correct it per *Fixes* after Phase 5.
 3. **There is no `jd.md`:** take the title, company and sources from the session log. If the session log names messages and `comms.md` is missing, run Phase 3. If `<app_folder>/jd_raw.txt` exists, it is the JD: pass it to Phase 6 as `--jd-text-file`; otherwise run Phase 1 first. Then go to Phase 6.
 4. **Otherwise:** the files are saved. Take the title and company from the session log and go to Phase 7; `/jd-clean` picks up any cleaning already started.
 
@@ -32,7 +32,7 @@ Find the folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_fo
 ## Phase 2 - Confirm title and company
 
 - Take the title and company from the JD; ask the user for either one it does not name.
-- Run `python scripts/company_slug.py lookup --company "<company>"`. It prints the company's recorded slug, or nothing for a new company; then suggest a 2-5 letter lowercase slug drawn from the company name and mark it `(new)`. A recorded slug is not changed here; a user who wants it changed uses `relabel` after Phase 5 (see *Fixes*).
+- Run `python scripts/company_slug.py lookup --company "<company>"`. It prints the company's recorded slug, or nothing for a new company. For a new company, suggest a 2-5 letter lowercase slug drawn from the company name and mark it `(new)`; a recorded slug is shown without the mark. A recorded slug is not changed here; a user who wants it changed uses `relabel` after Phase 5 (see *Fixes*).
 - Present for confirmation; on a correction to the company, run the lookup again; re-present until confirmed:
 
   ```
@@ -45,7 +45,7 @@ Find the folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_fo
 
 ## Phase 3 - Solicit other role communications
 
-- Take the messages the user gave in Phase 0; when this phase runs from the resume check or *Fixes*, ask for them. Put each message in its own `temp/intake/<YYYYMMDD-HHMMSS>_comms<n>.txt`, the same way as the JD in Phase 1.
+- Take the messages the user gave in Phase 0, if any; do not ask for more. When this phase runs from the resume check or *Fixes*, ask for them. Put each message in its own `temp/intake/<YYYYMMDD-HHMMSS>_comms<n>.txt`, the same way as the JD in Phase 1.
 - Output: the JD file path and each message file path, each with its source (URL, original file path, or `"pasted"`), held in context.
 
 ## Phase 4 - Create the application folder
@@ -68,16 +68,19 @@ Find the folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_fo
 
 - Give the user the folder path and the `jd.md`, `comms.md` (if any) and session log paths as links, in case they want to look; nothing has to be re-checked. Do not show the text. Ask: "Is there anything else to address or discuss before moving on to cleaning the job description? If not, say approved."
 - On a correction, fix it per *Fixes*, re-run Phase 7, and return here.
-- On approval, tell the user to run `/jd-clean`.
+- On approval, tell the user to run `/jd-clean`. If `JD Cleaned Date` in the session log has a date (a fix that left `jd.md` as it was), say instead that the job description is already cleaned, and to go back to the skill they came from.
 
 ## Fixes
+
+Once research has run, `--replace` is refused: correct the session log's line by hand instead.
 
 | Wrong | Fix |
 |---|---|
 | JD wrong or missing, or `jd_raw.txt` missing | Phase 1, Phase 5 with `--replace`, then Phase 6 without `--comms` (`comms.md` stays as it is) |
 | Messages wrong or missing | Phase 3, Phase 5 with `--replace`, then Phase 6 with only `--folder` and the `--comms` pairs (`jd.md` stays as it is) |
 | Messages saved that should not be | Ask the user before deleting `<app_folder>/comms.md`, then Phase 5 with `--replace` and no `--comms-source` |
-| `jd.md` missing, empty or lost its `**Role:**`, `**Company:**` or `---` line | Phase 6 with `--jd-text-file <app_folder>/jd_raw.txt` and no `--comms` |
+| `jd.md` lost its `**Role:**`, `**Company:**` or `---` line | Put the lines back at the top as `**Role:** <confirmed title>`, `**Company:** <confirmed company>`, a blank line, `---` |
+| `jd.md` missing or empty | Phase 6 with `--jd-text-file <app_folder>/jd_raw.txt` and no `--comms` |
 | Session log wrong (a source, the comms entry, a field, an APP-NNN that does not match the folder) | Phase 5 with `--replace`; it takes the APP-NNN from the folder name |
 | Folder name not `<slug>_APP-NNN_YYYY-MM` | It was renamed outside the skill. Tell the user the name it should have; do not rename it yourself |
 | Title, company or slug (before Phase 5, run Phase 5 first) | `python scripts/role_intake_assemble.py relabel --folder <app_folder>` with `--role`, `--company` and/or `--slug` (it asks for `--slug` when a corrected company is new); the path it prints is `<app_folder>` from then on |

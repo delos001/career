@@ -8,16 +8,27 @@ current scripts and agents do from the same start. What the user decided last
 time (which lines were not the posting, which lines are headings) can be
 reused instead of done again, at the user's choice, one choice each.
 
-  save       Copy jd.md to the scratch saved copy, before ingest rebuilds it.
-             Refused while a rerun is under way (the saved copy exists and the
-             session log's JD cleaned date is pending), so a resumed rerun
-             never saves a half-cleaned jd.md over the cleaned one.
+  save       Copy jd.md to the scratch saved copy, before ingest rebuilds it,
+             and move role-extract's scratch files for the old jd.md into
+             scratch/before_rerun/, so role-extract starts over instead of
+             resuming on units the rebuilt jd.md no longer gives. A guard
+             refuses it while a rerun is under way (the saved copy exists and
+             the session log's JD cleaned date is pending), so a half-cleaned
+             jd.md is never saved over the cleaned one; the skill resumes a
+             stopped rerun without calling save. Records the earlier JD
+             cleaned date and the moved files in the scratch state file.
+  restore    Cancel a rerun: put the saved copy back as jd.md, move
+             role-extract's files back, and set the JD cleaned date as it was.
   deletions  Delete from the rebuilt jd.md each jd_raw.txt line the saved copy
-             left out. Run right after ingest, before any layout fix.
+             left out. Run right after ingest, before any layout fix. Prints
+             each line the saved copy kept with part of it cut, now back in
+             full, so the user can shorten it again; the deleted lines are
+             then checked as after the user's own deletions.
   headings   Mark in jd.md the headings and subheadings the saved copy
              marked, and add the ones the user added. Run after the
              before-headings layout pass, in place of the heading questions.
-             Prints each one it could not place, for the user to decide.
+             Prints each one it could not place, for the user to decide, or
+             that the saved copy marked none (the posting has no headings).
 
 How the saved copy is read:
   - A deletion is a jd_raw.txt line whose words are mostly missing from the
@@ -26,8 +37,9 @@ How the saved copy is read:
     no words (a lone bullet) is never a deletion. Repeated text the review
     step deleted counts as a deletion too.
   - A heading is placed only when it appears the same number of times in jd.md
-    as in the saved copy, using the same occurrence; an added heading only when
-    the line it stood before is found exactly once. Anything else is listed.
+    as in the saved copy, using the same occurrence, and the saved copy gave
+    the same text one level everywhere; an added heading only when the line it
+    stood before is found exactly once. Anything else is listed.
 
 Author    : Jason Delosh
 Created   : 2026-12-04
@@ -35,6 +47,7 @@ Project   : career
 Usage     : python scripts/ingest/jd_rerun.py save --folder <app_folder>
             python scripts/ingest/jd_rerun.py deletions --folder <app_folder>
             python scripts/ingest/jd_rerun.py headings --folder <app_folder>
+            python scripts/ingest/jd_rerun.py restore --folder <app_folder>
 Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py,
             scripts/ingest/jd_removed.py, scripts/ingest/jd_headings.py
 """
@@ -75,17 +88,82 @@ def _words(text):
 # save
 # ---------------------------------------------------------------------------
 
+# Config filenames keys of role-extract's scratch files, each built from one
+# jd.md. role-extract resumes at its apply step when the marks file exists, so
+# after a rebuild these must not be found where it looks. They are moved to
+# the before-rerun folder, not deleted, so restore can bring them back.
+_EXTRACT_FILES = ('jd_sentences_file', 'jd_marks_file', 'jd_split_file', 'jd_split_review_file')
+
+# Regex: the session log's JD cleaned date line and its value.
+_CLEANED_RE = re.compile(r'(?m)^- JD Cleaned Date: *(.*?)\s*$')
+
+# State file value for a log with no JD cleaned date line (older than
+# 2026-12-04); restore then takes the line out again.
+_NO_LINE = 'missing'
+
+
+def _scratch_paths(folder, cfg):
+    """Return (scratch folder, before-rerun folder, state file)."""
+    fn = cfg['filenames']
+    scratch = os.path.join(folder, fn['scratch_subdir'])
+    return scratch, os.path.join(scratch, fn['jd_before_rerun_dir']), os.path.join(scratch, fn['jd_rerun_state_file'])
+
+
 def save(folder, cfg):
-    """Copy jd.md to the saved copy; raise while a rerun is under way."""
+    """Copy jd.md to the saved copy, record the cleaned date, move role-extract's old files aside.
+
+    Returns (saved path, moved names). Raises while a rerun is under way.
+    """
     jd, _, saved, log = _paths(folder, cfg)
     if not os.path.isfile(jd):
         raise FileNotFoundError(f'{jd} not found')
-    pending = os.path.isfile(log) and re.search(r'(?m)^- JD Cleaned Date: _\(pending\)_\s*$', _util.read(log))
-    if os.path.isfile(saved) and pending:
+    if os.path.isfile(saved) and jd_headings._rebuilding(folder, cfg):
         raise ValueError(f'a rerun is already under way (its saved copy is {saved}); resume it instead')
-    os.makedirs(os.path.dirname(saved), exist_ok=True)
+    scratch, aside, state = _scratch_paths(folder, cfg)
+    os.makedirs(scratch, exist_ok=True)
     shutil.copyfile(jd, saved)
-    return saved
+    m = _CLEANED_RE.search(_util.read(log)) if os.path.isfile(log) else None
+    moved = []
+    for key in _EXTRACT_FILES:
+        name = cfg['filenames'][key]
+        old = os.path.join(scratch, name)
+        if os.path.isfile(old):
+            os.makedirs(aside, exist_ok=True)
+            os.replace(old, os.path.join(aside, name))
+            moved.append(name)
+    # One line for the date, then one per moved file: what restore undoes.
+    _util.write(state, '\n'.join([f'date: {m.group(1) if m else _NO_LINE}'] + [f'moved: {n}' for n in moved]) + '\n')
+    return saved, moved
+
+
+# ---------------------------------------------------------------------------
+# restore
+# Undoes a rerun the user cancels: the saved copy goes back over jd.md,
+# role-extract's files move back, and the session log's JD cleaned date reads
+# as it did before the rerun.
+# ---------------------------------------------------------------------------
+
+def restore(folder, cfg):
+    """Put back jd.md, role-extract's files and the cleaned date from before the rerun; return the jd.md path."""
+    jd, _, saved, log = _paths(folder, cfg)
+    scratch, aside, state = _scratch_paths(folder, cfg)
+    if not (os.path.isfile(saved) and os.path.isfile(state) and jd_headings._rebuilding(folder, cfg)):
+        raise ValueError('no rerun is under way, so there is nothing to put back')
+    rows = [line.split(': ', 1) for line in _util.read(state).splitlines() if ': ' in line]
+    date = next(v for k, v in rows if k == 'date')
+    for name in (v for k, v in rows if k == 'moved'):
+        os.replace(os.path.join(aside, name), os.path.join(scratch, name))
+    shutil.copyfile(saved, jd)
+    text = _util.read(log)
+    if date == _NO_LINE:
+        text = re.sub(r'(?m)^- JD Cleaned Date:.*\n?', '', text, count=1)
+    else:
+        # Lambda replacement: the value is inserted literally.
+        text = _CLEANED_RE.sub(lambda _m: f'- JD Cleaned Date: {date}', text, count=1)
+    _util.write(log, text)
+    os.remove(saved)
+    os.remove(state)
+    return jd
 
 
 # ---------------------------------------------------------------------------
@@ -97,7 +175,9 @@ def save(folder, cfg):
 # ---------------------------------------------------------------------------
 
 def saved_deletions(raw_text, saved_text):
-    """Return the 1-based jd_raw.txt line numbers the saved copy left out."""
+    """Return (deleted, cut): 1-based jd_raw.txt line numbers the saved copy
+    left out, and those it kept with some of their words cut (the user
+    shortened the line; a rerun brings it back in full)."""
     lines = saved_text.split('\n')
     start = jd_sentences._body_start(lines)
     kept = [w for line in lines[start:] if not jd_headings._is_added(line) for w in _words(line)]
@@ -114,18 +194,29 @@ def saved_deletions(raw_text, saved_text):
     total = {}
     for n in owner:
         total[n] = total.get(n, 0) + 1
-    return [n for n in sorted(total) if matched.get(n, 0) * 2 < total[n]]
+    deleted = [n for n in sorted(total) if matched.get(n, 0) * 2 < total[n]]
+    cut = [n for n in sorted(total) if n not in deleted and matched.get(n, 0) < total[n]]
+    return deleted, cut
 
 
 def delete_saved(raw_text, jd_text, saved_text):
-    """Return (new jd text, number of lines deleted)."""
-    numbers = set(saved_deletions(raw_text, saved_text))
+    """Return (new jd text, deleted lines, cut lines).
+
+    deleted: [(jd_raw.txt line number, text)] removed from jd.md.
+    cut:     [(new jd.md line number, text)] the earlier cleaning shortened,
+             now back in full, for the user to shorten again or leave.
+    """
+    deleted, cut = (set(x) for x in saved_deletions(raw_text, saved_text))
     raw, place, _ = jd_removed._align(raw_text, jd_text)
     # Lines ingest already left out (a site label, a web address) have no
     # place in jd.md and need no deletion.
-    drop = {place[k][1] for k, (n, _) in enumerate(raw) if n in numbers and place[k][0] == 'kept'}
+    drop = {place[k][1]: raw[k] for k in range(len(raw)) if raw[k][0] in deleted and place[k][0] == 'kept'}
     lines = jd_text.split('\n')
-    return '\n'.join(l for i, l in enumerate(lines) if i not in drop), len(drop)
+    keep = [i for i in range(len(lines)) if i not in drop]
+    new_number = {i: n for n, i in enumerate(keep, start=1)}
+    shortened = sorted((new_number[place[k][1]], raw[k][1]) for k in range(len(raw))
+                       if raw[k][0] in cut and place[k][0] == 'kept')
+    return '\n'.join(lines[i] for i in keep), [drop[i] for i in sorted(drop)], shortened
 
 
 # ---------------------------------------------------------------------------
@@ -196,10 +287,13 @@ def place_headings(jd_text, saved_text):
     # count matches the saved copy's.
     names = list(dict.fromkeys(t for t, _, _, _ in marks))
     found = jd_headings.find_headings(lines, names, start)
+    # split_lines sets the level by text, so a text the saved copy marked at
+    # both levels cannot be replayed occurrence by occurrence.
+    mixed = {t for t, s, _, _ in marks if s} & {t for t, s, _, _ in marks if not s}
     chosen, subs = {}, set()
     for text, is_sub, n, count in marks:
         matches = found[text]
-        if len(matches) != count:
+        if len(matches) != count or text in mixed:
             unplaced.append(f'{text} ({"subheading" if is_sub else "heading"})')
             continue
         chosen.setdefault(text, []).append(matches[n - 1])
@@ -219,7 +313,7 @@ def place_headings(jd_text, saved_text):
 
 def main():
     parser = argparse.ArgumentParser(description='Keep jd.md before a jd-clean rerun, and replay its deletions and headings.')
-    parser.add_argument('command', choices=['save', 'deletions', 'headings'])
+    parser.add_argument('command', choices=['save', 'deletions', 'headings', 'restore'])
     parser.add_argument('--folder', required=True, help='absolute path to the application folder')
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding='utf-8')
@@ -227,16 +321,33 @@ def main():
     folder = os.path.abspath(args.folder)
     try:
         if args.command == 'save':
-            print(f'Saved the cleaned job description to {save(folder, cfg)}')
+            saved, moved = save(folder, cfg)
+            print(f'Saved the cleaned job description to {saved}')
+            if moved:
+                print(f'Moved role-extract\'s files for the old job description to '
+                      f'{_scratch_paths(folder, cfg)[1]}: {", ".join(moved)}')
+            return 0
+        if args.command == 'restore':
+            print(f'Put back the cleaned job description from before the rerun: {restore(folder, cfg)}')
             return 0
         jd, raw, saved, _ = _paths(folder, cfg)
         for p in (jd, raw, saved):
             if not os.path.isfile(p):
                 raise FileNotFoundError(f'{p} not found')
         if args.command == 'deletions':
-            text, count = delete_saved(_util.read(raw), _util.read(jd), _util.read(saved))
+            text, deleted, shortened = delete_saved(_util.read(raw), _util.read(jd), _util.read(saved))
             _util.write(jd, text)
-            print(f'Deleted {count} line(s) the earlier cleaning left out.')
+            print(f'Deleted {len(deleted)} line(s) the earlier cleaning left out.')
+            if shortened:
+                print('Back in full, though the earlier cleaning cut part of each (jd.md line number):')
+                for number, line in shortened:
+                    print(f'  L{number}: {line}')
+            return 0
+        marks, adds = saved_headings(_util.read(saved))
+        if not marks and not adds:
+            # The earlier cleaning confirmed the posting has no headings; the
+            # layout step must then be told so, or it reports none marked.
+            print('The earlier cleaning marked no headings: the posting has none.')
             return 0
         text, placed, unplaced = place_headings(_util.read(jd), _util.read(saved))
         _util.write(jd, text)

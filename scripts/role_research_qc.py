@@ -30,8 +30,8 @@ Checks:
       facts. No pending markers outside role-classify's sections.
   I2  Session log completeness: every Metadata field line present, the
       required ones non-empty, dates well-formed (Research Completed Date may
-      be pending until the user approves; JD Cleaned Date, absent in
-      logs older than 2026-12-04, may not). No other pending markers outside
+      be pending until the user approves; JD Cleaned Date may not be
+      pending, and is absent from logs older than 2026-12-04). No other pending markers outside
       role-classify's sections.
   I3  Cross-file consistency: company, role, and APP-NNN match between the
       two files.

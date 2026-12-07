@@ -3,7 +3,8 @@
 role_intake_assemble.py - role-intake artifact assembler (named assemble.py until 2026-12-04)
 
 Writes what the role-intake skill produces - jd_raw.txt, jd.md, comms.md and
-the session log - into the application folder that app_folder.py created, so
+the session log - into the application folder that app_folder.py created, and
+for jd-clean a rebuilt jd.md and the JD cleaned date, so
 the skill does mechanical file-writing through a deterministic tool instead of
 by hand. One subcommand per write point:
 
@@ -19,12 +20,13 @@ by hand. One subcommand per write point:
             folder that was never created. Deletes its input files once saved,
             but only those inside temp/ (the working files of Phases 1 and 3).
   init      Phase 5 - write the initial session log (metadata filled in, the
-            intake and research dates and axis sections marked pending) into
+            JD cleaned and research dates and axis sections marked pending) into
             the folder, before ingest, so the sources are on disk if the run
             stops. --replace rewrites it, refused once research or a later
             section exists.
   cleaned   End of jd-clean - write the JD cleaned date once the user
-            approves moving on; role-research waits for it.
+            approves moving on; role-research waits for it. Removes a
+            rerun's saved copy, which marks a rerun as under way.
   relabel   Correction - fix the company and/or title in place, keeping the
             APP-NNN, and rename the folder when the slug changes. Used by
             role-intake and role-research.
@@ -89,10 +91,9 @@ def _stem_ids(folder, cfg):
 
 # ---------------------------------------------------------------------------
 # Subcommand: ingest  (role-intake Phase 6)
-# Writes the JD (and comms if present) into the application folder. It runs
-# before the session log is written, so the JD survives a stopped run and a
-# resume picks up from the deletion step. The folder must already exist: a
-# missing one means app_folder.py was skipped.
+# Writes the JD (and comms if present) into the application folder, after init
+# has written the session log; jd-clean also runs it to rebuild jd.md. The
+# folder must already exist: a missing one means app_folder.py was skipped.
 # ---------------------------------------------------------------------------
 
 # Regex: a line that is only a web address ('www.uniquity.com'); one inside a
@@ -196,9 +197,9 @@ def _save_jd(args, app_folder, cfg):
 
 # ---------------------------------------------------------------------------
 # Subcommand: init  (role-intake Phase 5)
-# Writes the initial session log into an already-existing application folder.
-# Run after 'ingest'. JD and comms are already on disk; this step only needs
-# their canonical paths (for the session log) plus the confirmed metadata.
+# Writes the initial session log into an already-existing application folder,
+# before ingest, so the sources are on disk if the run stops. It needs only the
+# confirmed metadata and where the JD and messages came from.
 # ---------------------------------------------------------------------------
 
 def cmd_init(args, repo_root, cfg):
@@ -301,6 +302,13 @@ def cmd_cleaned(args, repo_root, cfg):
     if not os.path.isfile(log_path):
         raise FileNotFoundError(f'session log not found: {log_path}')
     _set_cleaned(log_path, args.date)
+    # A rerun is under way while its saved copy exists (jd-clean's resume check
+    # and its heading question read that); once the date is written it is over.
+    # Its state file, kept only to cancel the rerun, goes with it.
+    for key in ('jd_before_rerun_file', 'jd_rerun_state_file'):
+        done = os.path.join(folder, cfg['filenames']['scratch_subdir'], cfg['filenames'][key])
+        if os.path.isfile(done):
+            os.remove(done)
     print(log_path)
 
 

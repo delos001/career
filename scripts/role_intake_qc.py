@@ -2,8 +2,9 @@
 """
 role_intake_qc.py - deterministic QC for the role-intake skill's hand-off
 
-Checks what role-intake leaves behind before the user reviews it and runs
-role-research: the application folder, jd.md / comms.md, and the session log.
+Checks what role-intake leaves behind, at the end of role-intake and again at
+the end of jd-clean, before the user approves moving on: the application
+folder, jd.md / comms.md, and the session log.
 The folder comes from app_folder.py and the files from role_intake_assemble.py,
 edited after that only by the user and the layout scripts, so a failure here
 means an interrupted run or a hand edit, not a judgment call.
@@ -17,7 +18,8 @@ Checks:
   S3  comms.md exists exactly when the session log names a comms source.
   S4  Session log: every metadata field filled and the start date well
       formed; only the JD cleaned and research dates, Role Level, Industry
-      and the axis sections may still be pending.
+      and the axis sections may still be pending. The JD Cleaned Date line
+      may be absent, as in logs older than 2026-12-04.
   S5  The session log's APP-NNN matches the folder name.
 
 Output: one `<ID>  PASS|FAIL  <detail>` line per check, then a RESULT line.
@@ -47,8 +49,10 @@ from role_research_qc import _PENDING_RE, _metadata_fields, _outside_classify
 # Metadata fields role-intake fills; each must be present and non-empty.
 FILLED_FIELDS = ['APP-NNN', 'Company', 'Role', 'Session Start Date', 'JD file', 'JD source']
 
-# Fields filled later: present, but pending is allowed.
-LATER_FIELDS = ['JD Cleaned Date', 'Research Completed Date', 'Role Level', 'Industry']
+# Fields filled later: present, but pending is allowed. JD Cleaned Date is
+# left out: logs older than 2026-12-04 lack it, init --replace is refused once
+# research exists, and jd-clean adds the line when it writes the date.
+LATER_FIELDS = ['Research Completed Date', 'Role Level', 'Industry']
 
 # Regex: jd.md's identity header as ingest writes it.
 _HEADER_RE = re.compile(r'\*\*Role:\*\* .+\n\*\*Company:\*\* .+\n\n---\n')

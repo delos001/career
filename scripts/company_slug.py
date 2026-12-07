@@ -4,9 +4,10 @@ company_slug.py - company-to-slug registry for cross-application slug reuse
 
 Keeps one preferred folder slug per company so a repeat application for the same
 company reuses the same slug (e.g. "thermofisher") instead of the user being
-asked again and the slug drifting ("tfs" vs "thermofisher"). role-intake uses
-it through app_folder.py (Phase 4) and role_intake_assemble.py relabel (a
-corrected company), which import choose() and record(); the subcommands below remain for direct use.
+asked again and the slug drifting ("tfs" vs "thermofisher"). role-intake runs
+lookup in Phase 2 to show the slug for confirmation; app_folder.py (Phase 4)
+and role_intake_assemble.py relabel (a corrected company) import choose() and
+record(). record and backfill remain for direct use.
 
 The registry lives at <personal>/<company_slugs_file> (both from
 config.yaml), at the root of the private nested personal/ repo, as YAML keyed
@@ -59,7 +60,7 @@ _HEADER = (
     '# Company -> preferred folder slug registry.\n'
     '#\n'
     '# One entry per company, keyed by the slug used in application folder names\n'
-    '# (<slug>_APP-NNN_YYYY-MM). role-intake Phase 4 looks a company up here before\n'
+    '# (<slug>_APP-NNN_YYYY-MM). role-intake looks a company up here before\n'
     '# asking for a slug, so a repeat application reuses the same slug. Maintained\n'
     '# by scripts/company_slug.py; edit through the script rather than by hand.\n'
 )

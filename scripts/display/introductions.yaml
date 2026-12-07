@@ -22,7 +22,7 @@ jd-clean: |
 
   The working copy of the job description is cleaned so later steps read only the posting, in a regular layout, under its own headings. Run again on any application to rebuild it from the original text.
 
-  Have ready: the APP-NNN. Keep the original job posting open until the headings are confirmed: you will compare against it when deleting text, checking the layout and confirming the headings.
+  Keep the original job posting open until the headings are confirmed: you will compare against it when deleting text, checking the layout and confirming the headings.
 
   Steps:
     1. On a rerun, the working copy is rebuilt from the original text, and you choose whether to reuse your earlier deletions and headings or make them again.
@@ -46,8 +46,6 @@ role-research: |
     3. Check it, then you review and approve.
 
   Next: role-extract pulls out the job's requirements and ranks its needs.
-
-  Have ready: the APP-NNN of a role whose job description jd-clean has finished.
 
 role-extract: |
   # role-extract - extract the requirements and rank the needs

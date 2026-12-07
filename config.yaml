@@ -44,7 +44,9 @@ filenames:
   jd_review_items_file: jd_review_items.md     # in <app-folder>/scratch/; jd_review.py items writes the flags not yet answered, with the lines around each, for the jd-form-reviewer agent
   jd_review_verdicts_file: jd_review_verdicts.md  # in <app-folder>/scratch/; the jd-form-reviewer agent writes fix, dismiss or ask for each item
   jd_review_answered_file: jd_review_answered.tsv # in <app-folder>/scratch/; jd_review.py apply records each answered flag, so a re-run does not review it again
-  jd_before_rerun_file: jd_before_rerun.md      # in <app-folder>/scratch/; scripts/ingest/jd_rerun.py save keeps the cleaned jd.md here before a jd-clean rerun rebuilds it, and replays its deletions and headings from it
+  jd_before_rerun_file: jd_before_rerun.md      # in <app-folder>/scratch/; scripts/ingest/jd_rerun.py save keeps the cleaned jd.md here before a jd-clean rerun rebuilds it, and replays its deletions and headings from it; a rerun is under way while it exists
+  jd_before_rerun_dir: before_rerun             # in <app-folder>/scratch/; jd_rerun.py save moves role-extract's files for the old jd.md here, and restore moves them back
+  jd_rerun_state_file: jd_rerun_state.txt       # in <app-folder>/scratch/; jd_rerun.py save records the earlier JD cleaned date and the files it moved, so restore can undo the rerun
   jd_review_log_file: jd-review-log.md        # at the personal/ root; every fix the reviewer proposed and the user's answer, across applications; counts toward dropping the approval step
   build_issues_log: build_issues.md            # in the design/ folder; appended to on provisional builds
   retrieval_manifest: retrieval.md             # written into each application folder by the retrieval skill
@@ -120,7 +122,7 @@ sentence_abbreviations: [Dr, Mr, Mrs, Ms, Sr, Jr, Inc, Ltd, Corp, Co, St, Dept, 
 # A job site's own page labels, not the employer's text (scripts/role_intake_assemble.py
 # ingest). A line that is exactly one of these (case ignored), among the first
 # job_site_label_lines lines of text, is left out of jd.md; jd_raw.txt keeps it
-# and Phase 7 lists it as removed. 'About the job' is LinkedIn's (16 of 26
+# and jd-clean Phase 3 lists it as removed. 'About the job' is LinkedIn's (16 of 26
 # postings, always the 1st or 2nd line of text, after a pasted title).
 job_site_labels: [About the job]
 job_site_label_lines: 3

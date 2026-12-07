@@ -55,7 +55,7 @@ AGENTS = {
     'jd-marker': {'files': ['jd_sentences', 'jd_marks']},
     # The splitter's output name is a config filenames key, shared with jd_split_check.py.
     'jd-splitter': {'files': ['jd_sentences'], 'output': 'jd_split_file'},
-    # jd-clean's two agents (Phases 3 and 4) take no facts from the session log.
+    # jd-clean's two agents (Phases 4 and 5) take no facts from the session log.
     'jd-leftover-reviewer': {'files': ['jd'], 'output': 'jd_leftover_file'},
     'jd-form-reviewer': {'files': ['jd_review_items'], 'output': 'jd_review_verdicts_file'},
     'axis-classifier': {'files': ['jd', 'comms?', 'research', 'jd_needs']},

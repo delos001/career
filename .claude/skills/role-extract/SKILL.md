@@ -16,6 +16,7 @@ Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-N
 
 - **There is no folder or no session log:** role-intake has not finished for this APP-NNN. Tell the user role intake must be completed first and stop.
 - **There is no `research.md`, or `Research Completed Date` in the session log is still pending:** tell the user role research must be completed and approved first and stop.
+- **`JD Cleaned Date` in the session log is pending** (a jd-clean rerun has not finished): tell the user to finish or cancel the rerun with `/jd-clean` first and stop.
 - **There is no `<scratch>/jd_marks.md`:** go to Phase 0.
 - **Otherwise:** go to Phase 3.
 
