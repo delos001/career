@@ -2,8 +2,6 @@
 
 The job description may include text that is not related to the posting and could create issues with later steps that read each line as part of the job or mistake it for a detail about the role.
 
-The original job description was copied to create a working file (jd.md) where issues can be fixed for use in later steps.
-
 Please open the job description working file [jd.md link] and follow the instructions below:
 
 Delete anything that is not part of the job posting itself, such as:

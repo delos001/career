@@ -1987,6 +1987,57 @@ def test_application_folder_is_created_on_purpose():
     assert out.splitlines()[1] != app_id and out.splitlines()[2] == 'halloway', out
     assert os.path.isdir(out.splitlines()[0]), out
 
+    # 2026-12-07 (user, role-intake-folder-first-2026-12): role-intake creates
+    # the folder and the session log first, under the pending slug, and enters
+    # each fact once known, after its file; what is still pending is what is
+    # not done, and the hand-off check fails until nothing is. relabel names
+    # the folder once the company is confirmed.
+    pending = cfg['naming']['pending_slug']
+    code, out = run('app_folder.py', 'start')
+    assert code == 0, out
+    folder, app_id = out.splitlines()[:2]
+    assert os.path.isdir(folder) and folder.endswith(f'{pending}_{app_id}_{ym}'), out
+    code, out = run('paths.py', 'app', app_id)
+    assert code == 0 and out.strip() == folder, f'a pending folder was not found by its APP-NNN:\n{out}'
+    code, out = run('role_intake_assemble.py', 'init', '--folder', folder, '--start-date', '2026-02-03')
+    assert code == 0, out
+    log_path = os.path.join(folder, 'session_log.md')
+    def field(label):
+        return re.search(rf'(?m)^- {label}: (.*)$', _util.read(log_path)).group(1)
+    assert all(field(f) == '_(pending)_' for f in ('Company', 'Role', 'JD file', 'JD source',
+                                                     'Comms file', 'Comms source')), _util.read(log_path)
+    assert field('APP-NNN') == app_id, _util.read(log_path)
+    _util.write(os.path.join(folder, 'jd_raw.txt'), 'Director, Data Operations at Halloway Labs.\n')
+    code, out = run('role_intake_assemble.py', 'set', '--folder', folder, '--jd-source', 'pasted')
+    assert code == 0 and field('JD source') == 'pasted', out
+    code, out = run('role_intake_assemble.py', 'relabel', '--folder', folder, '--company', 'Ostrander Bio',
+                    '--role', 'Director', '--slug', pending)
+    assert code != 0 and pending in out and os.path.isdir(folder), f'the pending slug was taken by a company:\n{out}'
+    code, out = run('role_intake_assemble.py', 'relabel', '--folder', folder, '--company', 'Halloway Labs',
+                    '--role', 'Director, Data Operations')
+    assert code == 0, out
+    named = out.strip()
+    assert named.endswith(f'halloway_{app_id}_{ym}') and os.path.isdir(named) and not os.path.exists(folder), out
+    folder, log_path = named, os.path.join(named, 'session_log.md')
+    assert (field('Company'), field('Role')) == ('Halloway Labs', 'Director, Data Operations'), _util.read(log_path)
+    assert _util.read(log_path).startswith(f'# Session Log: Halloway Labs | Director, Data Operations | {ym}')
+    code, out = run('role_intake_assemble.py', 'set', '--folder', folder, '--comms-source', 'none')
+    assert code == 0 and (field('Comms source'), field('Comms file')) == ('none', 'none'), out
+    code, out = run('role_intake_qc.py', 'check', '--folder', folder)
+    assert code != 0 and 'pending' in out, f'a log with the JD file pending passed the hand-off check:\n{out}'
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    os.path.join(folder, 'jd_raw.txt'), *JD_IDENT)
+    assert code == 0 and field('JD file') == 'jd.md', out
+    code, out = run('role_intake_qc.py', 'check', '--folder', folder)
+    assert code == 0, f'a finished intake failed its hand-off check:\n{out}'
+    # A folder still under the pending slug fails the hand-off check.
+    code, out = run('app_folder.py', 'start')
+    unnamed = out.splitlines()[0]
+    for name in ('jd.md', 'jd_raw.txt', 'session_log.md'):
+        shutil.copy(os.path.join(folder, name), unnamed)
+    code, out = run('role_intake_qc.py', 'check', '--folder', unnamed)
+    assert code != 0 and 'not yet named' in out, f'an unnamed folder passed the hand-off check:\n{out}'
+
 
 def test_role_intake_checks_its_own_handoff():
     """Shipped 2026-11-16: once research moved out, role-intake handed off with
@@ -2008,7 +2059,7 @@ def test_role_intake_checks_its_own_handoff():
     assert code != 0 and 'came from' in out, f'init recorded the folder copy as the JD source:\n{out}'
     code, out = run('role_intake_assemble.py', 'init', '--folder', folder, '--company', 'Halloway Labs',
                     '--role', 'Director, Data Operations', '--start-date', '2026-02-03',
-                    '--jd-source', 'pasted')
+                    '--jd-source', 'pasted', '--comms-source', 'none')
     assert code == 0, out
     assert '- JD source: pasted' in _util.read(os.path.join(folder, 'session_log.md')), out
 
@@ -2023,7 +2074,7 @@ def test_role_intake_checks_its_own_handoff():
     _util.write(log_path, log)
 
     # role-research waits for jd-clean to finish (2026-12-04): the session log
-    # exists from role-intake Phase 5, before jd.md is cleaned, so its
+    # exists from role-intake Phase 6, before jd.md is cleaned, so its
     # existence does not mean jd.md is ready. The date stays pending until
     # the user approves moving on.
     import role_research_qc as riq
@@ -2054,7 +2105,7 @@ def test_role_intake_checks_its_own_handoff():
     # it; once research exists, replacing it would drop later work.
     init = ('role_intake_assemble.py', 'init', '--folder', folder, '--company', 'Halloway Labs',
             '--role', 'Director, Data Operations', '--start-date', '2026-02-03',
-            '--jd-source', 'https://example.com/jd')
+            '--jd-source', 'https://example.com/jd', '--comms-source', 'none')
     code, out = run(*init)
     assert code != 0 and 'exists' in out, f'init overwrote a session log without --replace:\n{out}'
     code, out = run(*init, '--replace')
@@ -2165,6 +2216,11 @@ def test_jd_clean_rerun_replays_deletions_and_headings():
                                                short)
     assert [t for _, t in deleted] == ['Apply now'], deleted
     assert cut == [(6, 'Runs the data office. Call Ann at 555.')], cut
+    # A deleted line between two blank lines leaves one, not both, and a
+    # deletion at the end leaves no blank lines there (Veeva APP-002, 2026-12-07).
+    spaced = 'Interviewing\n\nWe value your time.\n\nFollow the process.\nPay.\n\nOffices.\n\nEqual opportunity.\n'
+    text, _, _ = jd_rerun.delete_saved(spaced, head + spaced, head + 'Interviewing\n\nFollow the process.\nPay.\n')
+    assert text == head + 'Interviewing\n\nFollow the process.\nPay.\n', text
     code, out = run(rerun, 'headings', '--folder', folder)
     assert code == 0 and 'Placed 3 heading' in out and 'Could not place' not in out, out
     assert _util.read(jd_md) == (head + '## Duties & Responsibilities\nRuns the data office.\nOwns the roadmap.\n'
@@ -2245,7 +2301,7 @@ def test_jd_reaches_disk_without_being_retyped():
     assert code == 0, printed
     jd_body = _util.read(os.path.join(folder, 'jd.md')).partition('\n\n---\n\n')[2]
     assert jd_body == _util.read(out), 'jd.md is not the extracted text'
-    assert os.path.isfile(out), 'ingest deleted an input file outside temp/'
+    assert os.path.isfile(out), "ingest deleted an input file outside the folder's scratch"
 
     # 2026-12-04: ingest copies the JD unchanged, wrapped lines included; the
     # user deletes non-posting text before any layout fix (jd-form-at-intake-2026-12).
@@ -2267,19 +2323,16 @@ def test_jd_reaches_disk_without_being_retyped():
     assert _util.read(os.path.join(folder, 'jd.md')) == built, 'jd.md rebuilt from jd_raw.txt differs'
     assert _util.read(raw_path) == _util.read(wrapped), 're-ingesting from jd_raw.txt changed it'
 
-    # An input file in temp/ is deleted once saved, so Phase 1 and 3 files do not pile up.
-    root, cfg = _config.load()
-    staged = os.path.join(root, cfg['paths']['temp'], 'intake', 'run_tests_jd.txt')
-    try:
-        _util.write(staged, _util.read(out))
-        os.remove(os.path.join(folder, 'jd.md'))
-        code, printed = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file', staged, *JD_IDENT)
-        assert code == 0, printed
-        assert os.path.isfile(os.path.join(folder, 'jd.md')), 'jd.md not written'
-        assert not os.path.exists(staged), 'the temp input file was left behind'
-    finally:
-        if os.path.exists(staged):
-            os.remove(staged)
+    # 2026-12-07: role-intake saves each message in the folder's scratch; ingest
+    # deletes it once it is in comms.md, and keeps jd_raw.txt, its JD input.
+    staged = os.path.join(folder, 'scratch', 'comms1.txt')
+    _util.write(staged, 'A note from the recruiter.\n')
+    code, printed = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file', raw_path,
+                        *JD_IDENT, '--comms', staged, 'pasted')
+    assert code == 0, printed
+    assert 'A note from the recruiter.' in _util.read(os.path.join(folder, 'comms.md')), 'comms.md not written'
+    assert not os.path.exists(staged), 'the message file was left in scratch'
+    assert _util.read(raw_path) == _util.read(wrapped), 'ingest changed or removed jd_raw.txt'
 
 
 def test_jd_headings_unmark_one_wrong_heading_in_place():
@@ -2838,7 +2891,7 @@ def test_ingest_clears_the_review_files_of_the_old_jd():
     folder = out.splitlines()[0]
     scratch = os.path.join(folder, 'scratch')
     os.makedirs(scratch, exist_ok=True)
-    stale = ['jd_leftover.md', 'jd_normalize_report.md', 'jd_flags.tsv',
+    stale = ['jd_removed_done.txt', 'jd_leftover.md', 'jd_normalize_report.md', 'jd_flags.tsv',
              'jd_review_items.md', 'jd_review_verdicts.md', 'jd_review_answered.tsv']
     for name in stale + ['keep.md']:
         _util.write(os.path.join(scratch, name), 'x\n')
@@ -2951,10 +3004,65 @@ def test_jd_removed_puts_chosen_lines_back_in_place():
     assert code != 0 and 'L2' in out, f'a line still in jd.md was restored:\n{out}'
     code, out = run(script, '--folder', folder, '--restore', 'L1', 'L3', '5')
     assert code == 0, out
-    assert _util.read(jd_md) == header + ('Apply now\nAbout us\nWe make medicines for rare diseases.\nSave job'
-                                          '\n\n\nLeads the data team.  \n'), _util.read(jd_md)
+    assert _util.read(jd_md) == header + ('Apply now\nAbout us\nWe make medicines for rare diseases.\n\nSave job'
+                                          '\n\nLeads the data team.  \n'), _util.read(jd_md)
     code, out = run(script, '--folder', folder)
     assert out.splitlines()[1:] == ['  L7: Jane Roe'], out
+    # 2026-12-07 (Veeva APP-002 rerun): nothing recorded that the check was
+    # answered, so a run stopped after it asked again, and a rerun's replayed
+    # deletions deleted the lines put back. --done records it; the resume
+    # check reads the file.
+    done = os.path.join(folder, 'scratch', 'jd_removed_done.txt')
+    code, out = run(script, '--folder', folder, '--done')
+    assert code == 0, out
+    assert _util.read(done) == 'L7: Jane Roe\n', _util.read(done)
+    skill = _util.read(os.path.join(REPO_ROOT, '.claude', 'skills', 'jd-clean', 'SKILL.md'))
+    resume = skill.split('## Resume check', 1)[1].split('## Phase 0', 1)[0]
+    assert 'jd_removed_done.txt' in resume, 'the resume check does not read the deletion check record'
+
+
+def test_jd_removed_puts_back_the_blank_lines_around_a_line():
+    """Built 2026-12-07 (Veeva APP-002): the user deleted a section with its
+    blank lines, then put the heading back, and it landed glued to the line
+    above. A line put back takes the blank lines that sat directly above and
+    below it in jd_raw.txt, without doubling one jd.md already has; put back
+    in one go or in two, the result is the same. Blank lines a deletion left
+    behind (a rerun's replayed deletions leave them) are replaced, not added
+    to, mid-posting or at the end of the file.
+    """
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    raw = 'Last item.\n\nInterviewing\n\nWe value your time.\n\nStep one.\nStep two.\nPerks\n'
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', raw), *JD_IDENT)
+    assert code == 0, out
+    jd_md = os.path.join(folder, 'jd.md')
+    header = _util.read(jd_md).partition('---\n\n')[0] + '---\n\n'
+    script = os.path.join('ingest', 'jd_removed.py')
+    want = header + 'Last item.\n\nInterviewing\n\nStep one.\nStep two.\nPerks\n'
+    _util.write(jd_md, header + 'Last item.\nPerks\n')
+    for batch in (['L7', 'L8'], ['L3']):
+        code, out = run(script, '--folder', folder, '--restore', *batch)
+        assert code == 0, out
+    assert _util.read(jd_md) == want, f'put back in two goes:\n{_util.read(jd_md)}'
+    _util.write(jd_md, header + 'Last item.\nPerks\n')
+    code, out = run(script, '--folder', folder, '--restore', 'L3', 'L7', 'L8')
+    assert code == 0, out
+    assert _util.read(jd_md) == want, f'put back in one go:\n{_util.read(jd_md)}'
+    _util.write(jd_md, header + 'Last item.\n\n\n\nStep one.\nStep two.\nPerks\n')
+    code, out = run(script, '--folder', folder, '--restore', 'L3')
+    assert code == 0, out
+    assert _util.read(jd_md) == want, f'blank lines left behind mid-posting:\n{_util.read(jd_md)}'
+    raw = 'Pay.\n\nOffices.\n\nEqual opportunity.\n'
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', raw), *JD_IDENT)
+    assert code == 0, out
+    _util.write(jd_md, header + 'Pay.\n\n\n')
+    code, out = run(script, '--folder', folder, '--restore', 'L3', 'L5')
+    assert code == 0, out
+    assert _util.read(jd_md) == header + 'Pay.\n\nOffices.\n\nEqual opportunity.\n', \
+        f'blank lines left behind at the end:\n{_util.read(jd_md)}'
 
 
 def test_jd_normalize_puts_every_kind_of_layout_problem_into_form():

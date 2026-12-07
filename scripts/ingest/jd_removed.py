@@ -16,9 +16,16 @@ or no and never has to find where a line belongs:
     text, so the two versions never stand side by side;
   - a deleted line goes back right after the jd.md line that came before it
     in jd_raw.txt (at the start of the JD body if none did), in jd_raw.txt
-    order when several go back to the same place.
+    order when several go back to the same place, with the blank lines that
+    sat directly above and below it in jd_raw.txt, in place of any blank
+    lines left behind where it was deleted.
 Each line put back is also added to the scratch restored file, so the leftover
 check (ingest/jd_leftover.py) does not offer it for deletion again.
+
+--done records that the user has answered every removed line, by writing the
+lines still removed to the scratch done file; jd-clean's resume check reads
+its presence, so a stopped run does not ask again. It may be given with
+--restore in one call.
 
 Run it before any layout fix (ingest/jd_normalize.py): a fix changes lines, which
 would then show up here as removals.
@@ -27,7 +34,7 @@ Author    : Jason Delosh
 Created   : 2026-12-04
 Project   : career
 Usage     : python scripts/ingest/jd_removed.py --folder <app_folder>
-            python scripts/ingest/jd_removed.py --folder <app_folder> --restore L12 L15
+            python scripts/ingest/jd_removed.py --folder <app_folder> --restore L12 L15 --done
 Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py (body start)
 """
 
@@ -106,8 +113,35 @@ def removed(raw_text, jd_text):
 # Restoring
 # Replacements change no line positions, so they are applied first; insertions
 # are then applied from the bottom of the file up, so an earlier insertion
-# never shifts the anchor of a later one.
+# never shifts the anchor of a later one. A deleted line takes its jd_raw.txt
+# blank lines with it: the user deletes a section's blank lines along with its
+# text, and the layout steps read a blank line as a break between two lines
+# (jd_normalize.py never joins across one), so a line put back without it
+# could be joined onto the line above (Veeva APP-002, 2026-12-07). A deletion
+# can also leave its blank lines behind (a rerun replaying deletions does), so
+# those are replaced rather than added to, or a run of blank lines builds up.
 # ---------------------------------------------------------------------------
+
+def _blank(lines, i):
+    """True when lines[i] exists and is blank."""
+    return 0 <= i < len(lines) and not lines[i].strip()
+
+
+def _block(raw_lines, numbers):
+    """Return (above, lines, below) for the jd_raw.txt lines 'numbers' (sorted, 1-based).
+
+    'lines' holds the lines, with one blank line between two that a blank line
+    separated in jd_raw.txt; 'above' and 'below' are True when a blank line sat
+    directly above the first or below the last in jd_raw.txt.
+    """
+    out = []
+    for prev, n in zip([None] + numbers, numbers):
+        if prev is not None and (_blank(raw_lines, prev) or _blank(raw_lines, n - 2)):
+            out.append('')
+        out.append(raw_lines[n - 1].rstrip())
+    return _blank(raw_lines, numbers[0] - 2), out, _blank(raw_lines, numbers[-1])
+
+
 
 def restore(raw_text, jd_text, numbers):
     """Return jd_text with the jd_raw.txt lines numbered in 'numbers' put back.
@@ -118,7 +152,11 @@ def restore(raw_text, jd_text, numbers):
     raw, place, start = _align(raw_text, jd_text)
     index_of = {n: k for k, (n, _) in enumerate(raw)}
     lines = jd_text.split('\n')
-    inserts = {}  # jd.md index to insert after -> [raw text, in jd_raw.txt order]
+    # The '' after a final newline is not a blank line; it is put back at the end.
+    ends_newline = len(lines) > 1 and lines[-1] == ''
+    if ends_newline:
+        lines.pop()
+    inserts = {}  # jd.md index to insert after -> [jd_raw.txt line numbers, in order]
     for n in sorted(set(numbers)):
         k = index_of.get(n)
         if k is None or place[k][0] == 'kept':
@@ -134,10 +172,22 @@ def restore(raw_text, jd_text, numbers):
             if place[prev][0] != 'deleted':
                 anchor = place[prev][1]
                 break
-        inserts.setdefault(anchor, []).append(text)
+        inserts.setdefault(anchor, []).append(n)
     for anchor in sorted(inserts, reverse=True):
-        lines[anchor + 1:anchor + 1] = inserts[anchor]
-    return '\n'.join(lines)
+        above, block, below = _block(raw_lines, inserts[anchor])
+        # The blank lines already between the anchor and the next line (left
+        # behind when the text was deleted) are replaced, so the gaps above and
+        # below the block hold one blank line each at most, never a run.
+        end = anchor + 1
+        while _blank(lines, end):
+            end += 1
+        left = end > anchor + 1
+        if above and not _blank(lines, anchor):
+            block = [''] + block
+        if (below or left) and end < len(lines):
+            block = block + ['']
+        lines[anchor + 1:end] = block
+    return '\n'.join(lines + [''] if ends_newline else lines)
 
 
 # ---------------------------------------------------------------------------
@@ -149,6 +199,8 @@ def main():
     parser.add_argument('--folder', required=True, help='absolute path to the application folder')
     parser.add_argument('--restore', nargs='+', metavar='LINE',
                         help='jd_raw.txt line numbers to put back, as listed (L12 or 12)')
+    parser.add_argument('--done', action='store_true',
+                        help='the user has answered every removed line: record the check as finished')
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding='utf-8')
     _, cfg = _config.load()
@@ -172,6 +224,15 @@ def main():
         before = _util.read(restored_path) if os.path.isfile(restored_path) else ''
         _util.write(restored_path, before + ''.join(raw_lines[n - 1].strip() + '\n' for n in sorted(set(numbers))))
         print(f'Put back {len(set(numbers))} line(s): ' + ', '.join(f'L{n}' for n in sorted(set(numbers))))
+    if args.done:
+        # The resume check reads this file's presence: without it, a run
+        # stopped after the check would ask every question again, and a
+        # rerun's replayed deletions would delete the lines put back.
+        left = removed(_util.read(paths[0]), _util.read(paths[1]))
+        done_path = os.path.join(args.folder, fn['scratch_subdir'], fn['jd_removed_done_file'])
+        _util.write(done_path, ''.join(f'L{n}: {text}\n' for n, text in left))
+        print(f'Deletion check recorded as done; {len(left)} line(s) stay removed.')
+    if args.restore or args.done:
         return 0
     lines = removed(_util.read(paths[0]), _util.read(paths[1]))
     if not lines:

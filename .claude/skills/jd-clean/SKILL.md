@@ -21,8 +21,9 @@ Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-N
    - `<app_folder>/scratch/jd_normalize_report.md` starts `# jd_normalize after-headings` and does not list lines `Not yet in form`: go to Phase 8.
    - That report starts `# jd_normalize after-headings`, or `jd.md` has a line marked `## `: go to Phase 7.
    - `<app_folder>/scratch/jd_normalize_report.md` exists: go to Phase 5.
-   - `<app_folder>/scratch/jd_leftover.md` exists: the deleted lines were already checked; go to Phase 4, running `show` without dispatching the agent again. It shows only the lines not yet deleted.
-   - Otherwise: go to Phase 0. Then, on a rerun (see Phase 1), go to Phase 1's question; else go to Phase 2. This is a first run, or one stopped while the user was deleting; showing the instruction again does no harm.
+   - `<app_folder>/scratch/jd_leftover.md` exists: go to Phase 4, running `show` without dispatching the agent again. It shows only the lines not yet deleted.
+   - `<app_folder>/scratch/jd_removed_done.txt` exists: the deleted lines were already checked; go to Phase 4.
+   - Otherwise: go to Phase 0. Then, on a rerun (see Phase 1), go to Phase 1's question; else go to Phase 2. This is a first run, or one stopped while the user was deleting or answering the deletion check; showing the instruction again does no harm.
 
 ## Phase 0 - Show the intro
 
@@ -44,7 +45,7 @@ Only on a rerun (resume case 3). A run is a rerun while `<app_folder>/scratch/jd
 
 ## Phase 3 - Check the deletions
 
-- Run `python scripts/ingest/jd_removed.py --folder <app_folder>`. A removed line looks needed when it is a kind `templates/jd_edit_instruction.md` says to keep, or a duty, requirement or other fact about the job. Show each such line one at a time and ask whether it should go back; then show the rest in one list to scan, and ask whether any of those should go back. Once every line is answered, if any should go back, run it again with `--restore` and their line numbers (e.g. `--restore L12 L15`); it puts each line back in its place in `jd.md`.
+- Run `python scripts/ingest/jd_removed.py --folder <app_folder>`. A removed line looks needed when it is a kind `templates/jd_edit_instruction.md` says to keep, or a duty, requirement or other fact about the job. Show each such line one at a time and ask whether it should go back; then show the rest in one list to scan, and ask whether any of those should go back. Once every line is answered, run it again with `--done`, adding `--restore` and the line numbers of any that should go back (e.g. `--restore L12 L15 --done`); it puts each line back in its place in `jd.md` and records the check as finished.
 
 ## Phase 4 - Check for lines the job site added
 
@@ -66,8 +67,8 @@ Only on a rerun (resume case 3). A run is a rerun while `<app_folder>/scratch/jd
 On a rerun, first ask: "Reuse your earlier headings, or confirm them again?" On **reuse**, run `python scripts/ingest/jd_rerun.py headings --folder <app_folder>`:
 
 - If it says the earlier cleaning marked no headings, go to Phase 7 with `--no-headings`.
-- If it lists headings it could not place, take only those through steps 2, 3 and 5 to 9 as the list, leaving out steps 1 and 4. An added heading it could not place goes through step 3.
-- Otherwise go to Phase 7.
+- Otherwise run step 3 over the whole JD: a line put back this time but left out last time, or misplaced by the replay, can sit under an unrelated heading. An added heading it could not place goes through step 3 too.
+- Take the headings it could not place and the headings accepted in step 3 through steps 2 and 5 to 9 as the list, leaving out steps 1 and 4. If there are none, go to Phase 7.
 
 Definitions:
 

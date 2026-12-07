@@ -39,6 +39,7 @@ filenames:
   jd_normalize_report_file: jd_normalize_report.md  # in <app-folder>/scratch/; scripts/ingest/jd_normalize.py --write saves its last report there; jd-clean's resume check reads its presence
   jd_leftover_file: jd_leftover.md             # in <app-folder>/scratch/; the jd-leftover-reviewer agent lists the jd.md lines it thinks the job site added, for scripts/ingest/jd_leftover.py
   jd_restored_file: jd_restored.txt            # in <app-folder>/scratch/; scripts/ingest/jd_removed.py --restore adds each line the user put back, so jd_leftover.py show never offers it for deletion
+  jd_removed_done_file: jd_removed_done.txt    # in <app-folder>/scratch/; scripts/ingest/jd_removed.py --done writes the lines still removed when the user has answered the deletion check; jd-clean's resume check reads its presence
   jd_leftover_shown_file: jd_leftover_shown.tsv  # in <app-folder>/scratch/; jd_leftover.py show saves each listed line's number and text, so delete finds the line even if jd.md changed
   jd_flags_file: jd_flags.tsv                # in <app-folder>/scratch/; scripts/ingest/jd_normalize.py before-headings writes every possible form problem it flags, for scripts/ingest/jd_review.py
   jd_review_items_file: jd_review_items.md     # in <app-folder>/scratch/; jd_review.py items writes the flags not yet answered, with the lines around each, for the jd-form-reviewer agent
@@ -231,6 +232,9 @@ naming:
   # <stem> identifies one evaluated job. Tokens: {slug} {app_id} {ym}.
   # Used as the application folder name and as the base of the session-log filename.
   application_stem: "{slug}_{app_id}_{ym}"
+  # The {slug} of a folder role-intake has created but not yet named for its
+  # company (scripts/app_folder.py start, then name); no company may use it.
+  pending_slug: "new"
   # Application ID: a global counter, e.g. APP-004.
   app_id_prefix: "APP-"
   app_id_digits: 3

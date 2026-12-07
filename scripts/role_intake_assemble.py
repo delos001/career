@@ -8,7 +8,7 @@ for jd-clean a rebuilt jd.md and the JD cleaned date, so
 the skill does mechanical file-writing through a deterministic tool instead of
 by hand. One subcommand per write point:
 
-  ingest    Phase 6 - save the messages as comms.md, each opened by a line
+  ingest    Phase 7 - save the messages as comms.md, each opened by a line
             naming its source (--comms, once per message), and save the JD text
             unchanged as jd_raw.txt and copy it to jd.md, headed by the
             confirmed title and company, leaving out a job site's page label near the top (config
@@ -17,19 +17,24 @@ by hand. One subcommand per write point:
             Clears the review files a previous jd.md left in scratch and sets
             the session log's JD cleaned date back to pending. Without
             --jd-text-file only comms.md is written (a messages fix). Refuses a
-            folder that was never created. Deletes its input files once saved,
-            but only those inside temp/ (the working files of Phases 1 and 3).
-  init      Phase 5 - write the initial session log (metadata filled in, the
-            JD cleaned and research dates and axis sections marked pending) into
-            the folder, before ingest, so the sources are on disk if the run
-            stops. --replace rewrites it, refused once research or a later
-            section exists.
+            folder that was never created. Fills the session log's JD file and
+            Comms file fields once their files are written. Deletes its input
+            files once saved, but only those inside the folder's scratch/
+            (role-intake's working copies of the messages).
+  init      Phase 1 - write the session log as soon as the folder exists: the
+            APP-NNN, month and start date filled in, every other field pending
+            unless given, so each fact is entered the moment it is known and
+            the log shows what is not done. --replace rewrites it, refused once
+            research or a later section exists.
+  set       Phases 2 and 5 - write the JD source, or the messages' sources
+            ('none' when there are none), once the file is saved.
   cleaned   End of jd-clean - write the JD cleaned date once the user
             approves moving on; role-research waits for it. Removes a
             rerun's saved copy, which marks a rerun as under way.
-  relabel   Correction - fix the company and/or title in place, keeping the
-            APP-NNN, and rename the folder when the slug changes. Used by
-            role-intake and role-research.
+  relabel   Phase 4 and corrections - write the confirmed company and title
+            in place, keeping the APP-NNN, and rename the folder for the slug
+            (from new_APP-NNN_YYYY-MM on a first run). Used by role-intake
+            and role-research.
 
 research.md is written by the role-research skill (role_research_assemble.py)
 and the pending sections by role-classify (role_classify_assemble.py).
@@ -44,7 +49,8 @@ Author    : Jason Delosh
 Created   : 2026-05-14
 Project   : career
 Usage     : python scripts/role_intake_assemble.py ingest  --folder ... [--jd-text-file ... --title ... --company ...] [--comms FILE SOURCE ...]
-            python scripts/role_intake_assemble.py init     --folder ... --company ... --role ... --start-date ... --jd-source ... [--comms-source ...] [--replace]
+            python scripts/role_intake_assemble.py init     --folder ... --start-date ... [--company ... --role ... --jd-source ... --comms-source ...] [--replace]
+            python scripts/role_intake_assemble.py set      --folder ... [--jd-source ...] [--comms-source ...]
             python scripts/role_intake_assemble.py cleaned  --folder ... --date ...
             python scripts/role_intake_assemble.py relabel  --folder ... [--company ... [--slug ...]] [--role ...]
 Depends   : pyyaml (via _config)
@@ -61,6 +67,8 @@ import company_slug
 
 # The marker a field carries until the skill that fills it has run.
 PENDING = '_(pending)_'
+# The comms fields' value once the user has said there are no messages.
+NO_COMMS = 'none'
 
 # ---------------------------------------------------------------------------
 # Shared helpers
@@ -89,8 +97,33 @@ def _stem_ids(folder, cfg):
     return m.group(1), m.group(2)
 
 
+def _check_sources(app_folder, args):
+    """Raise when --jd-source or --comms-source names a file inside the application folder.
+
+    A source records where the text came from (URL, original file path, or
+    "pasted"). Its copy in the folder is already named by the 'file' field,
+    and a folder path goes stale when relabel renames the folder.
+    """
+    folder_prefix = app_folder + os.sep
+    for flag, value in (('--jd-source', args.jd_source), ('--comms-source', args.comms_source)):
+        if value and os.path.isabs(value) and os.path.abspath(value).startswith(folder_prefix):
+            raise ValueError(f'{flag} records where the text came from (a URL, the original file path, '
+                             f'or "pasted"), not its copy in the application folder: {value}')
+
+
+def _set_fields(log_path, values):
+    """Write each {label: value} into its '- <label>: ' line of the session log; raise when a line is absent."""
+    text = _util.read(log_path)
+    for label, value in values.items():
+        # Lambda replacement: the value is inserted literally.
+        text, count = re.subn(rf'(?m)^(- {re.escape(label)}:).*$', lambda m: f'{m.group(1)} {value}', text, count=1)
+        if not count:
+            raise ValueError(f'the session log has no "{label}" line: {log_path}')
+    _util.write(log_path, text)
+
+
 # ---------------------------------------------------------------------------
-# Subcommand: ingest  (role-intake Phase 6)
+# Subcommand: ingest  (role-intake Phase 7)
 # Writes the JD (and comms if present) into the application folder, after init
 # has written the session log; jd-clean also runs it to rebuild jd.md. The
 # folder must already exist: a missing one means app_folder.py was skipped.
@@ -102,9 +135,9 @@ _ADDRESS_LINE_RE = re.compile(r'(?:https?://|www\.)\S+', re.IGNORECASE)
 
 
 # Config filenames keys of the scratch files that describe one jd.md: the
-# restored lines, the leftover list and what was shown of it, the layout
-# report, the form flags and their review state.
-_REVIEW_FILES = ('jd_restored_file', 'jd_leftover_file', 'jd_leftover_shown_file',
+# restored lines, the deletion check's done record, the leftover list and what
+# was shown of it, the layout report, the form flags and their review state.
+_REVIEW_FILES = ('jd_restored_file', 'jd_removed_done_file', 'jd_leftover_file', 'jd_leftover_shown_file',
                  'jd_normalize_report_file', 'jd_flags_file',
                  'jd_review_items_file', 'jd_review_verdicts_file', 'jd_review_answered_file')
 
@@ -146,12 +179,24 @@ def cmd_ingest(args, repo_root, cfg):
         _util.write(comms_path, '\n\n'.join(f'Source: {source}\n\n{_util.read(path).strip()}'
                                             for path, source in args.comms) + '\n')
 
-    # The inputs are the working files of Phases 1 and 3; once saved they have no further
-    # use. Only files inside temp/ are removed, so a file passed from anywhere
-    # else is never deleted.
-    temp_dir = os.path.abspath(os.path.join(repo_root, cfg['paths']['temp'])) + os.sep
+    # Each file field is filled only now that its file is written, so a
+    # filled field always means the file is there.
+    log_path = os.path.join(app_folder, cfg['filenames']['session_log_file'])
+    if os.path.isfile(log_path):
+        written = {}
+        if args.jd_text_file:
+            written['JD file'] = cfg['filenames']['jd_file']
+        if comms_path is not None:
+            written['Comms file'] = cfg['filenames']['comms_file']
+        _set_fields(log_path, written)
+
+    # The messages are saved by role-intake as working files in the folder's
+    # scratch; once in comms.md they have no further use. Only files inside
+    # that scratch folder are removed, so a file passed from anywhere else is
+    # never deleted. The JD's input is jd_raw.txt itself, which stays.
+    scratch_dir = os.path.join(app_folder, cfg['filenames']['scratch_subdir']) + os.sep
     for used in [args.jd_text_file] + [path for path, _ in args.comms or []]:
-        if used and os.path.abspath(used).startswith(temp_dir):
+        if used and os.path.abspath(used).startswith(scratch_dir):
             os.remove(used)
 
     # Print the written paths for the record; init's sources are where the text
@@ -165,7 +210,7 @@ def cmd_ingest(args, repo_root, cfg):
 def _save_jd(args, app_folder, cfg):
     """Write jd_raw.txt and jd.md from the JD text file, and clear the old review files."""
     jd_path = os.path.join(app_folder, cfg['filenames']['jd_file'])
-    # Keep the JD as it arrived (Phase 1's extracted plain text) before any
+    # Keep the JD as it arrived (Phase 2's extracted plain text) before any
     # change, so jd.md can be rebuilt from it after the posting is gone. Nothing
     # edits it afterwards; a re-ingest may pass this same file as its input.
     raw_text = _util.read(args.jd_text_file)
@@ -196,10 +241,10 @@ def _save_jd(args, app_folder, cfg):
 
 
 # ---------------------------------------------------------------------------
-# Subcommand: init  (role-intake Phase 5)
-# Writes the initial session log into an already-existing application folder,
-# before ingest, so the sources are on disk if the run stops. It needs only the
-# confirmed metadata and where the JD and messages came from.
+# Subcommand: init  (role-intake Phase 1)
+# Writes the session log into the application folder as soon as it exists, so
+# each fact is entered the moment it is known and a stopped run resumes from
+# what the log shows as pending (role-intake-folder-first-2026-12).
 # ---------------------------------------------------------------------------
 
 def cmd_init(args, repo_root, cfg):
@@ -226,26 +271,27 @@ def cmd_init(args, repo_root, cfg):
             raise ValueError(f'the session log has sections from later skills ({", ".join(extra)}); '
                              f'--replace would drop them')
 
-    # A source records where the text came from (URL, original file path, or
-    # "pasted"). Its copy in the application folder is already named by the
-    # 'file' field, and a folder path goes stale when relabel renames the folder.
-    folder_prefix = app_folder + os.sep
-    for flag, value in (('--jd-source', args.jd_source), ('--comms-source', args.comms_source)):
-        if value and os.path.isabs(value) and os.path.abspath(value).startswith(folder_prefix):
-            raise ValueError(f'{flag} records where the text came from (a URL, the original file path, '
-                             f'or "pasted"), not its copy in the application folder: {value}')
+    _check_sources(app_folder, args)
 
+    # Each value is pending until the step that knows it fills it in; a file
+    # field is filled only once its file exists, so a filled field always
+    # means its file is saved and role-intake's resume check can read the log
+    # alone. 'none' says the user was asked and has no messages.
     jd_file_name = cfg['filenames']['jd_file']
     comms_file_name = cfg['filenames']['comms_file']
-    # comms_source presence signals that comms were ingested.
-    comms_file_value = comms_file_name if args.comms_source else ''
-    comms_source_value = args.comms_source or ''
+    jd_file_value = jd_file_name if os.path.isfile(os.path.join(app_folder, jd_file_name)) else PENDING
+    if os.path.isfile(os.path.join(app_folder, comms_file_name)):
+        comms_file_value = comms_file_name
+    elif args.comms_source == NO_COMMS:
+        comms_file_value = NO_COMMS
+    else:
+        comms_file_value = PENDING
 
     templates_dir = os.path.join(repo_root, cfg['paths']['templates'])
     skeleton = _util.skeleton(templates_dir, cfg['filenames']['session_log_template'])
     body = _util.fill(skeleton, {
-        'company': args.company,
-        'role': args.role,
+        'company': args.company or PENDING,
+        'role': args.role or PENDING,
         'ym': ym,
         'app_id': app_id_value,
         # Level and industry are decided by the role-classify skill, which
@@ -253,10 +299,10 @@ def cmd_init(args, repo_root, cfg):
         'role_level': PENDING,
         'industry': PENDING,
         'start_date': args.start_date,
-        'jd_file': jd_file_name,
-        'jd_source': args.jd_source,
+        'jd_file': jd_file_value,
+        'jd_source': args.jd_source or PENDING,
         'comms_file': comms_file_value,
-        'comms_source': comms_source_value,
+        'comms_source': args.comms_source or PENDING,
         # Not known yet: cleaned fills the JD cleaned date (jd-clean),
         # role-research the research date, role-classify the axes.
         'jd_cleaned_date': PENDING,
@@ -270,10 +316,40 @@ def cmd_init(args, repo_root, cfg):
 
 
 # ---------------------------------------------------------------------------
+# Subcommand: set  (role-intake Phases 2 and 5)
+# Writes a source into the session log as soon as it is known, after its file
+# is saved: the JD's once jd_raw.txt is written, the messages' once each is in
+# scratch. 'none' for messages also fills the Comms file field, since there
+# is no file to wait for.
+# ---------------------------------------------------------------------------
+
+def cmd_set(args, repo_root, cfg):
+    app_folder = _existing_folder(args.folder)
+    if not (args.jd_source or args.comms_source):
+        raise ValueError('give --jd-source, --comms-source, or both')
+    _check_sources(app_folder, args)
+    log_path = os.path.join(app_folder, cfg['filenames']['session_log_file'])
+    if not os.path.isfile(log_path):
+        raise FileNotFoundError(f'session log not found (run init first): {log_path}')
+    values = {}
+    if args.jd_source:
+        values['JD source'] = args.jd_source
+    if args.comms_source:
+        values['Comms source'] = args.comms_source
+        if args.comms_source == NO_COMMS:
+            if os.path.isfile(os.path.join(app_folder, cfg['filenames']['comms_file'])):
+                raise ValueError(f'{cfg["filenames"]["comms_file"]} exists; delete it first (ask the user) '
+                                 f'before recording that there are no messages')
+            values['Comms file'] = NO_COMMS
+    _set_fields(log_path, values)
+    print(log_path)
+
+
+# ---------------------------------------------------------------------------
 # Subcommand: cleaned  (end of jd-clean)
 # Writes the JD cleaned date once the user approves moving on. role-research
 # refuses to start while it is pending: the session log exists from
-# role-intake Phase 5, before jd.md is cleaned, so its presence alone does not
+# role-intake Phase 1, before jd.md is cleaned, so its presence alone does not
 # mean jd.md is ready. Rebuilding jd.md (ingest) sets it back to pending.
 # ---------------------------------------------------------------------------
 
@@ -315,8 +391,9 @@ def cmd_cleaned(args, repo_root, cfg):
 # ---------------------------------------------------------------------------
 # Subcommand: relabel  (correction, role-intake or role-research)
 # Corrects the company and/or title after the folder exists, keeping the
-# APP-NNN. Going back to Phase 3 and running forward would repeat Phase 4,
-# which claims a new APP-NNN and makes a second folder. Rewrites the session
+# APP-NNN. role-intake Phase 4 uses it to name a new_ folder for the confirmed
+# company; going back to Phase 1 would claim a new APP-NNN and make a second
+# folder. Rewrites the session
 # log's H1 and Company/Role lines, the research H1, and jd.md's identity header,
 # then renames the folder when the slug changes. --slug on
 # its own changes the company's registry slug, refused while another
@@ -452,7 +529,7 @@ def main():
     parser = argparse.ArgumentParser(description='role-intake artifact assembler')
     sub = parser.add_subparsers(dest='command', required=True)
 
-    p_ingest = sub.add_parser('ingest', help='Phase 6: write JD + comms into the application folder')
+    p_ingest = sub.add_parser('ingest', help='Phase 7: write JD + comms into the application folder')
     p_ingest.add_argument('--folder', required=True, help='the application folder printed by app_folder.py')
     p_ingest.add_argument('--jd-text-file', default=None,
                           help='path to a file holding the extracted JD text; leave out to save messages only')
@@ -464,28 +541,38 @@ def main():
                           help='confirmed company; written as the jd.md Company header line (with --jd-text-file)')
     p_ingest.set_defaults(func=cmd_ingest)
 
-    p_init = sub.add_parser('init', help='Phase 5: write initial session log (run before ingest); '
+    p_init = sub.add_parser('init', help='Phase 1: write the session log as soon as the folder exists; '
                                          'the APP-NNN and month come from the folder name')
     p_init.add_argument('--folder', required=True, help='the application folder')
-    p_init.add_argument('--company', required=True)
-    p_init.add_argument('--role', required=True)
-    # Level and industry are decided and written by the role-classify skill;
-    # init writes them as pending if not supplied.
+    # Every value below is written as pending when left out, and filled later
+    # by set, relabel or ingest. Level and industry are role-classify's.
+    p_init.add_argument('--company', default=None)
+    p_init.add_argument('--role', default=None)
     p_init.add_argument('--start-date', required=True, help='YYYY-MM-DD')
-    p_init.add_argument('--jd-source', required=True,
+    p_init.add_argument('--jd-source', default=None,
                         help='where the JD came from: URL, original file path, or "pasted"')
     p_init.add_argument('--comms-source', default=None,
-                        help='where the messages came from: URL, original file path, or "pasted"; omit if no comms')
+                        help='where the messages came from: URL, original file path, or "pasted", '
+                             'joined by "; "; "none" when there are none')
     p_init.add_argument('--replace', action='store_true',
                         help='rewrite an existing session log; refused once research or a later section exists')
     p_init.set_defaults(func=cmd_init)
+
+    p_set = sub.add_parser('set', help='Phases 2 and 5: write the JD source or the messages\' sources once known')
+    p_set.add_argument('--folder', required=True, help='the application folder')
+    p_set.add_argument('--jd-source', default=None,
+                       help='where the JD came from: URL, original file path, or "pasted"')
+    p_set.add_argument('--comms-source', default=None,
+                       help='where the messages came from, joined by "; "; "none" when there are none')
+    p_set.set_defaults(func=cmd_set)
 
     p_done = sub.add_parser('cleaned', help='end of jd-clean: write the JD cleaned date once the user approves moving on')
     p_done.add_argument('--folder', required=True, help='the application folder')
     p_done.add_argument('--date', required=True, help='YYYY-MM-DD')
     p_done.set_defaults(func=cmd_cleaned)
 
-    p_rel = sub.add_parser('relabel', help='correct company and/or title, keeping the APP-NNN')
+    p_rel = sub.add_parser('relabel', help='write or correct company and/or title, keeping the APP-NNN; '
+                                           'renames the folder for the slug')
     p_rel.add_argument('--folder', required=True, help='the application folder')
     p_rel.add_argument('--company', default=None)
     p_rel.add_argument('--role', default=None)

@@ -120,6 +120,16 @@ def checked(slug):
     return slug
 
 
+def _not_pending(cfg, slug):
+    """Raise when slug is the pending slug (config naming.pending_slug).
+
+    That slug names an application folder created but not yet named for its
+    company (app_folder.py start), so no company may own it.
+    """
+    if slug == cfg['naming']['pending_slug']:
+        raise ValueError(f'"{slug}" marks an application folder not yet named; choose another slug')
+
+
 def record(repo_root, cfg, company, slug):
     """Add or update a company -> slug mapping; return the stored slug.
 
@@ -154,6 +164,7 @@ def replace(repo_root, cfg, company, slug):
     the user changes an application's slug; the caller checks first that no
     other application folder still uses the old slug.
     """
+    _not_pending(cfg, checked(slug))
     path = _registry_path(repo_root, cfg)
     data = {s: e for s, e in _load(path).items() if _norm(e.get('name')) != _norm(company)}
     _save(path, data)
@@ -177,7 +188,9 @@ def choose(repo_root, cfg, company, slug=None):
     if not slug:
         raise ValueError(f'"{company}" has no recorded slug; ask the user for a short '
                          f'lowercase slug and re-run with --slug')
-    return checked(slug), True
+    slug = checked(slug)
+    _not_pending(cfg, slug)
+    return slug, True
 
 
 # ---------------------------------------------------------------------------

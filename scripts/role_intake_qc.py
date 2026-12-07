@@ -12,13 +12,16 @@ The research file and its checks belong to role_research_qc.py, which held
 this file's name until research became its own skill (2026-11-16).
 
 Checks:
-  S1  Folder name has the form <slug>_<APP-NNN>_<YYYY-MM>.
+  S1  Folder name has the form <slug>_<APP-NNN>_<YYYY-MM>, and the slug is
+      not the pending one (a folder never named for its company).
   S2  jd.md opens with its Role, Company and --- header and has a body;
       jd_raw.txt exists and is not empty.
-  S3  comms.md exists exactly when the session log names a comms source.
+  S3  comms.md exists exactly when the session log names a comms source
+      ('none' or blank means no messages).
   S4  Session log: every metadata field filled and the start date well
       formed; only the JD cleaned and research dates, Role Level, Industry
-      and the axis sections may still be pending. The JD Cleaned Date line
+      and the axis sections may still be pending, so a field role-intake
+      writes but never filled fails here. The JD Cleaned Date line
       may be absent, as in logs older than 2026-12-04.
   S5  The session log's APP-NNN matches the folder name.
 
@@ -69,10 +72,16 @@ def check(folder, cfg):
 
     # S1: folder name.
     prefix = re.escape(cfg['naming']['app_id_prefix'])
-    m = re.fullmatch(rf'.+?_({prefix}\d+)_\d{{4}}-\d{{2}}', os.path.basename(folder))
-    folder_id = m.group(1) if m else None
-    findings.append(('S1', bool(m), 'folder name well formed' if m else
-                     f'folder name is not <slug>_APP-NNN_YYYY-MM: {os.path.basename(folder)}'))
+    m = re.fullmatch(rf'(.+?)_({prefix}\d+)_\d{{4}}-\d{{2}}', os.path.basename(folder))
+    folder_id = m.group(2) if m else None
+    if not m:
+        detail = f'folder name is not <slug>_APP-NNN_YYYY-MM: {os.path.basename(folder)}'
+    elif m.group(1) == cfg['naming']['pending_slug']:
+        # A folder still under the pending slug was never named for its company.
+        detail = f'folder not yet named for its company: {os.path.basename(folder)}'
+    else:
+        detail = None
+    findings.append(('S1', detail is None, detail or 'folder name well formed'))
 
     # S2: the JD files. jd.md must keep the header ingest wrote (relabel and
     # the resume check read it) and have a body; jd_raw.txt must be there,
@@ -102,7 +111,8 @@ def check(folder, cfg):
     log = _util.read(log_path)
     meta = _metadata_fields(log) or {}
 
-    comms_named = bool(meta.get('Comms source'))
+    # 'none' (since 2026-12-07) and a blank (older logs) both mean no messages.
+    comms_named = meta.get('Comms source', '') not in ('', 'none')
     comms_there = os.path.isfile(os.path.join(folder, fn['comms_file']))
     findings.append(('S3', comms_named == comms_there,
                      'comms file matches the session log' if comms_named == comms_there else

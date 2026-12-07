@@ -212,7 +212,24 @@ def delete_saved(raw_text, jd_text, saved_text):
     # place in jd.md and need no deletion.
     drop = {place[k][1]: raw[k] for k in range(len(raw)) if raw[k][0] in deleted and place[k][0] == 'kept'}
     lines = jd_text.split('\n')
-    keep = [i for i in range(len(lines)) if i not in drop]
+    # The '' after a final newline is not a blank line; it stays at the end.
+    last = len(lines) - 1 if len(lines) > 1 and lines[-1] == '' else len(lines)
+    # A deleted line's blank lines would otherwise be left on both sides of
+    # it, two in a row (Veeva APP-002, 2026-12-07): a blank line that follows
+    # another across a deletion is dropped, and so are blank lines a deletion
+    # leaves at the end of the file.
+    keep = []
+    for i in range(last):
+        if i in drop:
+            continue
+        if not lines[i].strip() and keep and not lines[keep[-1]].strip() \
+                and any(j in drop for j in range(keep[-1] + 1, i)):
+            continue
+        keep.append(i)
+    if any(j > max((i for i in keep if lines[i].strip()), default=-1) for j in drop):
+        while keep and not lines[keep[-1]].strip():
+            keep.pop()
+    keep += range(last, len(lines))
     new_number = {i: n for n, i in enumerate(keep, start=1)}
     shortened = sorted((new_number[place[k][1]], raw[k][1]) for k in range(len(raw))
                        if raw[k][0] in cut and place[k][0] == 'kept')
