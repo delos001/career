@@ -13,7 +13,7 @@ Delete anything that is not part of the job posting itself, such as:
 - cookie notices, page footers, copyright lines
 - recruiter or agency contact details (names, phone numbers, emails)
 
-Keep the **Role:** and **Company:** lines at the top and the line under them. Keep everything else, including pay, benefits, travel, location, equal opportunity statements, the company description, the names and titles of the company's own team or leaders, and facts about the job even when the site shows them as a field (pay, location, schedule, job type, remote or office).
+Keep the **Role:** and **Company:** lines at the top and the `---` line under them. Keep everything else, including pay, benefits, travel, location, equal opportunity statements, the company description, the names and titles of the company's own team or leaders, and facts about the job even when the site shows them as a field (pay, location, schedule, job type, remote or office).
 
 If you're not sure, leave it in.
 

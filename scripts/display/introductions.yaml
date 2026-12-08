@@ -25,16 +25,15 @@ role-intake: |
 jd-clean: |
   # jd-clean - clean the job description
 
-  A copy of the original job description text was previously created and will be used for downstream processes.
-  Here we will clean the copied file to remove extraneous information and adjust formatting and layout inconsistencies that can hinder usability later.
+  role-intake saved the job description as it arrived and made a working copy. This step cleans the working copy: you delete what is not part of the posting, and the layout is tidied so later steps read it correctly.
 
   Keep the original job posting open so you can compare it against the changes made in this session.
 
   Steps:
     1. You open the working copy and delete anything that is not part of the job posting, such as website menus, other job listings or page footers.
        - Deleted lines will be presented to you:
-         - If one or more lines are deleted but thought to be useful to the application, the lines will be shown to you one at a time to confirm or reject deletion.
-         - Deletions not thought to be useful to the application will be presented in one list.
+         - If a line was deleted but may represent information about the role, you are shown the line(s) one at a time and given the opportunity to add it back.
+         - Deleted lines that do not carry important information will be shown in one group for your review.
        - Any deletion you make can be added back during that review if you change your mind.
        - Any lines that still look like they came from the job site will be shown to you one at a time, to delete or keep.
     2. The layout is tidied by fixed rules; you check anything the rules can't decide.

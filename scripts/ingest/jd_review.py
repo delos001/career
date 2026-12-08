@@ -28,9 +28,8 @@ the words of jd.md are unchanged, except a 'delete L<n>' or 'delete L<a>-L<b>'
 edit, which may only remove a line or block that appears elsewhere in jd.md
 (an accidental copy).
 
-The approval step stays until the review log holds 20 approved fixes and none
-rejected or replaced; show and apply print a notice once it does, so the user
-can decide then.
+The user approves every proposed fix. apply logs each fix and the user's answer
+in the review log, across applications.
 
 Author    : Jason Delosh
 Created   : 2026-12-04
@@ -54,7 +53,6 @@ import _config  # noqa: E402
 import _util  # noqa: E402
 import jd_normalize  # noqa: E402
 
-APPROVALS_TO_DROP = 20
 VERDICTS = ('fix', 'dismiss', 'ask')
 # A question's options are lettered in the order the agent gives them.
 _LETTERS = 'ABCD'
@@ -349,6 +347,40 @@ def _apply_all(lines, edits):
 
 _VERDICT_RE = re.compile(r'^\s*(R-\d{3})\s*\|\s*(\w+)\s*\|\s*(.*)$')
 
+# Regex: one edit, as it sits in a verdict line. The quoted words of an edit
+# may hold ' | ' (a .docx table row is extracted with ' | ' between its cells),
+# so a verdict line cannot be split on ' | ' alone. An edit ends at its line
+# number, followed by a ' | ' divider or the end of the line.
+_EDIT_SPAN = (r'(?:join L\d+\+L\d+|delete L\d+(?:-L\d+)?(?=\s*(?:\||$))'
+              r'|(?:insert|delete|replace) .*? on L\d+(?=\s*(?:\||$)))')
+_FIX_RE = re.compile(rf'^({_EDIT_SPAN})\s*(?:\|\s*(.*))?$')
+_ASK_RE = re.compile(rf'^(.*?)\s*\|\s*((?:{_EDIT_SPAN})(?:\s*\|\s*(?:{_EDIT_SPAN}))*)\s*$')
+
+
+def _split_rest(verdict, rest):
+    """Return (text, rest) for one verdict: for fix, the edit and the reason;
+    for ask, the question and its option edits; for dismiss, the reason and ''.
+
+    Edits are found by their form, so ' | ' inside quoted words stays in the
+    edit. A line no form fits is split on ' | ', and its malformed edit is then
+    reported by the edit check.
+    """
+    rest = rest.strip()
+    if verdict == 'fix':
+        m = _FIX_RE.match(rest)
+        if m:
+            return m.group(1), (m.group(2) or '').strip()
+    elif verdict == 'ask':
+        m = _ASK_RE.match(rest)
+        if m:
+            return m.group(1).strip(), re.findall(_EDIT_SPAN, m.group(2))
+    else:
+        return rest, ''
+    parts = [s.strip() for s in rest.split(' | ')]
+    if verdict == 'ask':
+        return parts[0], [s for s in parts[1:] if s]
+    return parts[0], ' | '.join(parts[1:])
+
 
 def _load_verdicts(p):
     """Return (items, verdicts, problems).
@@ -374,11 +406,7 @@ def _load_verdicts(p):
         if verdict not in VERDICTS:
             problems.append(f'{rid}: "{verdict}" is not fix, dismiss or ask')
             continue
-        parts = [s.strip() for s in rest.split(' | ')]
-        if verdict == 'ask':
-            verdicts[rid] = (verdict, parts[0], [s for s in parts[1:] if s])
-        else:
-            verdicts[rid] = (verdict, parts[0], ' | '.join(parts[1:]))
+        verdicts[rid] = (verdict, *_split_rest(verdict, rest))
     for rid in its:
         if rid not in verdicts:
             problems.append(f'{rid}: no verdict')
@@ -446,8 +474,6 @@ def show(folder):
             print(f'    option {letter}:')
             print('\n'.join(_before_after(lines, edit, '      ')))
     print(f'Dismissed as false alarms: {dismissed} (not shown)')
-    if _tally(p['log']):
-        print(_tally(p['log']))
     return 0
 
 
@@ -457,17 +483,6 @@ def show(folder):
 # recorded as answered, and every fix, with the user's answer, goes to the
 # review log.
 # ---------------------------------------------------------------------------
-
-def _tally(log_path):
-    """The notice that the approval step can be dropped, once the review log meets the trigger; else ''."""
-    rows = _read_rows(log_path)
-    approved = sum(1 for r in rows if r['answer'] == 'approved')
-    other = sum(1 for r in rows if r['answer'] in ('rejected', 'own'))
-    if approved < APPROVALS_TO_DROP or other:
-        return ''
-    return (f'Approval step can be dropped: {approved} proposed fixes approved across applications, '
-            f'none rejected or replaced.')
-
 
 def _chosen(choose, verdicts):
     """Return ({id: option edit} for --choose 'R-004:A' answers, [errors])."""
@@ -533,8 +548,8 @@ def apply(folder, approve, choose, reject, own):
     out = ['date\tapplication\titem\tcheck\tedit\tanswer']
     out += ['\t'.join(r[c] for c in ('date', 'application', 'item', 'check', 'edit', 'answer')) for r in log]
     app = os.path.basename(os.path.normpath(folder))
-    # Only proposed fixes are logged: the log decides when the approval step
-    # for fixes can be dropped.
+    # Only proposed fixes are logged: the log is the record of how often the
+    # user accepts the reviewer's fixes.
     answers = [(r, 'approved') for r in approve] + [(r, 'rejected') for r in reject] + [(r, 'own') for r in own]
     for rid, answer in answers:
         if rid in fixes:
@@ -546,8 +561,6 @@ def apply(folder, approve, choose, reject, own):
     for rid in own:
         n = jd_normalize.locate(lines, its[rid]['step'], its[rid]['text'], its[rid]['line'])
         print(f'  Own change: {rid} (L{n if n else "?"})')
-    if _tally(p['log']):
-        print(_tally(p['log']))
     return 0
 
 

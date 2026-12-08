@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-jd_normalize.py - put a job description into consistent markdown form (named jd_form.py until 2026-12-04)
+jd_normalize.py - put a job description into consistent markdown form
 
 jd-clean runs this on jd.md after the user has deleted the text that is not
 part of the posting (design_decisions.md jd-form-at-intake-2026-12). It fixes

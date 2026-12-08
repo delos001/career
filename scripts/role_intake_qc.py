@@ -8,8 +8,7 @@ folder, jd.md / comms.md, and the session log.
 The folder comes from app_folder.py and the files from role_intake_assemble.py,
 edited after that only by the user and the layout scripts, so a failure here
 means an interrupted run or a hand edit, not a judgment call.
-The research file and its checks belong to role_research_qc.py, which held
-this file's name until research became its own skill (2026-11-16).
+The research file and its checks belong to role_research_qc.py.
 
 Checks:
   S1  Folder name has the form <slug>_<APP-NNN>_<YYYY-MM>, and the slug is

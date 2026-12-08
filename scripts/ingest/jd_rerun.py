@@ -123,14 +123,20 @@ def save(folder, cfg):
     os.makedirs(scratch, exist_ok=True)
     shutil.copyfile(jd, saved)
     m = _CLEANED_RE.search(_util.read(log)) if os.path.isfile(log) else None
+    # A run stopped after save but before the rebuild still has its cleaned
+    # date, so it calls save again. Its files are already aside: keep their
+    # names, or restore would leave them there.
     moved = []
+    if os.path.isfile(state):
+        moved = [line.split(': ', 1)[1] for line in _util.read(state).splitlines() if line.startswith('moved: ')]
     for key in _EXTRACT_FILES:
         name = cfg['filenames'][key]
         old = os.path.join(scratch, name)
         if os.path.isfile(old):
             os.makedirs(aside, exist_ok=True)
             os.replace(old, os.path.join(aside, name))
-            moved.append(name)
+            if name not in moved:
+                moved.append(name)
     # One line for the date, then one per moved file: what restore undoes.
     _util.write(state, '\n'.join([f'date: {m.group(1) if m else _NO_LINE}'] + [f'moved: {n}' for n in moved]) + '\n')
     return saved, moved

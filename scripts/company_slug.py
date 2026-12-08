@@ -5,9 +5,10 @@ company_slug.py - company-to-slug registry for cross-application slug reuse
 Keeps one preferred folder slug per company so a repeat application for the same
 company reuses the same slug (e.g. "thermofisher") instead of the user being
 asked again and the slug drifting ("tfs" vs "thermofisher"). role-intake runs
-lookup in Phase 2 to show the slug for confirmation; app_folder.py (Phase 4)
-and role_intake_assemble.py relabel (a corrected company) import choose() and
-record(). record and backfill remain for direct use.
+lookup in Phase 3 to show the slug for confirmation; role_intake_assemble.py
+relabel (Phase 4, and a corrected company) imports lookup(), choose(),
+record(), checked() and replace(); app_folder.py's one-call --company form
+(scripts and tests) imports choose() and record().
 
 The registry lives at <personal>/<company_slugs_file> (both from
 config.yaml), at the root of the private nested personal/ repo, as YAML keyed
@@ -16,25 +17,21 @@ by slug:
     thermofisher:
       name: Thermo Fisher Scientific
 
-Three subcommands:
+One subcommand:
   lookup    Print the slug mapped to a company name (case-insensitive, trimmed),
             or nothing if the company is not yet recorded. Never errors on a
             miss - a miss just means "ask the user".
-  record    Add or update a company -> slug mapping. Warns (non-fatal) on a
-            name/slug collision so drift is visible.
-  backfill  Seed the registry from existing application folders: each folder name
-            carries the slug, and its session_log.md carries the full company
-            name. Idempotent; existing mappings are left in place.
 
-Nothing repo-dependent is hardcoded here: the registry location and the
-applications-folder location come from config.yaml via _config.
+New companies are recorded only through the imported functions, which check
+the slug first.
+
+Nothing repo-dependent is hardcoded here: the registry location comes from
+config.yaml via _config.
 
 Author    : Jason Delosh
 Created   : 2026-06-23
 Project   : career
-Usage     : python scripts/company_slug.py lookup   --company "Thermo Fisher Scientific"
-            python scripts/company_slug.py record   --company "Thermo Fisher Scientific" --slug thermofisher
-            python scripts/company_slug.py backfill
+Usage     : python scripts/company_slug.py lookup --company "Thermo Fisher Scientific"
 Depends   : pyyaml (via _config); _util
 """
 
@@ -206,70 +203,6 @@ def cmd_lookup(args, repo_root, cfg):
 
 
 # ---------------------------------------------------------------------------
-# Subcommand: record
-# ---------------------------------------------------------------------------
-
-def cmd_record(args, repo_root, cfg):
-    print(record(repo_root, cfg, args.company, args.slug))
-
-
-# ---------------------------------------------------------------------------
-# Subcommand: backfill
-# Seed the registry from existing application folders. Each folder is named
-# <slug>_<app_id>_<ym>; the slug is the leading segment, and the full company
-# name is the '- Company:' line in that folder's session log. Existing registry
-# entries are kept; only companies not already present are added.
-# ---------------------------------------------------------------------------
-
-def cmd_backfill(args, repo_root, cfg):
-    path = _registry_path(repo_root, cfg)
-    data = _load(path)
-
-    apps_dir = os.path.join(repo_root, cfg['paths']['applications'])
-    session_log_name = cfg['filenames']['session_log_file']
-    app_id_prefix = cfg['naming']['app_id_prefix']
-    # Folder name is "{slug}_{app_id}_{ym}"; the slug is everything before the
-    # "_<app_id_prefix>" segment (slugs may themselves contain underscores).
-    stem_pat = re.compile(r'^(.+?)_' + re.escape(app_id_prefix) + r'\d+_')
-
-    added = 0
-    known_companies = {_norm(e.get('name')) for e in data.values()}
-    if not os.path.isdir(apps_dir):
-        print('0 added (no applications folder yet)')
-        return
-
-    for folder in sorted(os.listdir(apps_dir)):
-        folder_path = os.path.join(apps_dir, folder)
-        if not os.path.isdir(folder_path):
-            continue
-        m = stem_pat.match(folder)
-        if not m:
-            continue
-        slug = m.group(1).lower()
-        log_path = os.path.join(folder_path, session_log_name)
-        if not os.path.exists(log_path):
-            continue
-        cm = re.search(r'(?mi)^- Company:[ \t]*(.+?)[ \t]*$', _util.read(log_path))
-        if not cm:
-            continue
-        company = cm.group(1).strip()
-        if not company or company == '_(pending)_':
-            continue
-        # Keep existing entries: skip if this slug is already mapped or this
-        # company is already known under some slug. The first folder seen for a
-        # slug wins (folders are iterated in sorted order), so a later folder
-        # with a drifted company name for the same slug does not overwrite it.
-        if slug in data or _norm(company) in known_companies:
-            continue
-        data[slug] = {'name': company}
-        known_companies.add(_norm(company))
-        added += 1
-
-    _save(path, data)
-    print(f'{added} added; {len(data)} total')
-
-
-# ---------------------------------------------------------------------------
 # Command-line entry point
 # Parses the subcommand, loads config, runs it, and reports any failure to
 # stderr with a non-zero exit so the calling skill halts per global-rules.md.
@@ -282,14 +215,6 @@ def main():
     p_lookup = sub.add_parser('lookup', help='print the slug for a company, or nothing on a miss')
     p_lookup.add_argument('--company', required=True)
     p_lookup.set_defaults(func=cmd_lookup)
-
-    p_record = sub.add_parser('record', help='add or update a company -> slug mapping')
-    p_record.add_argument('--company', required=True)
-    p_record.add_argument('--slug', required=True)
-    p_record.set_defaults(func=cmd_record)
-
-    p_backfill = sub.add_parser('backfill', help='seed the registry from existing application folders')
-    p_backfill.set_defaults(func=cmd_backfill)
 
     args = parser.parse_args()
     try:

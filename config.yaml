@@ -48,7 +48,7 @@ filenames:
   jd_before_rerun_file: jd_before_rerun.md      # in <app-folder>/scratch/; scripts/ingest/jd_rerun.py save keeps the cleaned jd.md here before a jd-clean rerun rebuilds it, and replays its deletions and headings from it; a rerun is under way while it exists
   jd_before_rerun_dir: before_rerun             # in <app-folder>/scratch/; jd_rerun.py save moves role-extract's files for the old jd.md here, and restore moves them back
   jd_rerun_state_file: jd_rerun_state.txt       # in <app-folder>/scratch/; jd_rerun.py save records the earlier JD cleaned date and the files it moved, so restore can undo the rerun
-  jd_review_log_file: jd-review-log.md        # at the personal/ root; every fix the reviewer proposed and the user's answer, across applications; counts toward dropping the approval step
+  jd_review_log_file: jd-review-log.md        # at the personal/ root; every fix the reviewer proposed and the user's answer, across applications
   build_issues_log: build_issues.md            # in the design/ folder; appended to on provisional builds
   retrieval_manifest: retrieval.md             # written into each application folder by the retrieval skill
   gap_analysis_file: gap_analysis.md           # written into each application folder by the gap-analysis skill
@@ -233,7 +233,7 @@ naming:
   # Used as the application folder name and as the base of the session-log filename.
   application_stem: "{slug}_{app_id}_{ym}"
   # The {slug} of a folder role-intake has created but not yet named for its
-  # company (scripts/app_folder.py start, then name); no company may use it.
+  # company (scripts/app_folder.py start; role_intake_assemble.py relabel names it); no company may use it.
   pending_slug: "new"
   # Application ID: a global counter, e.g. APP-004.
   app_id_prefix: "APP-"
