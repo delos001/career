@@ -1,6 +1,6 @@
 ---
 name: orientation-builder
-description: Build or refresh an orientation value file in rules/orientations/. Researches the target orientation, drafts the value file (Identity, Summary lead, Section emphasis, Adjacency), reconciles against sibling files, runs QC with auto-fix, and updates the registry. Invoke when an orientation value is "File deferred" in the registry, or when an existing file needs a periodic refresh.
+description: Builds or refreshes an orientation rules file in rules/orientations/. Run when an orientation has no file yet or its file is due for a refresh.
 ---
 
 # orientation-builder - build or refresh an orientations axis value file

@@ -1,6 +1,6 @@
 ---
 name: interview-notes
-description: Scaffold the note-taking file for an upcoming interview round. Creates or extends interview_notes.md in the application folder - one section per round with logistics, planned questions, a note space per interviewer, and a debrief skeleton - so notes can be typed straight in during the call. Collects round facts conversationally, confirming against session_log.md and interview_prep.md instead of re-asking. Run before each interview, with or without a prep run; the artifact feeds the downstream follow-up skill.
+description: Sets up the note-taking file for an upcoming interview round, so notes can be typed straight in during the call. Run before each interview.
 ---
 
 # interview-notes

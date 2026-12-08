@@ -1,6 +1,6 @@
 ---
 name: role-classify
-description: Classify the job against the five axes (orientation, industry, specialty, level, work-state). Reads the jd.md that role-intake wrote, the research.md that role-research wrote and the jd_needs.md that role-extract wrote, and writes the classification into the session log for retrieval, gap analysis, CV creation and interview prep. Run after role-extract; retrieval runs next.
+description: Classifies the job by orientation, industry, specialty, level and work-state. Run after role-extract.
 ---
 
 # role-classify - classify the job

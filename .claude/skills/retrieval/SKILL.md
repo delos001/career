@@ -1,6 +1,6 @@
 ---
 name: retrieval
-description: Surface the relevant profile content for a role. Reads role-research's, role-extract's and role-classify's outputs, scores inventory entries, narratives, and Signature Themes against the role's critical requirements, and writes a retrieval manifest that downstream skills (gap analysis, CV creation, interview prep, career brief) consume. Run this after role-classify.
+description: Finds the profile content most relevant to the job's requirements. Run after role-classify.
 ---
 
 # retrieval - surface the relevant profile content

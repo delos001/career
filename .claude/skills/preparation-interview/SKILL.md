@@ -1,6 +1,6 @@
 ---
 name: preparation-interview
-description: Prepare the candidate for a post-screen interview (hiring manager, peer/team, or executive), or a recruiter round that follows one. Maintains ONE cumulative interview_prep.md per application - a shared main body refined across interviews plus a thin per-interview Appendix block - and projects a live cue-card into interview_notes.md. Prompts audience + format at intake and reads the matching rules/interview-types file. QC is a deterministic script plus a judgment subagent (qc-preparation-interview). Run after a post-screen interview is scheduled. A recruiter round that comes first is the separate preparation-screen skill; building a presentation deliverable is the separate presentation skill.
+description: Prepares the candidate for an interview after the recruiter screen (hiring manager, peer or executive), or a recruiter round that follows one. Run once the interview is scheduled.
 ---
 
 # preparation-interview

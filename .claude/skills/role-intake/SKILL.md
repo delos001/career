@@ -1,6 +1,6 @@
 ---
 name: role-intake
-description: Starts a new job application by ingesting a job description and relevant communication and creating a folder to hold application related documents and artifacts including the session log. This is the first skill run for a new role; jd-clean runs next.
+description: Starts a new job application: makes its folder and session log, then saves the job description and any recruiter or hiring-manager messages. Run first for a new role.
 ---
 
 # role-intake - start a new application
@@ -9,12 +9,12 @@ description: Starts a new job application by ingesting a job description and rel
 
 - Read `rules/global-rules.md` first; operate under it throughout.
 - Start each phase by saying "The next step is to" followed by the phase title after the dash, in lower case.
-- Each fact goes into the session log as soon as it is known, and only after the file it describes is saved. A field still `_(pending)_` is a step not yet done; the resume check finds the step from these fields.
+- A session log field is filled only once the file related to that field is saved. A field still `_(pending)_` is a step not yet done; the resume check finds the step from these fields.
 
 ## Phase 0 - Show the intro
 
 - Run `python scripts/display/introduce.py role-intake` and show the output.
-- Ask: "Are you starting a new application, or resuming one? To resume, give its APP-NNN." Given an APP-NNN, run the resume check; for a new application, go to Phase 1.
+- Ask: "Are you starting a new application, or resuming one?" Given an APP-NNN, run the resume check; for a new application, go to Phase 1.
 
 ## Resume check
 
@@ -31,12 +31,12 @@ Find the folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_fo
 ## Phase 1 - Create the application folder
 
 - Run `python scripts/app_folder.py start`. It claims the next APP-NNN and creates the folder, named `new_<APP-NNN>_<YYYY-MM>` until Phase 4; it prints `<app_folder>`, then the APP-NNN. Run it once per application: each run claims a new APP-NNN.
-- Run `python scripts/role_intake_assemble.py init --folder <app_folder> --start-date <today>`. It starts the session log with every field it cannot know yet pending.
+- Run `python scripts/role_intake_assemble.py init --folder <app_folder> --start-date <today>`.
 - Tell the user the APP-NNN (needed to resume).
 
 ## Phase 2 - Read the JD
 
-- Ask: "Save the job description in the application folder (<link to `<app_folder>`>) and tell me when it is there, or paste it, or give a .txt / .docx / .pdf path or a URL." Saving it in the folder is best: the text is never retyped.
+- Ask: "Save the job description in the application folder (<link to `<app_folder>`>) and tell me when it is there. Alternatively, paste it in this chat, or if it is saved as a PDF, Word or text file, give its path. If it is on the internet, give the URL."
 - If the user also gives recruiter or hiring-manager messages, save each as `<app_folder>/scratch/comms<n>.txt`, numbered from 1, the same way as the JD below; Phase 5 asks their sources. If one paste holds both the job description and a message, first ask the user to send them separately.
 - Save it as `<app_folder>/jd_raw.txt`:
   - A file the user saved in the folder as `jd_raw.txt`: it is already saved; leave it as it is.
@@ -48,7 +48,7 @@ Find the folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_fo
 
 ## Phase 3 - Confirm title and company
 
-- Take the title and company from the JD; ask the user for either one it does not name.
+- Obtain the title and company from the JD; ask the user for either one it does not name.
 - Run `python scripts/company_slug.py lookup --company "<company>"`. It prints the company's recorded slug, or nothing for a new company. For a new company, suggest a 2-5 letter lowercase slug drawn from the company name and mark it `(new)`; a recorded slug is shown without the mark. A recorded slug is not changed here; a user who wants it changed uses `relabel` after Phase 4 (see *Fixes*).
 - Present for confirmation; on a correction to the company, run the lookup again; re-present until confirmed:
 
@@ -62,16 +62,16 @@ Find the folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_fo
 
 ## Phase 4 - Name the application folder
 
-- Run `python scripts/role_intake_assemble.py relabel --folder <app_folder> --company "<confirmed company>" --role "<confirmed title>"`, adding `--slug <confirmed slug>` when the slug is new. It renames the folder for the slug and writes the title and company into the session log; the path it prints is `<app_folder>` from then on. If it says the folder could not be renamed, nothing was changed: ask the user to close any file open from the folder, then run it again.
+- Run `python scripts/role_intake_assemble.py relabel --folder <app_folder> --company "<confirmed company>" --role "<confirmed title>"`, adding `--slug <confirmed slug>` when the slug is new. The path it prints is `<app_folder>` from then on. If it says the folder could not be renamed, nothing was changed: ask the user to close any file open from the folder, then run it again.
 
 ## Phase 5 - Solicit other role communications
 
-- Ask: "Do you have any recruiter or hiring-manager messages for this role? Paste or link them, or say none." If messages were saved in Phase 2, name them, ask each one's source and only whether there are more, and number new files after them. Save each message as `<app_folder>/scratch/comms<n>.txt`, the same way as the JD in Phase 2.
+- Ask: "Do you have any recruiter or hiring-manager messages for this role? Save them in the application folder (<link to `<app_folder>`>) and tell me when they are there, paste them in this chat, or give the path of a PDF, Word or text file, or the URL. If not, say none." If messages were saved in Phase 2, name them, ask each one's source and only whether there are more, and number new files after them. Save each message as `<app_folder>/scratch/comms<n>.txt`, the same way as the JD in Phase 2.
 - Run `python scripts/role_intake_assemble.py set --folder <app_folder> --comms-source "<sources>"`, the sources in message order joined by `; `, or `none` when there are none.
 
 ## Phase 6 - Save the JD
 
-- Run `python scripts/role_intake_assemble.py ingest --folder <app_folder> --jd-text-file <app_folder>/jd_raw.txt --title "<confirmed title>" --company "<confirmed company>"`, plus `--comms <message file> "<its source>"` once per message. It writes `comms.md` and `jd.md` and fills the session log's file fields. Never edit `jd_raw.txt`.
+- Run `python scripts/role_intake_assemble.py ingest --folder <app_folder> --jd-text-file <app_folder>/jd_raw.txt --title "<confirmed title>" --company "<confirmed company>"`, plus `--comms <message file> "<its source>"` once per message. Never edit `jd_raw.txt`.
 
 ## Phase 7 - Check the application files
 
@@ -79,7 +79,7 @@ Find the folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_fo
 
 ## Phase 8 - Hand off to jd-clean
 
-- Give the user the folder path and the `jd.md`, `comms.md` (if any) and session log paths as links, in case they want to look; nothing has to be re-checked. Do not show the text. Ask: "Is there anything else to address or discuss before moving on to cleaning the job description? If not, say approved."
+- Give the user the folder path and the `jd.md`, `comms.md` (if any) and session log paths as links, and tell them they can look but don't need to. Do not show the text. Ask: "Is there anything else to address or discuss before moving on to cleaning the job description? If not, say approved."
 - On a correction, fix it per *Fixes*, re-run Phase 7, and return here.
 - On approval, tell the user to run `/jd-clean`. If `JD Cleaned Date` in the session log has a date (a fix that left `jd.md` as it was), say instead that the job description is already cleaned, and to go back to the skill they came from.
 

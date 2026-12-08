@@ -1,6 +1,6 @@
 ---
 name: role-extract
-description: Extract the job's requirements from the job description. Requirements are labeled by what they are asking for, and grouped and ranked. Reads jd.md and research.md. Writes jd_needs.md, which is used by role-classify, retrieval, gap analysis, CV creation and interview prep. Run after role-research; role-classify runs next.
+description: Pulls the job's requirements out of the job description. Run after role-research.
 ---
 
 # role-extract - extract the requirements and rank the needs

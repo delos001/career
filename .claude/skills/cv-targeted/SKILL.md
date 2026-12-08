@@ -1,6 +1,6 @@
 ---
 name: cv-targeted
-description: Draft a role-tailored CV. Reads role-research's research file, the retrieval manifest, and the gap analysis, then a lead writer (cv-architect) composes the CV while three stakeholders (career-strategist for craft, hiring-manager for fit and credibility, candidate-advocate for the applicant's interest) shape it and QC verifies every claim traces to a real inventory entry. Produces cv_content.md (text only, with source-citation comments) plus a session log section. Run after gap-analysis; the .docx render is a separate skill.
+description: Writes a CV tailored to one job, with every claim backed by the candidate's profile. Run after gap-analysis.
 ---
 
 # cv-targeted - draft a role-tailored CV

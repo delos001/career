@@ -1,6 +1,6 @@
 ---
 name: level-builder
-description: Build or refresh a level value file in rules/levels/. Researches the target level, drafts the value file (Identity, Voice, Verb vocabulary, Scope signals, Adjacency), reconciles against sibling files, runs QC with auto-fix, and updates the registry. Invoke when a level value is "File deferred" in the registry, or when an existing file needs a periodic refresh.
+description: Builds or refreshes a level rules file in rules/levels/. Run when a level has no file yet or its file is due for a refresh.
 ---
 
 # level-builder - build or refresh a levels axis value file

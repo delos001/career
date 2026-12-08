@@ -1,6 +1,6 @@
 ---
 name: work-state-builder
-description: Build or refresh a work-state value file in rules/work-states/. Researches the target work-state, drafts the value file (Identity, Achievement framing, Adjacency), reconciles against sibling files, runs QC with auto-fix, and updates the registry. Invoke when a work-state value is "File deferred" in the registry, or when an existing file needs a periodic refresh.
+description: Builds or refreshes a work-state rules file in rules/work-states/. Run when a work-state has no file yet or its file is due for a refresh.
 ---
 
 # work-state-builder - build or refresh a work-states axis value file

@@ -1,6 +1,6 @@
 ---
 name: followup
-description: Draft a post-interview follow-up message for one application round from the round's debrief in interview_notes.md, write it as a followup artifact, and keep the session log current (creating the round's stage section if a prep run never made one). The skill drafts; the user sends and reports back; the skill records the send. Run after an interview round, once the debrief is filled in.
+description: Drafts the follow-up message after an interview round from its debrief notes, and records when it is sent. Run once the debrief is filled in.
 ---
 
 # followup

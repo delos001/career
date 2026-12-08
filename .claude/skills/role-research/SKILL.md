@@ -1,6 +1,6 @@
 ---
 name: role-research
-description: Research the industry, company, and the role title for an application that role-intake started, and write the research file. Run after jd-clean; role-extract runs next.
+description: Research the industry, company, and the role title for an application that role-intake started, and write the research file. Run after jd-clean.
 ---
 
 # role-research - research the industry, company and title

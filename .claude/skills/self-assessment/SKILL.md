@@ -1,6 +1,6 @@
 ---
 name: self-assessment
-description: Run or rerun the behavioral self-assessment governed by rules/self-assessment/assessment-protocol.md. The protocol owns every method rule (evidence grading, questioning, conclusions, adversarial review, run modes, load limits); this skill is the thin orchestrator - intake, mode selection, filing, and the QC loop (deterministic script plus the qc-self-assessment judgment agent). Fresh runs and reruns are both first-class. Run when the user asks for a self-assessment, or when the annual rerun trigger fires.
+description: Runs or reruns the behavioral self-assessment. Run when the user asks for one or the yearly rerun is due.
 ---
 
 # self-assessment - run the assessment per the protocol

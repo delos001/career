@@ -1,6 +1,6 @@
 ---
 name: specialty-builder
-description: Build or refresh a specialty value file in rules/specialties/. Researches the target specialty, drafts the value file (Capability vocabulary, Terminology, Knowledge-transfer mode, Adjacency), reconciles against sibling files, runs QC with auto-fix, and updates the registry. Invoke when a specialty value is "File deferred" in the registry, or when an existing file needs a periodic refresh.
+description: Builds or refreshes a specialty rules file in rules/specialties/. Run when a specialty has no file yet or its file is due for a refresh.
 ---
 
 # specialty-builder - build or refresh a specialties axis value file

@@ -1,6 +1,6 @@
 ---
 name: cv-render
-description: Render a targeted CV to a formatted .docx. Reads the cv_content.md that the cv-targeted skill produced and renders it to a Word document using the format settings in rules/cv/cv-format.yaml. Carries no judgment - it does not rewrite, re-order, or re-cite; cv_content.md is the sole input and its citation comments are stripped. Run after cv-targeted; the render is the final step of the CV pipeline.
+description: Turns the tailored CV into a formatted Word document. Run after cv-targeted.
 ---
 
 # cv-render - render the targeted CV to a .docx

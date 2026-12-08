@@ -1,6 +1,6 @@
 ---
 name: profile-update
-description: Promote staged profile updates into the profile documents. Reads the items in the profile folder's profile_updates_pending.md, walks them with the user one at a time, and writes each into inventory.md as a new entry, as an addition to an existing one, or as an item on a list section. An item is deleted from the queue only after its written entry passes review. Runs standalone at any time, or inline at the end of a gap-analysis run. This is the only skill that writes to the profile documents.
+description: Adds queued updates to the candidate's profile, one item at a time with the user. The only skill that writes to the profile.
 ---
 
 # profile-update - promote staged updates into the profile

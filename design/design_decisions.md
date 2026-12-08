@@ -546,6 +546,10 @@ Location: `engops/cheatsheets/skill-templates/`; first template `human-gated-wor
 - **Phase lead lines:** a one-line announce per phase, verbatim in SKILL.md. Since 2026-11-16 in role-intake and role-research, the phase title is a verb and object and the announce is "The next step is to" plus the title, because with one activity per phase the old lead line only restated the heading. Other skills keep lead lines until reviewed.
 Refs: `introduce-py-implementation`, `introduction-roster-ambiguous-skills` (deferrals).
 
+#### skill-description-no-next-skill-2026-12
+A skill's frontmatter description says what the skill does, never which skill runs next; the next skill is named at hand-off, at the end of the run. A precondition ("Run after X") may stay. Decided by the user 2026-12-08: the next step clutters the description.
+Refs: `workflow-communication-conventions`.
+
 #### builder-research-agent-naming
 Builder research agents are `<axis>-builder-research`, separate from role-intake's lighter `industry-research`, `company-research`, `role-research`; the name says who calls it.
 Refs: `builders-axis-parity`, `research-sub-agents-roster`.

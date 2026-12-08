@@ -1,6 +1,6 @@
 ---
 name: close-application
-description: Close out an evaluated job application - record the final outcome and its date in the session log, then wipe the application's run-scratch folder. Run when an application reaches a terminal state (offer accepted or declined, rejected, withdrawn, no response, not pursued, or role unavailable).
+description: Closes a job application once it has ended (offer, rejection, withdrawal, no response or not pursued) and records the outcome.
 ---
 
 # close-application - close out an application

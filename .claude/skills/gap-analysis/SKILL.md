@@ -1,6 +1,6 @@
 ---
 name: gap-analysis
-description: Evaluate candidate-to-role fit. Reads role-research's research file and the retrieval manifest, detects gaps per critical requirement, runs an interactive loop with the user to close or categorize each gap, maps coverage and gap themes, and produces a gap analysis artifact plus session log entries for downstream CV creation, interview prep, and career brief. New information surfaced during the loop is captured to a profile-level staging file for a separate profile-update skill. Run this after retrieval.
+description: Judges how well the candidate fits the job, requirement by requirement, and works through each gap with the user. Run after retrieval.
 ---
 
 # gap-analysis - evaluate candidate-to-role fit

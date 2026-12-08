@@ -1,6 +1,6 @@
 ---
 name: preparation-screen
-description: Prepare for a recruiter / phone-screen interview that comes before any post-screen round. Reads the application's existing artifacts (research, gap analysis, session log) and the profile, closes purpose-fit research gaps via the prep-research subagent, then drafts interview_prep.md section by section with user approval before every write. QC is a deterministic script (prep_qc.py) plus a judgment subagent (qc-preparation-screen). Run after gap-analysis, when a screen is scheduled. Post-screen rounds, and a recruiter round that follows one, are the separate preparation-interview skill, which extends the same interview_prep.md.
+description: Prepares the candidate for a recruiter or phone screen that comes before any other interview. Run after gap-analysis, once the screen is scheduled.
 ---
 
 # preparation-screen

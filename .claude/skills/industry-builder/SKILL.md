@@ -1,6 +1,6 @@
 ---
 name: industry-builder
-description: Build or refresh an industry value file in rules/industries/. Researches the target industry, drafts the value file (Vocabulary, Dialect, Emphasis, Adjacency), reconciles against sibling files, runs QC with auto-fix, and updates the registry. Invoke when an industry value is "File deferred" in the registry, or when an existing file needs a periodic refresh.
+description: Builds or refreshes an industry rules file in rules/industries/. Run when an industry has no file yet or its file is due for a refresh.
 ---
 
 # industry-builder - build or refresh an industries axis value file

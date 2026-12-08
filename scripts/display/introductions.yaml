@@ -6,14 +6,12 @@ role-intake: |
 
   The process starts a new application or resumes from an existing one.
 
-  New applications:
-  - creates the application's folder and the session log, takes in the job description and any role-related communications, and saves the job description for cleaning.
-
+  New application:
   Have ready: the job description, and any recruiter / hiring-manager messages.
 
   Steps:
     1. The application folder and its session log are created, and you are given its APP-NNN.
-    2. Give the job description - best saved as a file in the application folder, or paste it, or give a .txt / .docx / .pdf path or a URL - and say where it came from.
+    2. Give the job description: save it in the application folder, paste it in this chat, give the path of a PDF, Word or text file, or give the URL. Then say where it came from.
     3. Confirm the role title and company; the folder is named for the company.
     4. Give any recruiter or hiring-manager messages the same way, or say there are none.
     5. The messages are saved and a working copy of the job description is created.
@@ -34,7 +32,6 @@ jd-clean: |
        - Deleted lines will be presented to you:
          - If a line was deleted but may represent information about the role, you are shown the line(s) one at a time and given the opportunity to add it back.
          - Deleted lines that do not carry important information will be shown in one group for your review.
-       - Any deletion you make can be added back during that review if you change your mind.
        - Any lines that still look like they came from the job site will be shown to you one at a time, to delete or keep.
     2. The layout is tidied by fixed rules; you check anything the rules can't decide.
     3. You confirm the headings, which are then formatted.

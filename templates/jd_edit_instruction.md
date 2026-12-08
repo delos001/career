@@ -1,6 +1,6 @@
 **Remove extraneous text from the job description**
 
-The job description may include text that is not related to the posting and could create issues with later steps that read each line as part of the job or mistake it for a detail about the role.
+Later steps read every line as part of the job, so text that is not part of the posting can be mistaken for a detail about the role.
 
 Please open the job description working file [jd.md link] and follow the instructions below:
 

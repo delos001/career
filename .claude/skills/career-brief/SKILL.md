@@ -1,6 +1,6 @@
 ---
 name: career-brief
-description: Produce a role-tailored career brief or recruiter pitch by selecting a Signature Theme, picking a proof point, and assembling the variable middle. Draft scope; full skill design pending.
+description: Drafts a career brief or recruiter pitch tailored to one job. Not yet fully designed.
 ---
 
 # career-brief - draft
