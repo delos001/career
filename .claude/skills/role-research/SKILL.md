@@ -17,9 +17,9 @@ Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-N
 - **`no-log`:** tell the user role intake must be completed first and stop.
 - **`jd-not-cleaned`:** tell the user to run `/jd-clean` first and stop.
 - **`write: <sections>`:** research for those sections finished but was never written in. Go to Phase 2 with only their files.
-- **`approved`:** tell the user the research is approved and ask: keep it, redo one section, or redo all. To redo, run Phase 1 for those agents only, then Phase 2 with only their files.
+- **`approved`:** tell the user the research is approved and ask: keep it, redo the company and industry, redo the title, or redo all. To redo, run Phase 1 for those agents only, then Phase 2 with only their files.
 - **`check`:** the research is written but not approved. Go to Phase 3.
-- **`missing: <sections>`:** some agents finished. Run Phase 1 for the missing ones only, then Phase 2.
+- **`missing: <sections>`:** some agents finished. Run Phase 1 for the agents that write the missing sections only (company or industry: `company-research`; title: `title-research`), then Phase 2.
 - **`start`:** go to Phase 0.
 
 ## Phase 0 - Show the intro
@@ -28,15 +28,15 @@ Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-N
 
 ## Phase 1 - Research the industry, company, and title
 
-- Dispatch `company-research`, `title-research` and `industry-research` in parallel. For each, run `python scripts/dispatch_prompt.py <agent> --folder <app_folder>` and send the prompt between `=== PROMPT ===` and `=== END ===` exactly as printed. Each agent writes its block to the output file the prompt names; never write or edit those files yourself. Printing a prompt deletes that agent's old file, so an agent that replies anything but `written <output file>` has left no file: tell the user and dispatch it again.
+- Dispatch `company-research` (it writes the Company and Industry sections) and `title-research` in parallel. For each, run `python scripts/dispatch_prompt.py <agent> --folder <app_folder>` and send the prompt between `=== PROMPT ===` and `=== END ===` exactly as printed. Each agent writes its blocks to the output files the prompt names; never write or edit those files yourself. Printing a prompt deletes that agent's old files, so an agent that replies anything but `written` and its output files has left none: tell the user and dispatch it again.
 
 ## Phase 2 - Write the research file
 
-- Run `python scripts/role_research_assemble.py research --folder <app_folder> --company-file <scratch>/research_company.md --role-file <scratch>/research_role.md --industry-file <scratch>/research_industry.md`. After a rerun of some sections, pass only their files; the other sections keep their edits.
+- Run `python scripts/role_research_assemble.py research --folder <app_folder> --company-file <scratch>/research_company.md --role-file <scratch>/research_role.md --industry-file <scratch>/research_industry.md`. After a rerun of one agent, pass only its files (`company-research`: the company and industry files); the other sections keep their edits.
 
 ## Phase 3 - Check the research file
 
-- **Step 3a:** run `python scripts/role_research_qc.py check --folder <app_folder>`.
+- **Step 3a:** run `python scripts/role_research_qc.py check --folder <app_folder>`. When it passes, run `python scripts/research_evidence.py check --folder <app_folder>`; it confirms each saved quote on its page for 3b.
 - **Step 3b:** after 3a passes, run `python scripts/dispatch_prompt.py qc-role-research --folder <app_folder>` and dispatch `qc-role-research` with the printed prompt exactly as printed. Then run `python scripts/role_research_assemble.py qc-log --folder <app_folder> --round <n> --checks <the check number of each finding, comma-separated, or none> --date <today>`.
 - On a failure or finding, tell the user what is wrong, fix it per *Routing on failure*, and re-run from Step 3a.
 - Stop after 3 rounds. If anything is left, log it to `design/build_issues.md`, tell the user the research is provisional and why, and carry it to Phase 4.

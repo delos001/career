@@ -2,8 +2,8 @@
 """
 role_research_assemble.py - role-research artifact writer
 
-Writes research.md from the three research agents' output blocks (company,
-title, industry) and records the research-completed date, so the
+Writes research.md from the research agents' three output blocks (company,
+title, industry; company-research writes two) and records the research-completed date, so the
 role-research skill writes files through a deterministic tool instead of by
 hand. Moved out of assemble.py when research became its own skill (2026-11-16).
 
@@ -283,8 +283,9 @@ def cmd_complete(args, repo_root, cfg):
 # The agents' draft files are taken from dispatch_prompt.py, which names them.
 # ---------------------------------------------------------------------------
 
-DRAFTS = {agent.split('-')[0]: spec['output'] for agent, spec in dispatch_prompt.AGENTS.items()
-          if agent in ('company-research', 'industry-research', 'title-research')}
+# Keyed by section (company, industry, title); one agent may write several.
+DRAFTS = {section.lower(): name for spec in dispatch_prompt.AGENTS.values()
+          for section, name in spec.get('outputs', {}).items()}
 
 
 def cmd_status(args, repo_root, cfg):

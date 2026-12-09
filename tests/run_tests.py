@@ -3881,6 +3881,131 @@ def test_research_dispatch_clears_a_stale_draft():
     assert stale in out and not os.path.exists(stale), 'the old draft is still there'
 
 
+def test_research_prompts_carry_the_class_values_they_feed():
+    """Built 2026-12-09 (GitHub #103, audit P2): the research agents did not
+    know which classification values their facts would be judged against, so
+    APP-003's Industry section never said whether the products were small
+    molecules or biologics, which the industry registry uses to split pharma
+    from biotech. Each research prompt now carries the current registry
+    entries, read from the registry, and names an evidence file, which a new
+    dispatch clears like the block itself.
+    """
+    _root, cfg = _config.load()
+    expected = {'company-research': ['industries', 'work-states', 'levels'],
+                'title-research': ['work-states', 'levels']}
+    for agent, folders in expected.items():
+        code, out = run('dispatch_prompt.py', agent, '--folder', FIXTURE_APP)
+        assert code == 0, out
+        assert 'File:' not in out and 'Registry-only' not in out, f'{agent}: a file pointer reached the prompt:\n{out}'
+        assert re.search(r'(?m)^Today: \d{4}-\d{2}-\d{2}$', out), f'{agent}: no date for the evidence rows:\n{out}'
+        labels = {'industries': 'Industry values:', 'work-states': 'Work-state values:', 'levels': 'Level values:'}
+        assert all(labels[f] in out for f in folders), f'{agent}: a values heading is missing:\n{out}'
+        for folder in ('industries', 'work-states', 'levels'):
+            registry = _util.read(os.path.join(REPO_ROOT, 'rules', folder, 'registry.md'))
+            values = re.findall(r'(?m)^- \*\*([^*]+)\*\*', registry)
+            assert values, f'{folder}: no entries parsed from the registry'
+            for value in values:
+                listed = re.search(rf'(?m)^- {re.escape(value)} - \S', out) is not None
+                assert listed == (folder in folders), f'{agent}: {folder} value {value!r} listed={listed}:\n{out}'
+        m = re.search(r'(?m)^Evidence file: (.+)$', out)
+        assert m and m.group(1).endswith('_evidence.md'), f'{agent}: no evidence file:\n{out}'
+        _util.write(m.group(1), 'old quotes\n')
+        code, out = run('dispatch_prompt.py', agent, '--folder', FIXTURE_APP)
+        assert code == 0 and not os.path.exists(m.group(1)), f'{agent}: the old evidence file was kept'
+
+
+def test_research_qc_needs_the_evidence_report():
+    """Built 2026-12-09 (GitHub #103): QC judges facts against the confirmed
+    quotes instead of opening every page, so its prompt names the evidence
+    report, and it cannot be dispatched before the report is written.
+    """
+    _research_from_blocks()
+    report = os.path.join(FIXTURE_APP, 'scratch', 'research_evidence.md')
+    if os.path.exists(report):
+        os.remove(report)
+    code, out = run('dispatch_prompt.py', 'qc-role-research', '--folder', FIXTURE_APP)
+    assert code != 0 and 'research_evidence.md' in out, f'QC was dispatched with no evidence report:\n{out}'
+    code, out = run('research_evidence.py', 'check', '--folder', FIXTURE_APP)
+    assert code == 0 and os.path.isfile(report), out
+    code, out = run('dispatch_prompt.py', 'qc-role-research', '--folder', FIXTURE_APP)
+    assert code == 0 and f'Research evidence: {report}' in out, out
+
+
+def test_agent_token_report_reads_a_transcript():
+    """Built 2026-12-09 (GitHub #103): measure where a subagent's tokens went.
+    A message spans several transcript records, so usage is counted once per
+    message id; billed input sums every call; tool results are split by tool.
+    """
+    import agent_token_report as atr
+    path = os.path.join(RUN_DIR, 'agent-x.jsonl')
+    usage1 = {'input_tokens': 10, 'cache_creation_input_tokens': 990, 'cache_read_input_tokens': 0, 'output_tokens': 50}
+    usage2 = {'input_tokens': 10, 'cache_creation_input_tokens': 400, 'cache_read_input_tokens': 1000, 'output_tokens': 20}
+    recs = [
+        {'type': 'assistant', 'message': {'id': 'm1', 'usage': usage1, 'content': [
+            {'type': 'tool_use', 'id': 'u1', 'name': 'WebSearch'}]}},
+        {'type': 'assistant', 'message': {'id': 'm1', 'usage': usage1, 'content': [
+            {'type': 'tool_use', 'id': 'u2', 'name': 'WebFetch'}]}},
+        {'type': 'user', 'message': {'content': [
+            {'type': 'tool_result', 'tool_use_id': 'u1', 'content': 'x' * 800},
+            {'type': 'tool_result', 'tool_use_id': 'u2', 'content': [{'type': 'text', 'text': 'y' * 400}]}]}},
+        {'type': 'assistant', 'message': {'id': 'm2', 'usage': usage2, 'content': [{'type': 'text', 'text': 'done'}]}},
+    ]
+    _util.write(path, '\n'.join(json.dumps(r) for r in recs) + '\n')
+    r = atr.measure(path)
+    assert r['calls'] == 2 and r['billed'] == 1000 + 1410 and r['final'] == 1410 and r['start'] == 1000, r
+    assert r['tool_calls'] == {'WebSearch': 1, 'WebFetch': 1}, r
+    assert r['added']['WebSearch'] > r['added']['WebFetch'] > 0, r
+    assert abs(sum(r['added'].values()) - (r['final'] - r['start'])) <= 2, r
+
+
+def test_research_evidence_confirms_quotes_on_the_cited_page():
+    """Built 2026-12-09 (GitHub #103): QC re-opened every source every round
+    (about 40k tokens a round) because no record of what each page said was
+    kept. Agents now save the page's exact words per Key fact; the script
+    confirms each quote word for word (ignoring case, curly quotes and
+    whitespace), across renumbered markers, and reports a paraphrase, a page
+    that would not download, and a fact with no quote. Pages are cached.
+    """
+    import research_evidence as rev
+    _root, cfg = _config.load()
+    research_path = _research_from_blocks()
+    jd_line = next(ln.strip() for ln in _util.read(os.path.join(FIXTURE_APP, 'jd.md')).split('\n')
+                   if len(ln.split()) > 6 and not ln.startswith('#'))
+    jd_quote = ' '.join(jd_line.split()[:6])
+    text = _util.read(research_path).replace('- F [c1]', '- F [c1]\n- From the posting [JD]\n- Edited by hand [c1]')
+    _util.write(research_path, text)
+    scratch = os.path.join(FIXTURE_APP, 'scratch')
+    _util.write(os.path.join(scratch, 'research_company_evidence.md'),
+                '- Fact: F [c7]\n  - [c7] https://c.com (read 2026-12-09): the company’s WIDGETS ... are sold\n'
+                f'- Fact: From the posting [JD]\n  - [JD]: {jd_quote}\n')
+    _util.write(os.path.join(scratch, 'research_role_evidence.md'),
+                '- Fact: F [t1]\n  - [t1] https://t.com (read 2026-12-09): anything\n')
+    # company-research writes the Company and Industry quotes to one file.
+    _util.write(os.path.join(scratch, 'research_company_evidence.md'),
+                _util.read(os.path.join(scratch, 'research_company_evidence.md'))
+                + '- Fact: F [i1]\n  - [i1] https://i.com (read 2026-12-09): a reworded claim\n')
+    html = b"<html><script>var x;</script><p><b>The company's</b>\n widgets, made here, are sold.</p></html>"
+    pages = {'https://c.com': (rev._extract(html, 'text/html', 'https://c.com'), None),
+             'https://t.com': (None, 'the site answered 403'),
+             'https://i.com': ('The original claim in other words.', None)}
+    report, summary = rev.build_report(FIXTURE_APP, cfg, fetcher=lambda url: pages[url])
+    company = report.split('## Company', 1)[1].split('## ', 1)[0]
+    assert '[c1] confirmed: the company' in company, report
+    assert '[JD] confirmed' in company, report
+    assert 'Edited by hand [c1]\n  - [c1] no quote saved' in company, report
+    assert '[t1] page not downloaded (the site answered 403)' in report, report
+    assert '[i1] not on the page: a reworded claim' in report, report
+    assert 'Company: 2 confirmed, 0 not on the page, 0 page not downloaded, 1 no quote saved' in summary, summary
+    assert any('could not download https://t.com' in s for s in summary), summary
+
+    def offline(url):
+        raise AssertionError(f'{url} was downloaded again')
+    pages['https://t.com'] = ('anything at all', None)
+    report2, _ = rev.build_report(FIXTURE_APP, cfg, fetcher=lambda url: offline(url) if url != 'https://t.com'
+                                  else pages[url])
+    assert '[c1] confirmed' in report2 and '[t1] confirmed' in report2, report2
+
+
 def test_research_layout_renumbers_after_a_hand_edit():
     """Found 2026-11-17 (user, APP-029): a QC fix edited a Summary to cite a
     source the file had numbered later, the citation-order check failed, and
@@ -4160,16 +4285,17 @@ def test_dispatch_prompts_are_printed_not_composed():
         return out.split('=== PROMPT ===\n')[1].split('\n=== END ===')[0]
 
     jd_path = os.path.join(FIXTURE_APP, 'jd.md')
-    for agent in ('company-research', 'title-research', 'industry-research'):
+    for agent in ('company-research', 'title-research'):
         text = prompt(agent)
         assert 'Company: Aldridge Pharma' in text and jd_path in text, text
         assert 'Fixture job description' not in text, 'JD text was pasted into the prompt'
     # 2026-11-16: each research agent writes its own block, so the model never
-    # re-types the research into a file.
-    for agent, name in (('company-research', 'research_company.md'), ('title-research', 'research_role.md'),
-                        ('industry-research', 'research_industry.md')):
+    # re-types the research into a file. company-research writes two (2026-12-09).
+    for agent, label, name in (('company-research', 'Company output file', 'research_company.md'),
+                               ('company-research', 'Industry output file', 'research_industry.md'),
+                               ('title-research', 'Output file', 'research_role.md')):
         text = prompt(agent)
-        assert f'Output file: {os.path.join(FIXTURE_APP, "scratch", name)}' in text, text
+        assert f'{label}: {os.path.join(FIXTURE_APP, "scratch", name)}' in text, text
     assert 'Comms' not in prompt('axis-classifier'), 'an absent optional file was listed'
     _util.write(os.path.join(FIXTURE_APP, 'comms.md'), 'A note.')
     assert 'Comms: ' in prompt('axis-classifier')

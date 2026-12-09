@@ -19,8 +19,7 @@
 
 - A skill phase does one activity. Script behavior lives in the script; rationale in `design_decisions.md`.
 - Follow a skill exactly: dispatch agents with the printed prompt, pass every listed input, never substitute or reuse a prior run's output. SKILL.md names exact CLI flags. If calling a script takes more than a line or two of prose, fix the script's interface.
-- Scripts: one concern per file; derive vocabularies (such as ID prefixes) from the source documents; no entry counts in schemas.
-- A structural QC finding is fixed in the script or template that produced it, not in the artifact. Re-read a shared script first; a parallel session may have fixed it.
+- Scripts: one concern per file; derive vocabularies (such as ID prefixes) from the source documents; no entry counts in schemas.- A structural QC finding is fixed in the script or template that produced it, not in the artifact. Re-read a shared script first; a parallel session may have fixed it.
 - Artifact skills fix QC findings inside a capped build loop; on failure they ship marked provisional and log to `design/build_issues.md`. The user never votes on QC checks.
 - Test a pipeline change on several applications, never one. A rerun batch probes the process: lead each finding with its root cause, checked across applications. After an agent fails test cases twice, lay out its steps before patching rules. Define categories (definition, examples, tests) before an agent labels anything.
 - Every addition must show yield; add one, cut one. A temporary fix gets no documentation. Do not widen a decided fix with edge cases.

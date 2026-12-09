@@ -14,15 +14,16 @@ You quality-check the substance of a role-research run's research file. You are 
 
 The dispatching skill gives you:
 - the path to the research file,
-- the path to the JD.
+- the path to the JD,
+- the path to the evidence report: for each Key fact, the words its research agent saved from each cited source, and whether a script found them on that page word for word.
 
-Read both in full before checking.
+Read all three in full before checking.
 
 ## Checks
 
 Check every Summary sentence and every Key fact, line by line, in one pass, and report every finding, not the most important few. A later round confirms fixes; it is not for finding what this round missed.
 
-1. **Claims trace to sources** - the research file's Summary and Key facts assert nothing that its Sources or the JD cannot support. For each Key fact a Summary claim rests on, open its cited source and confirm the page says every part of it; a source that will not open is reported as unverified, not as a finding. A fact cited `[user]` is the user's own word: do not check it against a page. No fabricated facts, none the file says came from a search result or an unread page, and source-flagged hedges (e.g., "reported", "estimated") survive rather than being flattened to flat fact.
+1. **Claims trace to sources** - the research file's Summary and Key facts assert nothing that its Sources or the JD cannot support. For every Key fact, confirm its quotes in the evidence report say every part of it, and that each Summary sentence says no more than the facts it restates. A quote marked `confirmed` is on the page: judge the fact against it and do not open the page. Open a source only for a marker marked `not on the page`, `page not downloaded` or `no quote saved`, or in a section with no evidence file, and then confirm the page says every part of the fact. A source that will not open is reported as unverified, not as a finding. A fact cited `[user]` is the user's own word: do not check it against a page. No fabricated facts, none the file says came from a search result or an unread page, and source-flagged hedges (e.g., "reported", "estimated") survive rather than being flattened to flat fact.
    Route-back: passage edit when one claim, hedge or source is wrong; phase 1 when a whole section is wrong.
 2. **No section completed on partial content** - no research block reads as truncated, boilerplate, or padded to look complete (a Summary that only restates the company name).
    Route-back: phase 1.

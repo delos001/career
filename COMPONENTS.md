@@ -143,8 +143,8 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Status**: Designed
 - **Inputs**:
   - Rules: `rules/global-rules.md`.
-  - Agents: `company-research`, `title-research`, `industry-research`, `qc-role-research`.
-  - Scripts: `scripts/display/introduce.py`, `scripts/dispatch_prompt.py`, `scripts/role_research_assemble.py`, `scripts/role_research_qc.py`; `scripts/role_intake_assemble.py relabel` for a corrected title or company.
+  - Agents: `company-research` (company and industry), `title-research`, `qc-role-research`.
+  - Scripts: `scripts/display/introduce.py`, `scripts/dispatch_prompt.py`, `scripts/role_research_assemble.py`, `scripts/role_research_qc.py`, `scripts/research_evidence.py`; `scripts/role_intake_assemble.py relabel` for a corrected title or company.
   - Templates: `templates/research_file.md`.
   - Files: `jd.md`, `session_log.md`.
   - User input: APP-NNN; approval.
@@ -366,7 +366,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 **Built** (detailed entries below):
 - jd-form-reviewer, jd-leftover-reviewer (jd-clean skill)
-- company-research, title-research, industry-research, qc-role-research (role-research skill family)
+- company-research, title-research, qc-role-research (role-research skill family)
 - jd-marker, jd-splitter (role-extract skill family)
 - axis-classifier, qc-role-classify (role-classify skill family)
 - retrieval-scorer (retrieval skill family)
@@ -389,28 +389,19 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 - **Purpose**: Research a hiring company — what it is, scale, ownership/funding stage, recent strategic shifts, and its stated mission and core values — scoped to what later skills need to classify and contextualize a job; mission/values are captured here once as a reused company attribute for downstream skills (CV, prep, career brief).
 - **Status**: Designed
-- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): company name, role title, JD path, output file. Tools: WebSearch, WebFetch, Read, Write.
-- **Outputs**: Structured findings block (`## Company` — Summary / Key facts / Sources) written to the output file `dispatch_prompt.py` names (`<scratch>/research_company.md`).
-- **Triggers**: Invoked by `role-research` Phase 1, in parallel with `title-research` and `industry-research`.
-- **Update Triggers**: When the work-state or industry axis definitions change (the classifications it supports).
+- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): company name, role title, today's date, JD path, the industry, work-state and level registry entries, company and industry output files, evidence file. Tools: WebSearch, WebFetch, Read, Write.
+- **Outputs**: Two findings blocks, `## Company` and `## Industry` (each Summary / Key facts / Sources), written to the output files `dispatch_prompt.py` names (`<scratch>/research_company.md`, `<scratch>/research_industry.md`); the page's exact words behind each Key fact of both in `<scratch>/research_company_evidence.md`, for `research_evidence.py`. Took over `industry-research` 2026-12-09 (GitHub #103): the industry part is only where the company sits, for classification; trends tied to the job moved to interview prep.
+- **Triggers**: Invoked by `role-research` Phase 1, in parallel with `title-research`.
+- **Update Triggers**: When the industry, work-state or level axis definitions change (the classifications it supports).
 
 #### title-research
 
 - **Purpose**: Research what a job title/role typically means in its sector — scope, responsibilities, seniority calibration, common variants — scoped to decision-supporting facts. Named `role-research` until the role-research skill took that name (2026-11-16).
 - **Status**: Designed
-- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): role title, company name, JD path, output file. Tools: WebSearch, WebFetch, Read, Write.
-- **Outputs**: Structured findings block (`## Title` — Summary / Key facts / Sources) written to the output file `dispatch_prompt.py` names (`<scratch>/research_role.md`).
-- **Triggers**: Invoked by `role-research` Phase 1, in parallel with `company-research` and `industry-research`.
+- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): role title, company name, today's date, JD path, the work-state and level registry entries, output file, evidence file. Tools: WebSearch, WebFetch, Read, Write.
+- **Outputs**: Structured findings block (`## Title` — Summary / Key facts / Sources) written to the output file `dispatch_prompt.py` names (`<scratch>/research_role.md`); the page's exact words behind each Key fact in `<scratch>/research_role_evidence.md`, for `research_evidence.py`.
+- **Triggers**: Invoked by `role-research` Phase 1, in parallel with `company-research`.
 - **Update Triggers**: When the level, orientation, or specialty axis definitions change.
-
-#### industry-research
-
-- **Purpose**: Research an industry at a high level — what it is, key trends and dynamics — scoped to decision-supporting context, deliberately shallow.
-- **Status**: Designed
-- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): company name, role title, JD path, output file. Tools: WebSearch, WebFetch, Read, Write.
-- **Outputs**: Structured findings block (`## Industry` — Summary / Key facts / Sources) written to the output file `dispatch_prompt.py` names (`<scratch>/research_industry.md`).
-- **Triggers**: Invoked by `role-research` Phase 1, in parallel with `company-research` and `title-research`.
-- **Update Triggers**: When the industry axis registry or value files change.
 
 #### jd-form-reviewer
 
@@ -461,7 +452,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 - **Purpose**: Judgment quality-check for the research file - verifies claims trace to sources or the JD and no section was completed on partial content. Mechanical checks are owned by `scripts/role_research_qc.py` and not re-run here. Named `qc-role-intake` until research became its own skill (2026-11-16).
 - **Status**: Designed
-- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): research file and JD paths. Tools: Read, Grep, WebFetch (opens the sources behind Summary claims). Facts cited `[user]` are the user's word and are not checked against a page.
+- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): research file, JD and evidence report (`<scratch>/research_evidence.md`) paths. Tools: Read, Grep, WebFetch (opens a source only where the evidence report could not confirm its quote). Facts cited `[user]` are the user's word and are not checked against a page.
 - **Outputs**: QC verdict (PASS / FINDINGS) with a route-back phase per finding.
 - **Triggers**: Invoked by `role-research` Phase 3 Step 3b, after `role_research_qc.py` passes.
 - **Update Triggers**: When the research file schema changes; when the skill's phase structure changes (route-back map); when the mechanical/judgment split with `role_research_qc.py` shifts.
@@ -484,6 +475,24 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Triggers**: Invoked by `role-research` Phase 3 Step 3a, before the `qc-role-research` judgment agent.
 - **Update Triggers**: When the session log or research file templates change.
 
+#### scripts/research_evidence.py
+
+- **Purpose**: Confirms the research agents' saved quotes word for word on the pages they cite (case, curly quotes, dashes and whitespace ignored), so `qc-role-research` opens a page only where a quote is missing, did not match, or its page could not be downloaded (GitHub #103). Ties quotes to sources by URL and to facts by their text, so a fact edited by hand is checked against its page.
+- **Status**: Built 2026-12-09; not yet run on agent-written evidence.
+- **Inputs**: Args (`check --folder <app_folder>`). Filesystem: research.md, jd.md and the research agents' `<scratch>/research_*_evidence.md` files; the cited pages, downloaded with `requests` (HTML via `bs4`, PDF via `pypdf`) and cached in `<scratch>/pages/`.
+- **Outputs**: `<scratch>/research_evidence.md` (per Key fact and source: confirmed, not on the page, page not downloaded, or no quote saved) and a count per section plus each failed download to stdout; exit 0 unless research.md is missing.
+- **Triggers**: Invoked by `role-research` Phase 3 Step 3a, after `role_research_qc.py` passes.
+- **Update Triggers**: When the evidence file format in the research agents changes.
+
+#### scripts/agent_token_report.py
+
+- **Purpose**: Reports where a subagent's tokens went, from its run transcript: billed input across all model calls (cache reads included), output, final context, and the final context split by source (start, each tool's results, the agent's own output; tool shares estimated from characters). Built for GitHub #103.
+- **Status**: Built
+- **Inputs**: Args: one or more `agent-<id>.jsonl` transcripts from `~/.claude/projects/<project>/<session>/subagents/` (the `.meta.json` beside each names the agent).
+- **Outputs**: Markdown tables to stdout; errors to stderr with exit 1.
+- **Triggers**: Run by hand when measuring a skill's agent cost.
+- **Update Triggers**: When the Claude Code transcript format changes.
+
 #### scripts/research_ledger.py
 
 - **Purpose**: Files one `prep-research` result into `research.md` as a dated `### <target>` entry under `## Interview prep`, renumbering its markers to `[pN]` (continuing across entries) and moving its sources to the file's `## Sources` list. Lays the file out first (`role_research_assemble._layout`), so an older research file gains the current order on its first entry.
@@ -504,7 +513,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### scripts/role_research_assemble.py
 
-- **Purpose**: Write `research.md` from the three research agents' blocks (`research --folder --company-file --role-file --industry-file`); reads APP-NNN, company and role from the session log. A first write needs all three block files; a re-run replaces only the sections whose files are given, so hand edits elsewhere survive. `layout` re-lays out the file after a hand edit. Both set the session log's research-completed date to pending (adding the line if absent); `complete --folder --date` writes the date when the user approves. `status` prints the resume case; `qc-log` records each QC round's findings per check in the session log's `## Research QC` section. Moved out of `assemble.py` 2026-11-16.
+- **Purpose**: Write `research.md` from the research agents' three blocks (`research --folder --company-file --role-file --industry-file`); reads APP-NNN, company and role from the session log. A first write needs all three block files; a re-run replaces only the sections whose files are given, so hand edits elsewhere survive. `layout` re-lays out the file after a hand edit. Both set the session log's research-completed date to pending (adding the line if absent); `complete --folder --date` writes the date when the user approves. `status` prints the resume case; `qc-log` records each QC round's findings per check in the session log's `## Research QC` section. Moved out of `assemble.py` 2026-11-16.
 - **Status**: Designed
 - **Inputs**: Args; the three block files; `templates/research_file.md`. Config via `scripts/_config.py`.
 - **Outputs**: `research.md`; the session log's research date. Path to stdout; errors to stderr with exit 1.
@@ -567,7 +576,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### prep-research
 
-- **Purpose**: Research one target for the preparation-screen skill — comp-calibration, process-intel, reference-decode, interviewer-context, company-values (mission + values top-up when role-intake did not capture them), or ad-hoc. One target per invocation; fixed Summary / Key facts / Sources return with confidence hedges; never writes files.
+- **Purpose**: Research one target for the preparation-screen skill — comp-calibration, process-intel, reference-decode, interviewer-context, company-values (mission + values top-up when role-intake did not capture them), industry-trends (2 or 3 trends tied to the role's top-ranked needs, for preparation-interview; moved out of role research 2026-12-09, GitHub #103), or ad-hoc. One target per invocation; fixed Summary / Key facts / Sources return with confidence hedges; never writes files.
 - **Status**: Designed
 - **Inputs**: Skill-passed (by `preparation-screen`): target type, company, role title, target-specific context. Tools: WebSearch, WebFetch.
 - **Outputs**: Structured findings block returned to the caller; the skill appends it to `research.md` as a dated prep section.

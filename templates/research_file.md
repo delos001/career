@@ -6,7 +6,7 @@ One per evaluated job, written to `research.md` in the application folder (`pyth
 
 A **current-state document**: re-running or deepening research overwrites the affected sections; it does not accumulate a history of everything ever found.
 
-`scripts/role_research_assemble.py` renders the skeleton below: tokens in `{{double braces}}` are substituted. The research-completed date lives in the session log only (`Research Completed Date`); files before 2026-11-19 carry a `**Research completed:**` line, which laying the file out removes. The `{{*_block}}` tokens are filled with the verbatim output of the three role-research agents - `company-research`, `title-research`, and `industry-research`. Each block carries its own heading and body:
+`scripts/role_research_assemble.py` renders the skeleton below: tokens in `{{double braces}}` are substituted. The research-completed date lives in the session log only (`Research Completed Date`); files before 2026-11-19 carry a `**Research completed:**` line, which laying the file out removes. The `{{*_block}}` tokens are filled with the verbatim blocks the two role-research agents write: `company-research` writes the industry and company blocks, `title-research` the title block. Each block carries its own heading and body:
 
 - `{{industry_block}}` - `## Industry` with Summary, Key facts and Sources.
 - `{{company_block}}` - `## Company` with Summary, Key facts and Sources.

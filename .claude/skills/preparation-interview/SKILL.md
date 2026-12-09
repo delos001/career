@@ -53,6 +53,7 @@ Load the audience rule file, then read the inputs.
 Evaluate by PURPOSE-FIT, never by artifact age. Enumerate gaps, state the count, present one per turn (what it is, why this audience needs it, expected confidence, honest value), user approves or skips.
 
 - Per-interviewer intel is the primary gap: one `prep-research` invocation per interviewer. Degrade gracefully when a footprint is empty - output "confirm live" handling plus an opener question, do not pad guesses.
+- Industry trends tied to the role, once per application, while the Company & Industry section has none: one `industry-trends` invocation, given the Summary of `research.md`'s Industry section and the top-ranked needs from `jd_needs.md`. Role research no longer collects trends.
 - Plus any audience-specific gaps the rule file names.
 - All research via `prep-research`, one target per invocation, foreground. Save the findings exactly as returned to `<scratch>/prep_research.md` and run `python scripts/research_ledger.py add --folder <app_folder> --block-file <scratch>/prep_research.md --date <today> --stage "<audience>"`, which files them under `research.md`'s Interview prep section; relay with hedges intact.
 

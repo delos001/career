@@ -260,7 +260,6 @@ career/
 │   ├── agents/                          # 35 sub-agent definitions, flat
 │   │   ├── company-research.md          # research family (role-research)
 │   │   ├── title-research.md
-│   │   ├── industry-research.md
 │   │   ├── prep-research.md             # research family (interview prep)
 │   │   ├── jd-marker.md                 # marks conditions and boilerplate (role-extract)
 │   │   ├── axis-classifier.md           # five-axis classification (role-classify)
