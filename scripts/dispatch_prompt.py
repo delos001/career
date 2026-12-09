@@ -47,9 +47,13 @@ _AXIS_FOLDERS = {'Orientation': 'orientations', 'Industry': 'industries', 'Speci
                  'Level': 'levels', 'Work-state': 'work-states'}
 
 AGENTS = {
-    'company-research': {'facts': ['company', 'role'], 'files': ['jd'], 'output': 'research_company.md'},
-    'title-research': {'facts': ['company', 'role'], 'files': ['jd'], 'output': 'research_role.md'},
-    'industry-research': {'facts': ['company', 'role'], 'files': ['jd'], 'output': 'research_industry.md'},
+    # 'clear': an old draft is deleted when the prompt is printed, so an agent
+    # that stops without writing cannot leave it to be rebuilt over approved
+    # edits (2026-12-09).
+    'company-research': {'facts': ['company', 'role'], 'files': ['jd'], 'output': 'research_company.md', 'clear': True},
+    'title-research': {'facts': ['company', 'role'], 'files': ['jd'], 'output': 'research_role.md', 'clear': True},
+    'industry-research': {'facts': ['company', 'role'], 'files': ['jd'], 'output': 'research_industry.md',
+                          'clear': True},
     # The marker fills the answer file jd_marks.py prefill wrote, so it is a
     # required input, not an Output file: the prompt fails when prefill never ran.
     'jd-marker': {'files': ['jd_sentences', 'jd_marks']},
@@ -59,7 +63,7 @@ AGENTS = {
     'jd-leftover-reviewer': {'files': ['jd'], 'output': 'jd_leftover_file'},
     'jd-form-reviewer': {'files': ['jd_review_items'], 'output': 'jd_review_verdicts_file'},
     'axis-classifier': {'files': ['jd', 'comms?', 'research', 'jd_needs']},
-    'qc-role-research': {'files': ['session_log', 'research', 'jd']},
+    'qc-role-research': {'files': ['research', 'jd']},
     'qc-role-classify': {'files': ['session_log', 'research', 'jd_needs', 'jd']},
     'qc-gap-analysis': {'files': ['gap_analysis']},
     'qc-preparation-screen': {'folders': True},
@@ -250,6 +254,8 @@ def build_prompt(agent, src, mode=None, input_file=None, continued=False):
         name = src.cfg['filenames'].get(spec['output'], spec['output'])
         out = os.path.join(src.folder, src.cfg['filenames']['scratch_subdir'], name)
         os.makedirs(os.path.dirname(out), exist_ok=True)
+        if spec.get('clear') and os.path.isfile(out):
+            os.remove(out)
         lines.append(f'Output file: {out}')
     return '\n'.join(lines)
 

@@ -10,11 +10,11 @@ Named role_intake_qc.py until research moved out of role-intake into its own
 skill (2026-11-16); the check IDs kept their I prefix.
 
 The sections role-classify fills (Axis Classification, Axis Gaps, and the
-Role Level and Industry metadata; its requirements and ranked needs go to
-jd_needs.md) are pending when role-research hands off, so these checks skip
-them; scripts/role_classify_qc.py checks them. The checks that moved there
-were I4, I5, I6, I7, I8, I3's axis half and I1's requirements half.
-role_classify_qc.py, role_classify_assemble.py, role_research_assemble.py and
+Role Level and Industry metadata) are pending when role-research hands off,
+so these checks skip them; scripts/role_classify_qc.py checks them. The
+checks that moved there were I4, I5, I6, I7, I8, I3's axis half and I1's
+requirements half. role_classify_qc.py, role_classify_assemble.py,
+role_intake_qc.py, role_research_assemble.py, gap_context.py and
 dispatch_prompt.py import this file's parsing helpers.
 
 Checks:
@@ -59,20 +59,13 @@ import _util
 # Constants: artifact structure
 # ---------------------------------------------------------------------------
 
-# Research file: the three research blocks, each with these H3 subsections.
+# Research file: the three research blocks, each with these H3 subsections
+# (sources are checked separately: one end list, or a `### Sources` in older files).
 RESEARCH_BLOCKS = ['Industry', 'Company', 'Title']  # reading order since 2026-11-17
+BLOCK_SUBSECTIONS = ['Summary', 'Key facts']
 
 # '## Title' was '## Role' until 2026-11-17; earlier files keep the old name.
 LEGACY_HEADINGS = {'Title': 'Role'}
-
-
-def research_heading(text, block):
-    """Return the heading a research block carries in this file (current or older name)."""
-    old = LEGACY_HEADINGS.get(block)
-    if old and not re.search(rf'(?m)^## {block}[ \t]*$', text) and re.search(rf'(?m)^## {old}[ \t]*$', text):
-        return old
-    return block
-BLOCK_SUBSECTIONS = ['Summary', 'Key facts', 'Sources']
 
 # Session log Metadata: fields that must be present AND non-empty. Comms
 # file/source must be present but may be blank (no comms ingested). Role Level
@@ -114,6 +107,14 @@ _SOURCE_ENTRY_RE = re.compile(r'^- \[([a-z])(\d+)\] https?://\S+\s*$')
 # ---------------------------------------------------------------------------
 # Parsing helpers
 # ---------------------------------------------------------------------------
+
+def research_heading(text, block):
+    """Return the heading a research block carries in this file (current or older name)."""
+    old = LEGACY_HEADINGS.get(block)
+    if old and not re.search(rf'(?m)^## {block}[ \t]*$', text) and re.search(rf'(?m)^## {old}[ \t]*$', text):
+        return old
+    return block
+
 
 def _section_body(text, heading, depth=2):
     """Return the body of a `## `/`### ` section, or None if absent."""
@@ -233,7 +234,7 @@ def check_research(research_text, findings):
             problems.append(f'missing `## {block}` section')
             continue
         for sub in BLOCK_SUBSECTIONS:
-            if sub != 'Sources' and not _section_body(body, sub, depth=3):
+            if not _section_body(body, sub, depth=3):
                 problems.append(f'`## {block}` missing or empty `### {sub}`')
         own = _section_body(body, 'Sources', depth=3)
         if own is not None or file_sources is None:
@@ -242,8 +243,12 @@ def check_research(research_text, findings):
             prefix = BLOCK_PREFIX[block]
             source_text = '\n'.join(ln for ln in file_sources.split('\n')
                                     if (m := _SOURCE_ENTRY_RE.match(ln.strip())) and m.group(1) == prefix)
-            if not source_text and _URL_RE.search(file_sources):
-                # An inline-URL block moved into the file list carries no markers.
+            cites_own = any(letter == prefix for letter, _n in _MARKER_RE.findall(body))
+            marker_list = any(_SOURCE_ENTRY_RE.match(ln.strip()) for ln in file_sources.split('\n'))
+            if not source_text and not cites_own and not marker_list and _URL_RE.search(file_sources):
+                # An older inline-URL block moved into the file list carries no
+                # markers. A block that cites its own markers, or a file whose
+                # list uses markers, is checked as marker style (2026-12-09).
                 source_text = None
         if source_text == '':
             problems.append(f'`## {block}` has no sources')
@@ -277,7 +282,7 @@ def check_session_log(log_text, meta, findings):
     findings.append(('I2', not problems, '; '.join(problems) or 'session log complete'))
 
 
-def check_consistency(research_text, log_text, meta, findings):
+def check_consistency(research_text, meta, findings):
     """I3: company/role/APP-NNN equality across files."""
     problems = []
     if meta is None:
@@ -318,7 +323,7 @@ def cmd_check(args, repo_root, cfg):
     findings = []
     check_research(research_text, findings)
     check_session_log(log_text, meta, findings)
-    check_consistency(research_text, log_text, meta, findings)
+    check_consistency(research_text, meta, findings)
 
     failed = [f for f in findings if not f[1]]
     for check, ok, detail in findings:

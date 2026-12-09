@@ -3714,6 +3714,173 @@ def test_research_file_reads_industry_company_role_with_sources_last():
     assert not findings[0][1] and 'citation order' in findings[0][2], findings[0]
 
 
+def test_research_rerun_of_one_section_keeps_hand_edits_in_the_others():
+    """Found 2026-12-09 (user, APP-003): rebuilding research.md after one
+    section's agent reran replaced all three sections from the agents' first
+    drafts, wiping approved hand edits in the other two. A rebuild now replaces
+    only the sections whose files are given; a first write still needs all three.
+    """
+    research_path = os.path.join(FIXTURE_APP, 'research.md')
+    os.remove(research_path)
+    blocks = {k: write_block(f'{k}.md', f'## {h}\n\n### Summary\nS.\n\n### Key facts\n- Draft {k} [{p}1]\n\n'
+                                        f'### Sources\n- [{p}1] https://{k}.com\n')
+              for k, h, p in (('company', 'Company', 'c'), ('role', 'Title', 't'), ('industry', 'Industry', 'i'))}
+    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP, '--role-file', blocks['role'])
+    assert code != 0 and 'first write' in out, f'a first write with one section was not refused:\n{out}'
+    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP,
+                    '--company-file', blocks['company'], '--role-file', blocks['role'],
+                    '--industry-file', blocks['industry'])
+    assert code == 0, out
+    edited = _util.read(research_path).replace('- Draft company [c1]', '- Edited company [c1]')
+    _util.write(research_path, edited)
+
+    rerun = write_block('role2.md', '## Title\n\n### Summary\nS.\n\n### Key facts\n- New title [t1]\n\n'
+                                    '### Sources\n- [t1] https://title2.com\n')
+    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP, '--role-file', rerun)
+    assert code == 0, out
+    text = _util.read(research_path)
+    assert '- Edited company [c1]' in text, f'the hand edit in Company was lost:\n{text}'
+    assert '- New title [t1]' in text and 'https://title2.com' in text and 'https://role.com' not in text, text
+    assert '- Draft industry [i1]' in text and 'https://industry.com' in text, text
+
+
+def _research_from_blocks():
+    """Write research.md from three small marker-style blocks; return its path."""
+    research_path = os.path.join(FIXTURE_APP, 'research.md')
+    if os.path.exists(research_path):
+        os.remove(research_path)
+    blocks = []
+    for flag, heading, p in (('--company-file', 'Company', 'c'), ('--role-file', 'Title', 't'),
+                             ('--industry-file', 'Industry', 'i')):
+        blocks += [flag, write_block(f'{p}.md', f'## {heading}\n\n### Summary\nS [{p}1].\n\n### Key facts\n'
+                                                f'- F [{p}1]\n\n### Sources\n- [{p}1] https://{p}.com\n')]
+    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP, *blocks)
+    assert code == 0, out
+    return research_path
+
+
+def test_research_check_fails_a_section_whose_sources_are_gone():
+    """Found 2026-12-09 (role-research audit): in a laid-out file, a section
+    with no entries in `## Sources` was taken for an older inline-URL block
+    whenever another section had a URL, so its citations went unchecked and a
+    section citing sources that no longer exist passed I1.
+    """
+    import role_research_qc as riq
+    text = _util.read(_research_from_blocks())
+    no_entries = text.replace('- [t1] https://t.com\n', '')
+    no_title_sources = no_entries.replace(' [t1]', '')
+    for label, broken in (('markers left, entries gone', no_entries), ('markers and entries gone', no_title_sources)):
+        assert broken != text, f'{label}: the edit did not apply'
+        findings = []
+        riq.check_research(broken, findings)
+        assert not findings[0][1] and 'Title' in findings[0][2], f'{label}: {findings[0]}'
+
+
+def test_research_rerun_adds_a_missing_section_and_layout_adds_no_blank_lines():
+    """Found 2026-12-09 (role-research audit): a rebuild for a section that
+    was missing entirely stopped with "section not found", and every layout
+    left an empty part that put extra blank lines before `## Interview prep`.
+    """
+    research_path = _research_from_blocks()
+    text = _util.read(research_path)
+    assert '\n\n\n' not in text, f'layout left extra blank lines:\n{text!r}'
+    without = re.sub(r'(?ms)^## Company\n.*?(?=^## )', '', text)
+    assert '## Company' not in without, 'the removal did not apply'
+    _util.write(research_path, without)
+    block = write_block('c2.md', '## Company\n\n### Summary\nS [c1].\n\n### Key facts\n- G [c1]\n\n'
+                                 '### Sources\n- [c1] https://c2.com\n')
+    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP, '--company-file', block)
+    assert code == 0, out
+    rebuilt = _util.read(research_path)
+    assert re.findall(r'(?m)^## (.+)$', rebuilt)[:3] == ['Industry', 'Company', 'Title'], rebuilt
+    assert '- G [c1]' in rebuilt and 'https://c2.com' in rebuilt, rebuilt
+
+
+def test_research_write_adds_a_missing_completed_date_line():
+    """Found 2026-12-09 (role-research audit): 3 live session logs have no
+    `Research Completed Date` line, and writing research skipped it silently,
+    so the file check failed them with no fix. The line is now added.
+    """
+    log_path = os.path.join(FIXTURE_APP, 'session_log.md')
+    log = _util.read(log_path)
+    assert 'Research Completed Date' not in log, 'the fixture log already has the line'
+    _research_from_blocks()
+    log = _util.read(log_path)
+    meta = re.search(r'(?ms)^## Metadata\n(.*?)(?=^## )', log).group(1)
+    assert '- Research Completed Date: _(pending)_' in meta, meta
+
+
+def test_research_status_names_the_resume_case():
+    """Built 2026-12-09 (user, role-research audit): the resume check is a
+    script, so a fresh session picks the same case every time: drafts newer
+    than the research file are written in first, approved research is not
+    rechecked, and a partial Phase 1 reruns only the missing agents.
+    """
+    scratch = os.path.join(FIXTURE_APP, 'scratch')
+    drafts = {k: os.path.join(scratch, f'research_{k}.md') for k in ('company', 'role', 'industry')}
+    for path in drafts.values():
+        if os.path.exists(path):
+            os.remove(path)
+    research_path = os.path.join(FIXTURE_APP, 'research.md')
+    log_path = os.path.join(FIXTURE_APP, 'session_log.md')
+
+    def status():
+        code, out = run('role_research_assemble.py', 'status', '--folder', FIXTURE_APP)
+        assert code == 0, out
+        return out.strip()
+
+    os.remove(research_path)
+    assert status() == 'start', status()
+    _util.write(drafts['company'], '## Company\n')
+    assert status() == 'missing: industry, title', status()
+    for path in drafts.values():
+        _util.write(path, 'x\n')
+    assert status() == 'write: company, industry, title', status()
+    _research_from_blocks()
+    for path in drafts.values():
+        os.utime(path, (1, 1))
+    assert status() == 'check', status()
+    _util.write(log_path, re.sub(r'(?m)^- Research Completed Date:.*$', '- Research Completed Date: 2026-01-12',
+                                 _util.read(log_path)))
+    assert status() == 'approved', status()
+    _util.write(drafts['role'], 'newer\n')
+    assert status() == 'write: title', status()
+
+
+def test_research_qc_log_records_findings_by_check():
+    """Built 2026-12-09 (user, role-research audit): every QC round records
+    how many findings each check produced, in the session log, so a check
+    that never catches anything can be cut on data after five applications.
+    """
+    _research_from_blocks()
+    log_path = os.path.join(FIXTURE_APP, 'session_log.md')
+    for rnd, checks in (('1', '1,1,3'), ('2', 'none')):
+        code, out = run('role_research_assemble.py', 'qc-log', '--folder', FIXTURE_APP, '--round', rnd,
+                        '--checks', checks, '--date', '2026-01-12')
+        assert code == 0, out
+    section = re.search(r'(?ms)^## Research QC\n(.*?)(?=^## |\Z)', _util.read(log_path))
+    assert section, 'no Research QC section'
+    lines = [ln for ln in section.group(1).split('\n') if ln.startswith('- ')]
+    assert lines == ['- 2026-01-12 round 1: check 1: 2, check 2: 0, check 3: 1',
+                     '- 2026-01-12 round 2: check 1: 0, check 2: 0, check 3: 0'], lines
+    code, out = run('role_research_assemble.py', 'qc-log', '--folder', FIXTURE_APP, '--round', '3',
+                    '--checks', '4', '--date', '2026-01-12')
+    assert code != 0, 'a check number that does not exist was accepted'
+
+
+def test_research_dispatch_clears_a_stale_draft():
+    """Found 2026-12-09 (role-research audit): an agent that stopped without
+    writing left its previous draft in scratch, and the rebuild wrote that old
+    draft over approved hand edits. Printing a research agent's prompt now
+    deletes its old draft first.
+    """
+    stale = os.path.join(FIXTURE_APP, 'scratch', 'research_company.md')
+    _util.write(stale, 'old draft\n')
+    code, out = run('dispatch_prompt.py', 'company-research', '--folder', FIXTURE_APP)
+    assert code == 0, out
+    assert stale in out and not os.path.exists(stale), 'the old draft is still there'
+
+
 def test_research_layout_renumbers_after_a_hand_edit():
     """Found 2026-11-17 (user, APP-029): a QC fix edited a Summary to cite a
     source the file had numbered later, the citation-order check failed, and

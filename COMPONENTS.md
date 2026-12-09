@@ -389,7 +389,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 - **Purpose**: Research a hiring company — what it is, scale, ownership/funding stage, recent strategic shifts, and its stated mission and core values — scoped to what later skills need to classify and contextualize a job; mission/values are captured here once as a reused company attribute for downstream skills (CV, prep, career brief).
 - **Status**: Designed
-- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): company name, role title, JD path. Tools: WebSearch, WebFetch.
+- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): company name, role title, JD path, output file. Tools: WebSearch, WebFetch, Read, Write.
 - **Outputs**: Structured findings block (`## Company` — Summary / Key facts / Sources) written to the output file `dispatch_prompt.py` names (`<scratch>/research_company.md`).
 - **Triggers**: Invoked by `role-research` Phase 1, in parallel with `title-research` and `industry-research`.
 - **Update Triggers**: When the work-state or industry axis definitions change (the classifications it supports).
@@ -398,8 +398,8 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 - **Purpose**: Research what a job title/role typically means in its sector — scope, responsibilities, seniority calibration, common variants — scoped to decision-supporting facts. Named `role-research` until the role-research skill took that name (2026-11-16).
 - **Status**: Designed
-- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): role title, company name, JD path. Tools: WebSearch, WebFetch.
-- **Outputs**: Structured findings block (`## Role` — Summary / Key facts / Sources) written to the output file `dispatch_prompt.py` names (`<scratch>/research_role.md`).
+- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): role title, company name, JD path, output file. Tools: WebSearch, WebFetch, Read, Write.
+- **Outputs**: Structured findings block (`## Title` — Summary / Key facts / Sources) written to the output file `dispatch_prompt.py` names (`<scratch>/research_role.md`).
 - **Triggers**: Invoked by `role-research` Phase 1, in parallel with `company-research` and `industry-research`.
 - **Update Triggers**: When the level, orientation, or specialty axis definitions change.
 
@@ -407,7 +407,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 - **Purpose**: Research an industry at a high level — what it is, key trends and dynamics — scoped to decision-supporting context, deliberately shallow.
 - **Status**: Designed
-- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): company name, role title, JD path. Tools: WebSearch, WebFetch.
+- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): company name, role title, JD path, output file. Tools: WebSearch, WebFetch, Read, Write.
 - **Outputs**: Structured findings block (`## Industry` — Summary / Key facts / Sources) written to the output file `dispatch_prompt.py` names (`<scratch>/research_industry.md`).
 - **Triggers**: Invoked by `role-research` Phase 1, in parallel with `company-research` and `title-research`.
 - **Update Triggers**: When the industry axis registry or value files change.
@@ -461,7 +461,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 - **Purpose**: Judgment quality-check for the research file - verifies claims trace to sources or the JD and no section was completed on partial content. Mechanical checks are owned by `scripts/role_research_qc.py` and not re-run here. Named `qc-role-intake` until research became its own skill (2026-11-16).
 - **Status**: Designed
-- **Inputs**: Skill-passed (by `role-research`): session log, research file, and JD paths. Tools: Read, Grep, WebFetch (opens the sources behind Summary claims).
+- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): research file and JD paths. Tools: Read, Grep, WebFetch (opens the sources behind Summary claims). Facts cited `[user]` are the user's word and are not checked against a page.
 - **Outputs**: QC verdict (PASS / FINDINGS) with a route-back phase per finding.
 - **Triggers**: Invoked by `role-research` Phase 3 Step 3b, after `role_research_qc.py` passes.
 - **Update Triggers**: When the research file schema changes; when the skill's phase structure changes (route-back map); when the mechanical/judgment split with `role_research_qc.py` shifts.
@@ -477,7 +477,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### scripts/role_research_qc.py
 
-- **Purpose**: Deterministic QC for role-research's hand-off (I1, I2, I3): research file structure and block subsections (with URL presence in Sources, and `[i1]` / `[c1]` / `[t1]` citation markers resolving one-to-one to Sources entries), session log metadata (with date form and pending-marker detection outside role-classify's sections, so a pending JD cleaned date fails), and cross-file field equality (company / role / APP-NNN). Holds the parsing helpers `role_classify_qc.py`, `role_classify_assemble.py`, `role_research_assemble.py` and `dispatch_prompt.py` import. Named `role_intake_qc.py` until 2026-11-16.
+- **Purpose**: Deterministic QC for role-research's hand-off (I1, I2, I3): research file structure and block subsections (with URL presence in Sources, and `[i1]` / `[c1]` / `[t1]` citation markers resolving one-to-one to Sources entries), session log metadata (with date form and pending-marker detection outside role-classify's sections, so a pending JD cleaned date fails), and cross-file field equality (company / role / APP-NNN). A section that cites its own markers is always checked in marker style, so lost sources fail. Holds the parsing helpers `role_classify_qc.py`, `role_classify_assemble.py`, `role_intake_qc.py`, `role_research_assemble.py`, `gap_context.py` and `dispatch_prompt.py` import. Named `role_intake_qc.py` until 2026-11-16.
 - **Status**: Designed
 - **Inputs**: Args (`check --folder <app_folder>`). Config: `config.yaml` (filenames) via `scripts/_config.py`. Filesystem: research.md and session_log.md in the folder.
 - **Outputs**: Per-check `PASS`/`FAIL` lines and a `RESULT` line to stdout; exit 0 when all pass, 1 otherwise.
@@ -504,7 +504,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### scripts/role_research_assemble.py
 
-- **Purpose**: Write `research.md` from the three research agents' blocks (`research --folder --company-file --role-file --industry-file`); reads APP-NNN, company and role from the session log. On a re-run it replaces only the three research sections. `layout` re-lays out the file after a hand edit. Both set the session log's research-completed date to pending; `complete --folder --date` writes the date when the user approves. Moved out of `assemble.py` 2026-11-16.
+- **Purpose**: Write `research.md` from the three research agents' blocks (`research --folder --company-file --role-file --industry-file`); reads APP-NNN, company and role from the session log. A first write needs all three block files; a re-run replaces only the sections whose files are given, so hand edits elsewhere survive. `layout` re-lays out the file after a hand edit. Both set the session log's research-completed date to pending (adding the line if absent); `complete --folder --date` writes the date when the user approves. `status` prints the resume case; `qc-log` records each QC round's findings per check in the session log's `## Research QC` section. Moved out of `assemble.py` 2026-11-16.
 - **Status**: Designed
 - **Inputs**: Args; the three block files; `templates/research_file.md`. Config via `scripts/_config.py`.
 - **Outputs**: `research.md`; the session log's research date. Path to stdout; errors to stderr with exit 1.

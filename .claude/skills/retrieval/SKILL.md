@@ -16,10 +16,10 @@ Produces one artifact for the role: a **retrieval manifest**, `retrieval.md` in 
 
 Ask if this session is for a new retrieval run or to resume a previous one?
 
-- **New:** ask the APP-NNN; locate its folder with `python scripts/paths.py app <APP-NNN>`. Confirm that `research.md` exists in the folder (retrieval depends on role-research's output); if missing, halt and direct the user to run `/role-research` first. Confirm that the session log's `## Axis Classification` is filled; if it is still `_(pending)_`, halt and direct the user to run `/role-classify` first.
+- **New:** ask the APP-NNN; locate its folder with `python scripts/paths.py app <APP-NNN>`. Confirm that `research.md` exists in the folder and the session log's `Research Completed Date` is a date (retrieval depends on role-research's approved output); if not, halt and direct the user to run `/role-research` first. Confirm that the session log's `## Axis Classification` is filled; if it is still `_(pending)_`, halt and direct the user to run `/role-classify` first.
 - **Resume:** ask the APP-NNN; locate the matching folder. Probe and land per the ladder (first match wins):
   1. Folder missing - halt; APP-NNN likely wrong. Ask for APP-NNN again.
-  2. `research.md` missing - halt; direct the user to run `/role-research`.
+  2. `research.md` missing or not approved - halt; direct the user to run `/role-research`.
   3. Session log `## Axis Classification` still `_(pending)_` - halt; direct the user to run `/role-classify`.
   4. `retrieval.md` missing - resume at start of **Phase 1**.
   5. `retrieval.md` exists - announce ("Manifest already exists for APP-NNN. Re-run? Y/N.") and either resume at Phase 1 (re-run) or jump to Phase 6 (review existing).

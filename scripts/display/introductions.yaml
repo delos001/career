@@ -42,7 +42,9 @@ jd-clean: |
 role-research: |
   # role-research - research the industry, company and title
 
-  Runs after jd-clean, from the application folder, so a fresh session works.
+  Runs after jd-clean. It reads only saved files, so it can start in a fresh session.
+
+  Have ready: the APP-NNN of a role that has finished jd-clean.
 
   Steps:
     1. Research the industry, the company and the title - scoped to what later
@@ -50,7 +52,7 @@ role-research: |
     2. Write the research file.
     3. Check it, then you review and approve.
 
-  Next: role-extract pulls out the job's requirements and ranks its needs.
+  Next: role-extract pulls out the job's requirements.
 
 role-extract: |
   # role-extract - extract the requirements and rank the needs
@@ -120,9 +122,9 @@ retrieval: |
 gap-analysis: |
   # gap-analysis - evaluate candidate-to-role fit
 
-  Runs after retrieval. Reads role-research's research file (critical
-  requirements + role context) and the retrieval manifest (scored inventory,
-  narratives, themes), then evaluates fit per critical requirement, walks
+  Runs after retrieval. Reads the research file (role context), the job's
+  requirements and the retrieval manifest (scored inventory, narratives,
+  themes), then evaluates fit per critical requirement, walks
   any gaps interactively with you to close or categorize them, scores fit,
   and produces a gap analysis artifact. This is a stopping point: you read the artifact and decide
   whether to pursue the role.
@@ -155,8 +157,8 @@ gap-analysis: |
 cv-targeted: |
   # cv-targeted - draft a role-tailored CV
 
-  Runs after gap-analysis. Reads the role-research research (critical
-  requirements + axis classification), the retrieval manifest, the gap
+  Runs after gap-analysis. Reads the research file, the job's requirements,
+  the job classification, the retrieval manifest, the gap
   analysis, and your inventory / narratives, then drafts a CV tailored to this
   role. Produces one artifact: cv_content.md (text only, with a source citation
   on every line). A separate render skill (cv-render) turns it into a formatted

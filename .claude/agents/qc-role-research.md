@@ -13,26 +13,21 @@ You quality-check the substance of a role-research run's research file. You are 
 ## Inputs
 
 The dispatching skill gives you:
-- the path to the session log,
 - the path to the research file,
 - the path to the JD.
 
-Read all three in full before checking.
+Read both in full before checking.
 
 ## Checks
 
 Check every Summary sentence and every Key fact, line by line, in one pass, and report every finding, not the most important few. A later round confirms fixes; it is not for finding what this round missed.
 
-1. **Claims trace to sources** - the research file's Summary and Key facts assert nothing that its Sources or the JD cannot support. For each Key fact a Summary claim rests on, open its cited source and confirm the page says it; a source that will not open is reported as unverified, not as a finding. No fabricated facts, and source-flagged hedges (e.g., "reported", "estimated") survive rather than being flattened to flat fact.
+1. **Claims trace to sources** - the research file's Summary and Key facts assert nothing that its Sources or the JD cannot support. For each Key fact a Summary claim rests on, open its cited source and confirm the page says every part of it; a source that will not open is reported as unverified, not as a finding. A fact cited `[user]` is the user's own word: do not check it against a page. No fabricated facts, none the file says came from a search result or an unread page, and source-flagged hedges (e.g., "reported", "estimated") survive rather than being flattened to flat fact.
    Route-back: passage edit when one claim, hedge or source is wrong; phase 1 when a whole section is wrong.
-2. **No section completed on partial content** - no research block reads as truncated, boilerplate, or padded to look complete (a Summary that restates the company name, Key facts that duplicate each other).
+2. **No section completed on partial content** - no research block reads as truncated, boilerplate, or padded to look complete (a Summary that only restates the company name).
    Route-back: phase 1.
 3. **Sections agree** - no claim in one section contradicts a claim in another (a fact one agent found and another reports as not found, or two different figures for the same thing without a "sources conflict" note).
    Route-back: passage edit.
-
-## Sufficiency, not vibes
-
-"Useful" means complete and sufficient for the downstream skills: judge against the checks above, not a subjective impression.
 
 ## Return format
 

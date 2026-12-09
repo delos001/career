@@ -15,7 +15,7 @@ description: Classifies the job by orientation, industry, specialty, level and w
 Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_folder>`. Then check the folder against the cases below, in order, and follow the first one that is true:
 
 - **There is no folder or no session log:** role-intake has not finished for this APP-NNN. Tell the user role intake must be completed first and stop.
-- **There is no `research.md`:** tell the user role research must be completed first and stop.
+- **There is no `research.md`, or `Research Completed Date` in the session log is still pending:** tell the user role research must be completed and approved first and stop.
 - **There is no `jd_needs.md`, or it has no `## Needs` section:** tell the user role extraction must be completed first and stop.
 - **`## Axis Classification` in the session log is still `_(pending)_`:** go to Phase 0.
 - **Otherwise:** tell the user the job is already classified, then go to Phase 2 to re-check it.
@@ -52,4 +52,4 @@ Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-N
 |---|---|
 | Classification wrong, or an axis gap got past Phase 1 | Phase 1 |
 | Requirements or ranked needs wrong | Stop; the user reruns `/role-extract`, then this skill from Phase 1 |
-| Company, role or industry research wrong | Stop; the user reruns `/role-research`, then this skill from Phase 1 |
+| Company, role or industry research wrong | Stop; the user reruns `/role-research` (choosing to redo the wrong section at its approved prompt), then this skill from Phase 1 |
