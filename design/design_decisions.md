@@ -955,6 +955,8 @@ Axis classification moved out of role-intake into role-classify. Why: role-intak
 Refs: `role-intake-ranked-needs-2026-11`, GitHub #89.
 
 #### role-research-split-2026-11
+Superseded 2026-12-10 by `research-by-subject-2026-12`: the role-research skill is retired. The research agent rules, evidence quotes, hand-fix limit, QC logging and approval meaning below carry over; the layout, names and scripts do not.
+
 Research moved out of role-intake into role-research (user, 2026-11-16).
 - role-intake does one activity per phase: read the JD, confirm title and company, create the folder, save the JD, start the session log, hand off. Its hand-off check is mechanical (`role_intake_qc.py` S1-S5); no judgment agent, since every file comes from scripts fed confirmed values.
 - role-research dispatches three agents (company, title, industry) that write their own blocks to scratch files named by `dispatch_prompt.py`; `role_research_assemble.py` builds `research.md`; QC is `role_research_qc.py` plus `qc-role-research`; then approval. The orchestrator never copies research text. The title agent was renamed `title-research` so the skill could own the name.
@@ -974,6 +976,20 @@ Research moved out of role-intake into role-research (user, 2026-11-16).
 - **Resume:** if all three blocks are in scratch and `research.md` is not, resume at assembly rather than re-running the agents (about 155k tokens). A clean re-run must delete the scratch blocks too.
 - **Research completed means approved (2026-11-19):** the session log's date is pending until approval (`complete`); role-extract stops while it is pending. `research.md` no longer copies the date.
 Refs: `role-intake-architecture`, `role-classify-split-2026-11`.
+
+#### research-by-subject-2026-12
+Research is no longer a skill (user, 2026-12-10, GitHub #105). Why: research happens at different stages for different purposes (classification, interview prep), so one run up front could not serve them; and run after role-extract, it starts from the job in a standard form instead of each agent's own reading of the job description.
+- **Order:** role-intake, jd-clean, role-extract, role-classify. role-classify runs its research (Phases 1 to 3: draft, check, add, then the user approves) before classifying; role-extract no longer waits for research, since nothing in it uses research.
+- **Agents by subject, rules by skill:** `company-research`, `industry-research`, `position-research`, run in parallel without overlap. What each skill needs lives in `rules/research/<subject>.md`, one section per skill headed with its name (topics as `###`); `shared.md` holds the rules for every run. `research_rules.py` gives an agent only its section, and a heading naming no real skill fails. A new need is a new section, not a new agent. Rejected: one agent per research need (agent sprawl); a section per need rather than per skill (less traceable). `industry-research` is separate again although #103 merged it into company research for cost: the user chose subject agents that do not overlap.
+- **Position, not Role or Title:** the third subject is the job opening as a whole (title meaning, seniority, pay, hiring process, interviewers). Role means the candidate's own roles (RL records); Title is narrower than what it holds. Its marker letter is `j`, since `p` marks the prep sources of files from 2026-11-17 to 2026-12-10.
+- **One research file by subject:** each run writes a draft in scratch; after its checks (`research_draft_qc.py`, `research_evidence.py`, `qc-research`), `research_file.py add` adds it to `research.md` under Industry, Company or Position as an entry headed with the skill (and topic, and label for a repeated topic), dated, naming its agent. A rerun replaces its own entry. Each subject numbers sources across its entries. Later steps read only `research.md`.
+- **Agents read the research file first** and research only what it lacks.
+- **Conflicting facts:** the date that counts is the source's date for the fact, not the research date. Both dated: the newer replaces the older, which the agent lists under Replaces and the script marks `(replaced <date> by <entry>)` and keeps. Either undated: both kept with a "sources conflict" note. Same rule within one run.
+- **Prep research:** `prep-research` and its ledger are retired; its targets became topics (company-values, company-phrase; industry-trends; pay, interview-process, interviewer; `other` under each subject). Prep research now gets the same draft checks and `qc-research` as classification research.
+- **The job posting's "About us" lines are not passed to company research,** for now (user).
+- **Older files:** read through `research_file.subject_summaries`, never written; `convert` rewrites the 2026-11-17 layout. 25 of 26 live files predate it, so prep research on those cannot be added until converted by hand (open).
+- **Consequences:** a title or company found wrong during research can no longer be relabelled, since role-extract's files exist by then. The heading script's guard against shifting `jd.md` line numbers now trips on role-extract's sentence file as well as `research.md`.
+Refs: `role-research-split-2026-11`, GitHub #103, #105.
 
 #### role-extract-split-2026-11
 Extracting and ranking requirements moved out of role-classify into role-extract (user, 2026-11-16): turning the JD into a usable form and classifying the job are different work. Ranking moved too, since the classifier reads the job section the ranker writes and two skills writing `jd_needs.md` would collide. role-extract ends with the user confirming `jd_needs.md` section by section; role-classify stops if it has no ranked needs. Agents stay subagents for a clean read of the JD with nothing to anchor on, and to keep their tokens out of the main session. The `role-` prefix stays: bare names would collide with prep and research components.

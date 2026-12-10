@@ -1,6 +1,6 @@
 ---
 name: role-extract
-description: Pulls the job's requirements out of the job description. Run after role-research.
+description: Pulls the job's requirements out of the job description. Run after jd-clean.
 ---
 
 # role-extract - extract the requirements and rank the needs
@@ -15,7 +15,6 @@ description: Pulls the job's requirements out of the job description. Run after 
 Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_folder>`. Then check the folder against the cases below, in order, and follow the first one that is true:
 
 - **There is no folder or no session log:** role-intake has not finished for this APP-NNN. Tell the user role intake must be completed first and stop.
-- **There is no `research.md`, or `Research Completed Date` in the session log is still pending:** tell the user role research must be completed and approved first and stop.
 - **`JD Cleaned Date` in the session log is pending** (a jd-clean rerun has not finished): tell the user to finish or cancel the rerun with `/jd-clean` first and stop.
 - **There is no `<scratch>/jd_marks.md`:** go to Phase 0.
 - **Otherwise:** go to Phase 3.

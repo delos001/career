@@ -18,7 +18,7 @@ This is the first interview-types rule file; peer-team.md and executive.md follo
 - The candidate's primary job in the room is often information-gathering, not selling.
 
 ## Research targets (for the research pass)
-- **Interviewer intel is PRIMARY** - this is the prospective manager. One prep-research invocation. Degrade gracefully if the footprint is empty: confirm-live handling + an opener, no padded guesses.
+- **Interviewer intel is PRIMARY** - this is the prospective manager. One position-research run, topic interviewer. Degrade gracefully if the footprint is empty: confirm-live handling + an opener, no padded guesses.
 - Team shape and reporting line (usually screen-sourced and unverified; mark confirm-live).
 
 ## Question Bank priorities

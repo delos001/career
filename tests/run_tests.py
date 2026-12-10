@@ -2073,22 +2073,14 @@ def test_role_intake_checks_its_own_handoff():
     assert code != 0 and 'APP-999' in out, f'a mismatched APP-NNN passed:\n{out}'
     _util.write(log_path, log)
 
-    # role-research waits for jd-clean to finish (2026-12-04): the session log
+    # The next step waits for jd-clean to finish (2026-12-04): the session log
     # exists from role-intake Phase 6, before jd.md is cleaned, so its
     # existence does not mean jd.md is ready. The date stays pending until
     # the user approves moving on.
-    import role_research_qc as riq
-    def research_log_check():
-        findings = []
-        text = _util.read(log_path)
-        riq.check_session_log(text, riq._metadata_fields(text), findings)
-        return findings[0][2]
     assert '- JD Cleaned Date: _(pending)_' in log, 'init did not leave the JD cleaned date pending'
-    assert 'pending' in research_log_check(), 'role-research accepted a pending JD cleaned date'
     code, out = run('role_intake_assemble.py', 'cleaned', '--folder', folder, '--date', '2026-02-04')
     assert code == 0, out
     assert '- JD Cleaned Date: 2026-02-04' in _util.read(log_path), out
-    assert 'pending' not in research_log_check(), 'role-research refused a dated JD'
     code, out = run('role_intake_qc.py', 'check', '--folder', folder)
     assert code == 0, f'a dated JD failed its check:\n{out}'
     # A log from before 2026-12-04 has no such line; writing the date adds it.
@@ -2146,7 +2138,7 @@ def test_role_intake_checks_its_own_handoff():
     assert text.index('Reply with corrections') < text.rindex('`--write`'), \
         'jd-clean writes the JD headings before the user confirms them'
     intro = _util.read(os.path.join(SCRIPTS_DIR, 'display', 'introductions.yaml'))
-    intro = intro.split('\njd-clean: |', 1)[1].split('\nrole-research: |', 1)[0]
+    intro = intro.split('\njd-clean: |', 1)[1].split('\nrole-extract: |', 1)[0]
     assert 'keep the original job posting open' in intro.lower(),'the intro does not tell the user to keep the posting open'
 
 
@@ -2155,7 +2147,7 @@ def test_jd_clean_rerun_replays_deletions_and_headings():
     rebuilds jd.md from jd_raw.txt, so it shows what the current steps do, and
     replays the user's earlier deletions and headings when they choose to
     reuse them. The rebuild sets the JD cleaned date back to pending, so
-    role-research waits, and the heading script may add headings again.
+    role-extract waits, and the heading script may add headings again.
     """
     code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
     assert code == 0, out
@@ -2427,9 +2419,11 @@ def test_jd_headings_go_on_their_own_lines_with_words_unchanged():
 
     # 2026-11-24: --add inserts a heading the posting lacks, tagged '[added]',
     # so text with no heading (pay) is not filed under the heading above it.
-    # It shifts line numbers, so it is refused once role-research has written
-    # research.md, unless a jd-clean rerun is rebuilding jd.md (JD cleaned date
-    # pending); before research, adding needs no more than the session log.
+    # It shifts line numbers, so it is refused once the first step after
+    # jd-clean has written a file: role-extract's sentence file since research
+    # moved after role-extract (2026-12-10), or research.md in an application
+    # researched before then; unless a jd-clean rerun is rebuilding jd.md (JD
+    # cleaned date pending). Before either, it needs no more than the session log.
     import jd_sentences
     add_dir = os.path.join(RUN_DIR, 'add_heading')
     paid = os.path.join(add_dir, 'jd.md')
@@ -2445,6 +2439,11 @@ def test_jd_headings_go_on_their_own_lines_with_words_unchanged():
     _util.write(os.path.join(add_dir, 'session_log.md'), '# log\n')
     code, printed = run(script, paid, '--add', 'Benefits', '4')
     assert code == 0, f'--add was refused with only the session log there:\n{printed}'
+    sentences = os.path.join(add_dir, 'scratch', 'jd_sentences.md')
+    _util.write(sentences, '# sentences\n')
+    code, printed = run(script, paid, '--add', 'Benefits', '4')
+    assert code != 0 and 'refused' in printed, f'--add ran after role-extract wrote its sentence file:\n{printed}'
+    os.remove(sentences)
     _util.write(os.path.join(add_dir, 'research.md'), '# Research\n')
     code, printed = run(script, paid, '--add', 'Benefits', '4')
     assert code != 0 and 'refused' in printed, f'--add ran after research.md existed:\n{printed}'
@@ -3622,283 +3621,213 @@ def test_relabel_works_before_the_jd_is_saved():
     assert not os.path.exists(os.path.join(folder, 'jd.md')), 'relabel wrote a jd.md that was never saved'
 
 
-def test_research_citations_resolve_to_numbered_sources():
-    """Shipped 2026-11-17 (APP-029): every Key fact carried its URL inline and
-    the Sources list repeated them all, 42 of about 115 lines, in a file eight
-    later agents read whole. Facts now cite `[c1]` / `[r1]` / `[i1]` against
-    their section's Sources list, so each URL appears once. Old inline-URL
-    research files still pass.
+def _research_draft(subject, skill, text, topic=None, label=None):
+    """Write a research draft where the research scripts look for it; return its path."""
+    import research_file as rf
+    _root, cfg = _config.load()
+    path = rf.draft_paths(FIXTURE_APP, cfg, subject, skill, topic, label)['draft']
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    _util.write(path, text)
+    return path
+
+
+def _draft(facts, sources, summary='S.', replaces=None):
+    """Return a research draft in the format rules/research/shared.md gives."""
+    text = f'### Summary\n{summary}\n\n### Key facts\n{facts}\n\n'
+    if replaces:
+        text += f'### Replaces\n{replaces}\n\n'
+    return text + f'### Sources\n{sources}\n'
+
+
+def _add(subject, skill='role-classify', *extra):
+    """Add one draft to research.md; return (code, output)."""
+    return run('research_file.py', 'add', '--folder', FIXTURE_APP, '--subject', subject, '--skill', skill,
+               '--date', '2026-01-12', *extra)
+
+
+def test_research_draft_check_catches_citation_problems():
+    """Built 2026-12-10 (GitHub #105): research drafts are checked before they
+    join research.md, so a script checks each draft's citations: every marker
+    carries the subject's letter and resolves, every source is cited and listed
+    in citation order, every fact cites something, no URL sits in the text, a
+    replaced fact is in the research file as written, and no em dash.
     """
-    import role_research_qc as riq
+    import research_draft_qc as rdq
 
-    def research(company_facts, company_sources):
-        blocks = {'Company': (company_facts, company_sources),
-                  'Title': ('- Title meaning [t1]', '- [t1] https://example.com/title'),
-                  'Industry': ('- Sector fact [i1]\n- From the posting [JD]', '- [i1] https://example.com/ind')}
-        text = '# Research: Halloway Labs | Director\n\n**APP-NNN:** APP-001\n\n'
-        for name, (facts, sources) in blocks.items():
-            text += f'## {name}\n\n### Summary\nS.\n\n### Key facts\n{facts}\n\n### Sources\n{sources}\n\n'
-        return text
+    def result(facts, sources, replaces=None):
+        return {i: (ok, d) for i, ok, d in rdq.check_draft(_draft(facts, sources, replaces=replaces), 'Company', None)}
 
-    def problems(text):
-        findings = []
-        riq.check_research(text, findings)
-        return findings[0]
-
-    good = problems(research('- Fact [c1][c2]\n- Other [c2]', '- [c1] https://a.com\n- [c2] https://b.com'))
-    assert good[1], good
-    old = problems(research('- Fact [https://a.com]', '- https://a.com'))
-    assert old[1], f'an old inline-URL research file failed:\n{old}'
-
+    good = result('- Fact [c1][c2]\n- Other [c2]\n- From the posting [JD]', '- [c1] https://a.com\n- [c2] https://b.com')
+    assert all(ok for ok, _ in good.values()), good
     cases = {
-        'do not resolve': ('- Fact [c3]', '- [c1] https://a.com'),
+        'no Sources line': ('- Fact [c3]', '- [c1] https://a.com'),
         'never cited': ('- Fact [c1]', '- [c1] https://a.com\n- [c2] https://b.com'),
-        'section': ('- Fact [c1][t1]', '- [c1] https://a.com'),
-        'URL in Key facts': ('- Fact [c1] https://a.com', '- [c1] https://a.com'),
+        "another subject's letter": ('- Fact [c1][j1]', '- [c1] https://a.com'),
+        'URL in the Summary or Key facts': ('- Fact [c1] https://a.com', '- [c1] https://a.com'),
+        'first-citation order': ('- Fact [c2]\n- Other [c1]', '- [c1] https://a.com\n- [c2] https://b.com'),
+        'citing nothing': ('- Fact [c1]\n- Bare claim', '- [c1] https://a.com'),
     }
     for expect, (facts, sources) in cases.items():
-        result = problems(research(facts, sources))
-        assert not result[1] and expect in result[2], f'{expect}: {result}'
+        ok, detail = result(facts, sources)['D2']
+        assert not ok and expect in detail, f'{expect}: {detail}'
+    ok, detail = result('- F [c1]', '- [c1] https://a.com', replaces='- An old fact [c1]')['D3']
+    assert not ok, f'a replaced fact missing from the research file passed: {detail}'
+    assert not result('- F — x [c1]', '- [c1] https://a.com')['D4'][0], 'an em dash passed'
 
 
-def test_research_file_reads_industry_company_role_with_sources_last():
-    """Shipped 2026-11-17 (user, APP-029): research.md now reads Industry,
-    Company, Role (the wider context first), and every source sits in one
-    `## Sources` list at the end of the file, in the order the body cites
-    them. The assembler moves each block's Sources there and renumbers each
-    section's markers by first citation, so the list follows the body whatever
-    order the agent numbered in.
-    """
-    import role_research_qc as riq
-    research_path = os.path.join(FIXTURE_APP, 'research.md')
-    os.remove(research_path)
-    blocks = {
-        'company': write_block('company.md', '## Company\n\n### Summary\nS [c2].\n\n### Key facts\n- A [c2]\n'
-                                             '- B [c1][c2]\n\n### Sources\n- [c1] https://c-one.com\n'
-                                             '- [c2] https://c-two.com\n'),
-        'role': write_block('role.md', '## Title\n\n### Summary\nS.\n\n### Key facts\n- R [t1]\n- From the JD [JD]\n\n'
-                                       '### Sources\n- [t1] https://t-one.com\n'),
-        'industry': write_block('industry.md', '## Industry\n\n### Summary\nS.\n\n### Key facts\n- I [i1]\n\n'
-                                               '### Sources\n- [i1] https://i-one.com\n'),
-    }
-    args = ('--company-file', blocks['company'], '--role-file', blocks['role'], '--industry-file', blocks['industry'])
-    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP, *args)
-    assert code == 0, out
-    text = _util.read(research_path)
-    headings = re.findall(r'(?m)^## (.+)$', text)
-    assert headings == ['Industry', 'Company', 'Title', 'Interview prep', 'Sources'], headings
-    assert '### Sources' not in text, 'a section kept its own Sources list'
-    # c2 is cited first, so it becomes c1; the list follows the body's order.
-    assert '- A [c1]\n- B [c2][c1]' in text and 'S [c1].' in text, text
-    sources = text.split('## Sources\n', 1)[1].split()
-    assert [s for s in sources if s.startswith('http')] == [
-        'https://i-one.com', 'https://c-two.com', 'https://c-one.com', 'https://t-one.com'], sources
-    findings = []
-    riq.check_research(text, findings)
-    assert findings[0][1], findings[0]
-
-    # A re-run rebuilds the same layout and keeps a section another skill added.
-    _util.write(research_path, text.replace('## Sources', '## Interview prep: x\n\nNotes.\n\n## Sources'))
-    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP, *args)
-    assert code == 0, out
-    rerun = _util.read(research_path)
-    assert re.findall(r'(?m)^## (.+)$', rerun) == ['Industry', 'Company', 'Title', 'Interview prep',
-                                                   'Interview prep: x', 'Sources'], rerun
-
-    # A hand edit that lists sources out of citation order is caught.
-    swapped = text.replace('- [c1] https://c-two.com\n- [c2] https://c-one.com',
-                           '- [c2] https://c-one.com\n- [c1] https://c-two.com')
-    assert swapped != text, 'the swap did not apply'
-    findings = []
-    riq.check_research(swapped, findings)
-    assert not findings[0][1] and 'citation order' in findings[0][2], findings[0]
-
-
-def test_research_rerun_of_one_section_keeps_hand_edits_in_the_others():
-    """Found 2026-12-09 (user, APP-003): rebuilding research.md after one
-    section's agent reran replaced all three sections from the agents' first
-    drafts, wiping approved hand edits in the other two. A rebuild now replaces
-    only the sections whose files are given; a first write still needs all three.
+def test_research_add_builds_the_file_by_subject():
+    """Built 2026-12-10 (GitHub #105): research runs for several skills, and
+    the user wanted one research file organized by subject (Industry, Company,
+    Position), each entry labelled with the skill it was run for and the agent that
+    wrote it. A subject numbers its sources across its entries by first
+    citation; a page already listed keeps its number; a rerun replaces only its
+    own entry, in its place; a source no entry cites is dropped.
     """
     research_path = os.path.join(FIXTURE_APP, 'research.md')
-    os.remove(research_path)
-    blocks = {k: write_block(f'{k}.md', f'## {h}\n\n### Summary\nS.\n\n### Key facts\n- Draft {k} [{p}1]\n\n'
-                                        f'### Sources\n- [{p}1] https://{k}.com\n')
-              for k, h, p in (('company', 'Company', 'c'), ('role', 'Title', 't'), ('industry', 'Industry', 'i'))}
-    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP, '--role-file', blocks['role'])
-    assert code != 0 and 'first write' in out, f'a first write with one section was not refused:\n{out}'
-    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP,
-                    '--company-file', blocks['company'], '--role-file', blocks['role'],
-                    '--industry-file', blocks['industry'])
-    assert code == 0, out
-    edited = _util.read(research_path).replace('- Draft company [c1]', '- Edited company [c1]')
-    _util.write(research_path, edited)
-
-    rerun = write_block('role2.md', '## Title\n\n### Summary\nS.\n\n### Key facts\n- New title [t1]\n\n'
-                                    '### Sources\n- [t1] https://title2.com\n')
-    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP, '--role-file', rerun)
-    assert code == 0, out
-    text = _util.read(research_path)
-    assert '- Edited company [c1]' in text, f'the hand edit in Company was lost:\n{text}'
-    assert '- New title [t1]' in text and 'https://title2.com' in text and 'https://role.com' not in text, text
-    assert '- Draft industry [i1]' in text and 'https://industry.com' in text, text
-
-
-def _research_from_blocks():
-    """Write research.md from three small marker-style blocks; return its path."""
-    research_path = os.path.join(FIXTURE_APP, 'research.md')
-    if os.path.exists(research_path):
-        os.remove(research_path)
-    blocks = []
-    for flag, heading, p in (('--company-file', 'Company', 'c'), ('--role-file', 'Title', 't'),
-                             ('--industry-file', 'Industry', 'i')):
-        blocks += [flag, write_block(f'{p}.md', f'## {heading}\n\n### Summary\nS [{p}1].\n\n### Key facts\n'
-                                                f'- F [{p}1]\n\n### Sources\n- [{p}1] https://{p}.com\n')]
-    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP, *blocks)
-    assert code == 0, out
-    return research_path
-
-
-def test_research_check_fails_a_section_whose_sources_are_gone():
-    """Found 2026-12-09 (role-research audit): in a laid-out file, a section
-    with no entries in `## Sources` was taken for an older inline-URL block
-    whenever another section had a URL, so its citations went unchecked and a
-    section citing sources that no longer exist passed I1.
-    """
-    import role_research_qc as riq
-    text = _util.read(_research_from_blocks())
-    no_entries = text.replace('- [t1] https://t.com\n', '')
-    no_title_sources = no_entries.replace(' [t1]', '')
-    for label, broken in (('markers left, entries gone', no_entries), ('markers and entries gone', no_title_sources)):
-        assert broken != text, f'{label}: the edit did not apply'
-        findings = []
-        riq.check_research(broken, findings)
-        assert not findings[0][1] and 'Title' in findings[0][2], f'{label}: {findings[0]}'
-
-
-def test_research_rerun_adds_a_missing_section_and_layout_adds_no_blank_lines():
-    """Found 2026-12-09 (role-research audit): a rebuild for a section that
-    was missing entirely stopped with "section not found", and every layout
-    left an empty part that put extra blank lines before `## Interview prep`.
-    """
-    research_path = _research_from_blocks()
-    text = _util.read(research_path)
-    assert '\n\n\n' not in text, f'layout left extra blank lines:\n{text!r}'
-    without = re.sub(r'(?ms)^## Company\n.*?(?=^## )', '', text)
-    assert '## Company' not in without, 'the removal did not apply'
-    _util.write(research_path, without)
-    block = write_block('c2.md', '## Company\n\n### Summary\nS [c1].\n\n### Key facts\n- G [c1]\n\n'
-                                 '### Sources\n- [c1] https://c2.com\n')
-    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP, '--company-file', block)
-    assert code == 0, out
-    rebuilt = _util.read(research_path)
-    assert re.findall(r'(?m)^## (.+)$', rebuilt)[:3] == ['Industry', 'Company', 'Title'], rebuilt
-    assert '- G [c1]' in rebuilt and 'https://c2.com' in rebuilt, rebuilt
-
-
-def test_research_write_adds_a_missing_completed_date_line():
-    """Found 2026-12-09 (role-research audit): 3 live session logs have no
-    `Research Completed Date` line, and writing research skipped it silently,
-    so the file check failed them with no fix. The line is now added.
-    """
     log_path = os.path.join(FIXTURE_APP, 'session_log.md')
-    log = _util.read(log_path)
-    assert 'Research Completed Date' not in log, 'the fixture log already has the line'
-    _research_from_blocks()
-    log = _util.read(log_path)
-    meta = re.search(r'(?ms)^## Metadata\n(.*?)(?=^## )', log).group(1)
-    assert '- Research Completed Date: _(pending)_' in meta, meta
+    os.remove(research_path)
+    for subject, p in (('company', 'c'), ('industry', 'i'), ('position', 'j')):
+        _research_draft(subject, 'role-classify', _draft(f'- B [{p}2]\n- A [{p}1][{p}2]',
+                                                         f'- [{p}1] https://{p}-one.com\n- [{p}2] https://{p}-two.com',
+                                                         summary=f'S [{p}2].'))
+        code, out = _add(subject)
+        assert code == 0, out
+    text = _util.read(research_path)
+    assert re.findall(r'(?m)^## (.+)$', text) == ['Industry', 'Company', 'Position', 'Sources'], text
+    assert text.startswith('# Research: Aldridge Pharma | Director, Clinical Data Strategy\n\n**APP-NNN:** APP-001'), text[:200]
+    assert '### role-classify\n**Added:** 2026-01-12 by company-research\n\n#### Summary\nS [c1].' in text, text
+    # c-two is cited first, so it becomes c1.
+    assert '- B [c1]\n- A [c2][c1]' in text, text
+    urls = [s for s in text.split('## Sources\n', 1)[1].split() if s.startswith('http')]
+    assert urls == ['https://i-two.com', 'https://i-one.com', 'https://c-two.com', 'https://c-one.com',
+                    'https://j-two.com', 'https://j-one.com'], urls
+    # New research for role-classify is not approved research.
+    assert '- Research Completed Date: _(pending)_' in _util.read(log_path), 'the add left no pending date'
+
+    code, out = run('research_file.py', 'complete', '--folder', FIXTURE_APP, '--date', '2026-01-13')
+    assert code == 0, out
+    _research_draft('company', 'preparation-screen', _draft('- Values [c1]\n- New [c2]',
+                                                            '- [c1] https://c-one.com\n- [c2] https://c-three.com'),
+                    topic='company-values')
+    code, out = _add('company', 'preparation-screen', '--topic', 'company-values')
+    assert code == 0, out
+    text = _util.read(research_path)
+    assert '### preparation-screen: company-values' in text and '- Values [c2]\n- New [c3]' in text, text
+    assert '- Research Completed Date: 2026-01-13' in _util.read(log_path), 'prep research reset the approval'
+
+    _research_draft('company', 'role-classify', _draft('- Rerun [c1]', '- [c1] https://c-four.com'))
+    code, out = _add('company')
+    assert code == 0, out
+    company = _util.read(research_path).split('## Company\n', 1)[1].split('\n## ', 1)[0]
+    assert company.index('### role-classify') < company.index('### preparation-screen'), 'the rerun lost its place'
+    assert '- Rerun [c1]' in company and '- B [' not in company, company
+    assert '- Values [c2]\n- New [c3]' in company, company
+    assert 'https://c-two.com' not in _util.read(research_path), 'a source no entry cites stayed listed'
+
+
+def test_research_add_marks_a_replaced_fact():
+    """Decided 2026-12-10 (user, GitHub #105): when a newer dated fact
+    supersedes an older one, the older one stays, marked as replaced, so the
+    change is traceable. A replaced fact must be in the file as written; one
+    that is not stops the add and nothing is written.
+    """
+    research_path = os.path.join(FIXTURE_APP, 'research.md')
+    os.remove(research_path)
+    _research_draft('company', 'role-classify', _draft('- About 500 staff [c1]', '- [c1] https://c-one.com'))
+    code, out = _add('company')
+    assert code == 0, out
+    flags = ('--topic', 'other', '--label', 'Headcount check')
+    _research_draft('company', 'preparation-interview',
+                    _draft('- About 800 staff (2026 report) [c1]', '- [c1] https://c-two.com',
+                           replaces='- About 500 staff [c1]'), topic='other', label='Headcount check')
+    code, out = run('research_draft_qc.py', 'check', '--folder', FIXTURE_APP, '--subject', 'company',
+                    '--skill', 'preparation-interview', *flags)
+    assert code == 0, out
+    code, out = _add('company', 'preparation-interview', *flags)
+    assert code == 0, out
+    text = _util.read(research_path)
+    assert '- About 500 staff [c1] (replaced 2026-01-12 by preparation-interview: other (Headcount check))' in text, text
+    assert '### preparation-interview: other (Headcount check)' in text, text
+
+    _research_draft('company', 'preparation-interview', _draft('- X [c1]', '- [c1] https://c-two.com',
+                                                               replaces='- Not in the file [c1]'),
+                    topic='other', label='Headcount check')
+    code, out = _add('company', 'preparation-interview', *flags)
+    assert code != 0 and 'Replaces' in out and _util.read(research_path) == text, f'a missing replaced fact got through:\n{out}'
 
 
 def test_research_status_names_the_resume_case():
-    """Built 2026-12-09 (user, role-research audit): the resume check is a
-    script, so a fresh session picks the same case every time: drafts newer
-    than the research file are written in first, approved research is not
-    rechecked, and a partial Phase 1 reruns only the missing agents.
+    """Built 2026-12-09, reworked 2026-12-10 (GitHub #105): role-classify's
+    resume check is a script, so a fresh session picks the same case every
+    time: per subject, missing, drafted (a draft newer than its entry) or
+    added, then the approval date; an older research file is named as such.
     """
-    scratch = os.path.join(FIXTURE_APP, 'scratch')
-    drafts = {k: os.path.join(scratch, f'research_{k}.md') for k in ('company', 'role', 'industry')}
-    for path in drafts.values():
-        if os.path.exists(path):
-            os.remove(path)
+    import research_file as rf
+    _root, cfg = _config.load()
     research_path = os.path.join(FIXTURE_APP, 'research.md')
-    log_path = os.path.join(FIXTURE_APP, 'session_log.md')
 
     def status():
-        code, out = run('role_research_assemble.py', 'status', '--folder', FIXTURE_APP)
+        code, out = run('research_file.py', 'status', '--folder', FIXTURE_APP, '--skill', 'role-classify')
         assert code == 0, out
-        return out.strip()
+        return out.strip().split('\n')
 
+    assert status() == ['old-layout'], status()
     os.remove(research_path)
-    assert status() == 'start', status()
-    _util.write(drafts['company'], '## Company\n')
-    assert status() == 'missing: industry, title', status()
-    for path in drafts.values():
-        _util.write(path, 'x\n')
-    assert status() == 'write: company, industry, title', status()
-    _research_from_blocks()
-    for path in drafts.values():
-        os.utime(path, (1, 1))
-    assert status() == 'check', status()
-    _util.write(log_path, re.sub(r'(?m)^- Research Completed Date:.*$', '- Research Completed Date: 2026-01-12',
-                                 _util.read(log_path)))
-    assert status() == 'approved', status()
-    _util.write(drafts['role'], 'newer\n')
-    assert status() == 'write: title', status()
+    assert status() == ['industry: missing', 'company: missing', 'position: missing', 'approval: _(pending)_'], status()
+    draft = _research_draft('company', 'role-classify', _draft('- F [c1]', '- [c1] https://c.com'))
+    assert status()[1] == 'company: drafted', status()
+    code, out = _add('company')
+    assert code == 0, out
+    assert status()[1] == 'company: added', status()
+    later = os.path.getmtime(research_path) + 10
+    os.utime(draft, (later, later))
+    assert status()[1] == 'company: drafted', status()
+    code, out = run('research_file.py', 'complete', '--folder', FIXTURE_APP, '--date', '2026-01-13')
+    assert code == 0, out
+    assert status()[-1] == 'approval: 2026-01-13', status()
 
 
 def test_research_qc_log_records_findings_by_check():
     """Built 2026-12-09 (user, role-research audit): every QC round records
     how many findings each check produced, in the session log, so a check
-    that never catches anything can be cut on data after five applications.
+    that never catches anything can be cut on data. Since 2026-12-10 each line
+    names the draft it was for.
     """
-    _research_from_blocks()
     log_path = os.path.join(FIXTURE_APP, 'session_log.md')
     for rnd, checks in (('1', '1,1,3'), ('2', 'none')):
-        code, out = run('role_research_assemble.py', 'qc-log', '--folder', FIXTURE_APP, '--round', rnd,
-                        '--checks', checks, '--date', '2026-01-12')
+        code, out = run('research_draft_qc.py', 'log', '--folder', FIXTURE_APP, '--subject', 'company',
+                        '--skill', 'role-classify', '--round', rnd, '--checks', checks, '--date', '2026-01-12')
         assert code == 0, out
     section = re.search(r'(?ms)^## Research QC\n(.*?)(?=^## |\Z)', _util.read(log_path))
     assert section, 'no Research QC section'
     lines = [ln for ln in section.group(1).split('\n') if ln.startswith('- ')]
-    assert lines == ['- 2026-01-12 round 1: check 1: 2, check 2: 0, check 3: 1',
-                     '- 2026-01-12 round 2: check 1: 0, check 2: 0, check 3: 0'], lines
-    code, out = run('role_research_assemble.py', 'qc-log', '--folder', FIXTURE_APP, '--round', '3',
-                    '--checks', '4', '--date', '2026-01-12')
+    assert lines == ['- 2026-01-12 company for role-classify round 1: check 1: 2, check 2: 0, check 3: 1',
+                     '- 2026-01-12 company for role-classify round 2: check 1: 0, check 2: 0, check 3: 0'], lines
+    code, out = run('research_draft_qc.py', 'log', '--folder', FIXTURE_APP, '--subject', 'company',
+                    '--skill', 'role-classify', '--round', '3', '--checks', '4', '--date', '2026-01-12')
     assert code != 0, 'a check number that does not exist was accepted'
 
 
-def test_research_dispatch_clears_a_stale_draft():
-    """Found 2026-12-09 (role-research audit): an agent that stopped without
-    writing left its previous draft in scratch, and the rebuild wrote that old
-    draft over approved hand edits. Printing a research agent's prompt now
-    deletes its old draft first.
+def test_research_dispatch_prints_the_run_rules_and_clears_old_files():
+    """Built 2026-12-09, reworked 2026-12-10 (GitHub #103, #105): each research
+    prompt names a rules file holding shared.md and only the section (and
+    topic) for the skill that runs it, carries the registry values the research
+    feeds, and clears the run's old draft and evidence, so an agent that stops
+    without writing leaves nothing stale. A run needs --skill, and a topic
+    where its section has topics.
     """
-    stale = os.path.join(FIXTURE_APP, 'scratch', 'research_company.md')
-    _util.write(stale, 'old draft\n')
-    code, out = run('dispatch_prompt.py', 'company-research', '--folder', FIXTURE_APP)
-    assert code == 0, out
-    assert stale in out and not os.path.exists(stale), 'the old draft is still there'
-
-
-def test_research_prompts_carry_the_class_values_they_feed():
-    """Built 2026-12-09 (GitHub #103, audit P2): the research agents did not
-    know which classification values their facts would be judged against, so
-    APP-003's Industry section never said whether the products were small
-    molecules or biologics, which the industry registry uses to split pharma
-    from biotech. Each research prompt now carries the current registry
-    entries, read from the registry, and names an evidence file, which a new
-    dispatch clears like the block itself.
-    """
+    import research_file as rf
     _root, cfg = _config.load()
     expected = {'company-research': ['industries', 'work-states', 'levels'],
-                'title-research': ['work-states', 'levels']}
+                'industry-research': ['industries'],
+                'position-research': ['work-states', 'levels']}
+    labels = {'industries': 'Industry values:', 'work-states': 'Work-state values:', 'levels': 'Level values:'}
     for agent, folders in expected.items():
-        code, out = run('dispatch_prompt.py', agent, '--folder', FIXTURE_APP)
+        flags = ('dispatch_prompt.py', agent, '--folder', FIXTURE_APP, '--skill', 'role-classify')
+        code, out = run(*flags)
         assert code == 0, out
         assert 'File:' not in out and 'Registry-only' not in out, f'{agent}: a file pointer reached the prompt:\n{out}'
         assert re.search(r'(?m)^Today: \d{4}-\d{2}-\d{2}$', out), f'{agent}: no date for the evidence rows:\n{out}'
-        labels = {'industries': 'Industry values:', 'work-states': 'Work-state values:', 'levels': 'Level values:'}
         assert all(labels[f] in out for f in folders), f'{agent}: a values heading is missing:\n{out}'
         for folder in ('industries', 'work-states', 'levels'):
             registry = _util.read(os.path.join(REPO_ROOT, 'rules', folder, 'registry.md'))
@@ -3907,28 +3836,171 @@ def test_research_prompts_carry_the_class_values_they_feed():
             for value in values:
                 listed = re.search(rf'(?m)^- {re.escape(value)} - \S', out) is not None
                 assert listed == (folder in folders), f'{agent}: {folder} value {value!r} listed={listed}:\n{out}'
-        m = re.search(r'(?m)^Evidence file: (.+)$', out)
-        assert m and m.group(1).endswith('_evidence.md'), f'{agent}: no evidence file:\n{out}'
-        _util.write(m.group(1), 'old quotes\n')
-        code, out = run('dispatch_prompt.py', agent, '--folder', FIXTURE_APP)
-        assert code == 0 and not os.path.exists(m.group(1)), f'{agent}: the old evidence file was kept'
+        rules = _util.read(re.search(r'(?m)^Rules file: (.+)$', out).group(1))
+        assert '# Research rules: shared' in rules and '## role-classify' in rules, rules
+        assert 'preparation-screen' not in rules, f'{agent}: another skill\'s section reached the rules file'
+        draft = re.search(r'(?m)^Draft file: (.+)$', out).group(1)
+        evidence = re.search(r'(?m)^Evidence file: (.+)$', out).group(1)
+        assert evidence.endswith('_evidence.md'), out
+        _util.write(draft, 'old draft\n')
+        _util.write(evidence, 'old quotes\n')
+        code, out = run(*flags)
+        assert code == 0 and not os.path.exists(draft) and not os.path.exists(evidence), f'{agent}: an old file was kept'
+
+    base = ('dispatch_prompt.py', 'position-research', '--folder', FIXTURE_APP)
+    code, out = run(*base)
+    assert code != 0 and '--skill' in out, f'a research prompt was printed with no skill:\n{out}'
+    code, out = run(*base, '--skill', 'preparation-screen')
+    assert code != 0 and 'needs a topic' in out, f'a prep research prompt was printed with no topic:\n{out}'
+    code, out = run(*base, '--skill', 'preparation-screen', '--topic', 'pay')
+    assert code == 0 and 'values:' not in out, out
+    rules = _util.read(re.search(r'(?m)^Rules file: (.+)$', out).group(1))
+    assert '### pay' in rules and '### interviewer' not in rules and '## role-classify' not in rules, rules
+
+    # qc-research needs the draft, its rules and the evidence report.
+    qc = ('dispatch_prompt.py', 'qc-research', '--folder', FIXTURE_APP, '--subject', 'position',
+          '--skill', 'preparation-screen', '--topic', 'pay')
+    code, out = run(*qc)
+    assert code != 0 and 'required file missing' in out, f'QC was dispatched with no draft:\n{out}'
+    paths = rf.draft_paths(FIXTURE_APP, cfg, 'position', 'preparation-screen', 'pay')
+    for key in ('draft', 'report'):
+        _util.write(paths[key], 'x\n')
+    code, out = run(*qc)
+    assert code == 0 and f'Evidence report: {paths["report"]}' in out and f'Draft file: {paths["draft"]}' in out, out
 
 
-def test_research_qc_needs_the_evidence_report():
-    """Built 2026-12-09 (GitHub #103): QC judges facts against the confirmed
-    quotes instead of opening every page, so its prompt names the evidence
-    report, and it cannot be dispatched before the report is written.
+def test_research_evidence_confirms_quotes_on_the_cited_page():
+    """Built 2026-12-09 (GitHub #103): QC re-opened every source every round
+    (about 40k tokens a round) because no record of what each page said was
+    kept. Agents now save the page's exact words per Key fact; the script
+    confirms each quote word for word (ignoring case, curly quotes and
+    whitespace), matching rows to sources by URL, and reports a paraphrase, a
+    page that would not download, and a fact with no quote. Pages are cached.
+    Since 2026-12-10 it checks one draft.
     """
-    _research_from_blocks()
-    report = os.path.join(FIXTURE_APP, 'scratch', 'research_evidence.md')
-    if os.path.exists(report):
-        os.remove(report)
-    code, out = run('dispatch_prompt.py', 'qc-role-research', '--folder', FIXTURE_APP)
-    assert code != 0 and 'research_evidence.md' in out, f'QC was dispatched with no evidence report:\n{out}'
-    code, out = run('research_evidence.py', 'check', '--folder', FIXTURE_APP)
-    assert code == 0 and os.path.isfile(report), out
-    code, out = run('dispatch_prompt.py', 'qc-role-research', '--folder', FIXTURE_APP)
-    assert code == 0 and f'Research evidence: {report}' in out, out
+    import research_evidence as rev
+    import research_file as rf
+    _root, cfg = _config.load()
+    paths = rf.draft_paths(FIXTURE_APP, cfg, 'company', 'role-classify')
+    jd_line = next(ln.strip() for ln in _util.read(os.path.join(FIXTURE_APP, 'jd.md')).split('\n')
+                   if len(ln.split()) > 6 and not ln.startswith('#'))
+    jd_quote = ' '.join(jd_line.split()[:6])
+    _research_draft('company', 'role-classify',
+                    _draft('- F [c1]\n- From the posting [JD]\n- Edited by hand [c1]\n- T [c2]\n- I [c3]',
+                           '- [c1] https://c.com\n- [c2] https://t.com\n- [c3] https://i.com'))
+    # The evidence numbers its markers differently: rows match sources by URL.
+    _util.write(paths['evidence'],
+                '- Fact: F [c7]\n  - [c7] https://c.com (read 2026-12-09): the company’s WIDGETS ... are sold\n'
+                f'- Fact: From the posting [JD]\n  - [JD]: {jd_quote}\n'
+                '- Fact: T [c2]\n  - [c2] https://t.com (read 2026-12-09): anything\n'
+                '- Fact: I [c3]\n  - [c3] https://i.com (read 2026-12-09): a reworded claim\n')
+    html = b"<html><script>var x;</script><p><b>The company's</b>\n widgets, made here, are sold.</p></html>"
+    pages = {'https://c.com': (rev._extract(html, 'text/html', 'https://c.com'), None),
+             'https://t.com': (None, 'the site answered 403'),
+             'https://i.com': ('The original claim in other words.', None)}
+    report, summary = rev.build_report(FIXTURE_APP, cfg, paths, fetcher=lambda url: pages[url])
+    assert '[c1] confirmed: the company' in report, report
+    assert '[JD] confirmed' in report, report
+    assert 'Edited by hand [c1]\n  - [c1] no quote saved' in report, report
+    assert '[c2] page not downloaded (the site answered 403)' in report, report
+    assert '[c3] not on the page: a reworded claim' in report, report
+    assert summary[0] == '2 confirmed, 1 not on the page, 1 page not downloaded, 1 no quote saved', summary
+    assert any('could not download https://t.com' in s for s in summary), summary
+
+    def offline(url):
+        raise AssertionError(f'{url} was downloaded again')
+    pages['https://t.com'] = ('anything at all', None)
+    report2, _ = rev.build_report(FIXTURE_APP, cfg, paths, fetcher=lambda url: offline(url) if url != 'https://t.com'
+                                  else pages[url])
+    assert '[c1] confirmed' in report2 and '[c2] confirmed' in report2, report2
+
+
+def test_research_layout_renumbers_after_a_hand_edit():
+    """Found 2026-11-17 (user, APP-029): a fix edited a Summary to cite a
+    source numbered later, and nothing but hand renumbering could restore the
+    citation order. `layout` renumbers an existing file; on a clean file it
+    changes nothing.
+    """
+    research_path = os.path.join(FIXTURE_APP, 'research.md')
+    os.remove(research_path)
+    _research_draft('company', 'role-classify', _draft('- A [c1]\n- B [c2]', '- [c1] https://c-one.com\n- [c2] https://c-two.com',
+                                                       summary='S [c1].'))
+    code, out = _add('company')
+    assert code == 0, out
+    clean = _util.read(research_path)
+    code, out = run('research_file.py', 'layout', '--folder', FIXTURE_APP)
+    assert code == 0 and _util.read(research_path) == clean, 'layout changed a clean file'
+    edited = clean.replace('S [c1].', 'S [c2][c1].')
+    assert edited != clean, 'the edit did not apply'
+    _util.write(research_path, edited)
+    code, out = run('research_file.py', 'layout', '--folder', FIXTURE_APP)
+    assert code == 0, out
+    fixed = _util.read(research_path)
+    assert 'S [c1][c2].' in fixed and '- A [c2]\n- B [c1]' in fixed, fixed
+    assert '- [c1] https://c-two.com\n- [c2] https://c-one.com' in fixed, fixed
+
+
+def test_research_older_layouts_are_read_and_converted():
+    """Built 2026-12-10 (GitHub #105): files from before the subject layout
+    stay readable (gap analysis takes their Title or Role, Company and Industry
+    blocks), are never written to, and one in the 2026-11-17 layout converts:
+    its three blocks become role-classify entries, Title becomes Position with [j]
+    markers. A flat file with '## Role' is not taken for the current layout.
+    """
+    import research_file as rf
+    research_path = os.path.join(FIXTURE_APP, 'research.md')
+    old = _util.read(research_path)
+    assert not rf.is_current(old), 'the fixture\'s flat file was taken for the current layout'
+    assert rf.subject_summaries(old, 'position')[0][1].startswith('Owns the operating model'), rf.subject_summaries(old, 'position')
+    older = old.replace('## Title\n', '## Role\n')
+    assert not rf.is_current(older), 'a flat file with "## Role" was taken for the current layout'
+    _util.write(research_path, older)
+    code, out, scratch = build_detector_context()
+    assert code == 0, f'the detector context failed on a "## Role" file:\n{out}'
+    assert '## Position\n\nOwns the operating model' in _util.read(os.path.join(scratch, 'gap_detector_context.md'))
+    code, out = _add('company')
+    assert code != 0 and 'convert' in out, f'an add wrote to an older file:\n{out}'
+    code, out = run('research_file.py', 'convert', '--folder', FIXTURE_APP)
+    assert code != 0 and 'converted' in out, f'a flat file was converted:\n{out}'
+
+    _util.write(research_path, '# Research: Aldridge Pharma | Director, Clinical Data Strategy\n\n**APP-NNN:** APP-001\n\n'
+                '## Industry\n\n### Summary\nS [i1].\n\n### Key facts\n- I [i1]\n\n'
+                '## Company\n\n### Summary\nS.\n\n### Key facts\n- C [c1]\n\n'
+                '## Title\n\n### Summary\nS.\n\n### Key facts\n- T [t1]\n\n'
+                '## Interview prep\n\nNo interview prep research yet.\n\n'
+                '## Sources\n\n- [i1] https://i.com\n- [c1] https://c.com\n- [t1] https://t.com\n')
+    code, out = run('research_file.py', 'convert', '--folder', FIXTURE_APP)
+    assert code == 0, out
+    text = _util.read(research_path)
+    assert rf.is_current(text) and re.findall(r'(?m)^## (.+)$', text) == ['Industry', 'Company', 'Position', 'Sources'], text
+    assert '### role-classify\n**Added:** before 2026-12-10 by the role-research skill' in text, text
+    assert '- T [j1]' in text and '- [j1] https://t.com' in text, text
+    code, out = run('research_file.py', 'status', '--folder', FIXTURE_APP, '--skill', 'role-classify')
+    assert code == 0 and 'position: added' in out, out
+
+
+def test_interview_prep_research_lands_under_its_subject():
+    """Shipped 2026-11-17, reworked 2026-12-10 (GitHub #105): prep research
+    is an entry under its subject, headed with the prep skill, added by
+    research_file.py. Both prep checks find each entry and fail one citing a
+    source the file does not list.
+    """
+    import prep_interview_qc
+    import prep_qc
+    research_path = os.path.join(FIXTURE_APP, 'research.md')
+    os.remove(research_path)
+    _research_draft('position', 'preparation-screen', _draft('- Band [j1]', '- [j1] https://p.com'), topic='pay')
+    code, out = _add('position', 'preparation-screen', '--topic', 'pay')
+    assert code == 0, out
+    text = _util.read(research_path)
+    assert '## Position\n\n### preparation-screen: pay\n**Added:** 2026-01-12 by position-research' in text, text
+    for module in (prep_qc, prep_interview_qc):
+        findings = []
+        module.check_research(text, findings)
+        assert findings[0][1] and findings[0][2].startswith('1 prep'), findings[0]
+        findings = []
+        module.check_research(text.replace('- Band [j1]', '- Band [j9]'), findings)
+        assert not findings[0][1] and 'j9' in findings[0][2], f'a dangling prep marker passed: {findings[0]}'
 
 
 def test_agent_token_report_reads_a_transcript():
@@ -3958,174 +4030,6 @@ def test_agent_token_report_reads_a_transcript():
     assert abs(sum(r['added'].values()) - (r['final'] - r['start'])) <= 2, r
 
 
-def test_research_evidence_confirms_quotes_on_the_cited_page():
-    """Built 2026-12-09 (GitHub #103): QC re-opened every source every round
-    (about 40k tokens a round) because no record of what each page said was
-    kept. Agents now save the page's exact words per Key fact; the script
-    confirms each quote word for word (ignoring case, curly quotes and
-    whitespace), across renumbered markers, and reports a paraphrase, a page
-    that would not download, and a fact with no quote. Pages are cached.
-    """
-    import research_evidence as rev
-    _root, cfg = _config.load()
-    research_path = _research_from_blocks()
-    jd_line = next(ln.strip() for ln in _util.read(os.path.join(FIXTURE_APP, 'jd.md')).split('\n')
-                   if len(ln.split()) > 6 and not ln.startswith('#'))
-    jd_quote = ' '.join(jd_line.split()[:6])
-    text = _util.read(research_path).replace('- F [c1]', '- F [c1]\n- From the posting [JD]\n- Edited by hand [c1]')
-    _util.write(research_path, text)
-    scratch = os.path.join(FIXTURE_APP, 'scratch')
-    _util.write(os.path.join(scratch, 'research_company_evidence.md'),
-                '- Fact: F [c7]\n  - [c7] https://c.com (read 2026-12-09): the company’s WIDGETS ... are sold\n'
-                f'- Fact: From the posting [JD]\n  - [JD]: {jd_quote}\n')
-    _util.write(os.path.join(scratch, 'research_role_evidence.md'),
-                '- Fact: F [t1]\n  - [t1] https://t.com (read 2026-12-09): anything\n')
-    # company-research writes the Company and Industry quotes to one file.
-    _util.write(os.path.join(scratch, 'research_company_evidence.md'),
-                _util.read(os.path.join(scratch, 'research_company_evidence.md'))
-                + '- Fact: F [i1]\n  - [i1] https://i.com (read 2026-12-09): a reworded claim\n')
-    html = b"<html><script>var x;</script><p><b>The company's</b>\n widgets, made here, are sold.</p></html>"
-    pages = {'https://c.com': (rev._extract(html, 'text/html', 'https://c.com'), None),
-             'https://t.com': (None, 'the site answered 403'),
-             'https://i.com': ('The original claim in other words.', None)}
-    report, summary = rev.build_report(FIXTURE_APP, cfg, fetcher=lambda url: pages[url])
-    company = report.split('## Company', 1)[1].split('## ', 1)[0]
-    assert '[c1] confirmed: the company' in company, report
-    assert '[JD] confirmed' in company, report
-    assert 'Edited by hand [c1]\n  - [c1] no quote saved' in company, report
-    assert '[t1] page not downloaded (the site answered 403)' in report, report
-    assert '[i1] not on the page: a reworded claim' in report, report
-    assert 'Company: 2 confirmed, 0 not on the page, 0 page not downloaded, 1 no quote saved' in summary, summary
-    assert any('could not download https://t.com' in s for s in summary), summary
-
-    def offline(url):
-        raise AssertionError(f'{url} was downloaded again')
-    pages['https://t.com'] = ('anything at all', None)
-    report2, _ = rev.build_report(FIXTURE_APP, cfg, fetcher=lambda url: offline(url) if url != 'https://t.com'
-                                  else pages[url])
-    assert '[c1] confirmed' in report2 and '[t1] confirmed' in report2, report2
-
-
-def test_research_layout_renumbers_after_a_hand_edit():
-    """Found 2026-11-17 (user, APP-029): a QC fix edited a Summary to cite a
-    source the file had numbered later, the citation-order check failed, and
-    nothing but hand renumbering could restore it, because sources were only
-    renumbered while an agent block still carried its own list. `layout`
-    re-lays out an existing file and renumbers from the end list.
-    """
-    import role_research_qc as riq
-    research_path = os.path.join(FIXTURE_APP, 'research.md')
-    os.remove(research_path)
-    blocks = (
-        '--company-file', write_block('company.md', '## Company\n\n### Summary\nS [c1].\n\n### Key facts\n- A [c1]\n'
-                                                     '- B [c2]\n\n### Sources\n- [c1] https://c-one.com\n'
-                                                     '- [c2] https://c-two.com\n'),
-        '--role-file', write_block('role.md', '## Title\n\n### Summary\nS.\n\n### Key facts\n- R [t1]\n\n'
-                                              '### Sources\n- [t1] https://t-one.com\n'),
-        '--industry-file', write_block('industry.md', '## Industry\n\n### Summary\nS.\n\n### Key facts\n- I [i1]\n\n'
-                                                      '### Sources\n- [i1] https://i-one.com\n'),
-    )
-    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP, *blocks)
-    assert code == 0, out
-    clean = _util.read(research_path)
-
-    # Laying out a clean file changes nothing.
-    code, out = run('role_research_assemble.py', 'layout', '--folder', FIXTURE_APP)
-    assert code == 0 and _util.read(research_path) == clean, 'layout changed a clean file'
-
-    # The hand edit: the Summary now cites c2 (c-two) before c1.
-    edited = clean.replace('S [c1].', 'S [c2][c1].')
-    assert edited != clean, 'the edit did not apply'
-    _util.write(research_path, edited)
-    findings = []
-    riq.check_research(edited, findings)
-    assert not findings[0][1] and 'citation order' in findings[0][2], findings[0]
-
-    code, out = run('role_research_assemble.py', 'layout', '--folder', FIXTURE_APP)
-    assert code == 0, out
-    fixed = _util.read(research_path)
-    # c-two is cited first now, so it is c1; each claim keeps its own URL.
-    assert 'S [c1][c2].' in fixed and '- A [c2]\n- B [c1]' in fixed, fixed
-    assert '- [c1] https://c-two.com\n- [c2] https://c-one.com' in fixed, fixed
-    findings = []
-    riq.check_research(fixed, findings)
-    assert findings[0][1], findings[0]
-
-
-def test_research_title_section_accepts_the_older_role_heading():
-    """Renamed 2026-11-17 (user): research.md's '## Role' became '## Title',
-    since it holds what title-research finds about the title, and 'role' in
-    this repo also means the candidate's held roles. The 26 earlier research
-    files keep '## Role', so every reader accepts both, and laying a file out
-    renames the old heading.
-    """
-    import role_research_assemble
-    import role_research_qc as riq
-    research_path = os.path.join(FIXTURE_APP, 'research.md')
-    old = _util.read(research_path).replace('## Title\n', '## Role\n')
-    _util.write(research_path, old)
-    code, out, scratch = build_detector_context()
-    assert code == 0, f'the detector context failed on a "## Role" file:\n{out}'
-    assert '## Title' in _util.read(os.path.join(scratch, 'gap_detector_context.md')), 'the role context lost the title'
-    findings = []
-    riq.check_research(old, findings)
-    assert 'missing `## Title`' not in findings[0][2], findings[0]
-    laid_out = role_research_assemble._layout(old)
-    assert '## Title\n' in laid_out and '## Role\n' not in laid_out, laid_out
-
-
-def test_interview_prep_research_lands_in_its_section():
-    """Shipped 2026-11-17 (user): the prep skills appended each prep-research
-    result by hand as its own top-level section at the end of research.md, so
-    it landed after the file's Sources list (Faro carries 13). research.md now
-    has an `## Interview prep` section, and research_ledger.py files each
-    result under it, dated, with its sources moved to the end list as [pN].
-    """
-    import prep_interview_qc
-    import prep_qc
-    import role_research_qc as riq
-    research_path = os.path.join(FIXTURE_APP, 'research.md')
-    os.remove(research_path)
-    blocks = {k: write_block(f'{k}.md', f'## {k.capitalize()}\n\n### Summary\nS.\n\n### Key facts\n- F [{k[0]}1]\n\n'
-                                          f'### Sources\n- [{k[0]}1] https://{k}.com\n')
-              for k in ('company', 'role', 'industry')}
-    blocks['role'] = write_block('role.md', '## Title\n\n### Summary\nS.\n\n### Key facts\n- F [t1]\n\n'
-                                            '### Sources\n- [t1] https://title.com\n')
-    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP,
-                    '--company-file', blocks['company'], '--role-file', blocks['role'],
-                    '--industry-file', blocks['industry'])
-    assert code == 0, out
-    assert '## Interview prep' in _util.read(research_path), 'the research file has no Interview prep section'
-
-    prep = write_block('prep.md', '## Comp calibration\n\n### Summary\nS [2].\n\n### Key facts\n- A [2]\n- B [1]\n\n'
-                                  '### Sources\n1. https://p-one.com\n2. https://p-two.com\n')
-    add = ('research_ledger.py', 'add', '--folder', FIXTURE_APP, '--date', '2026-01-12')
-    code, out = run(*add, '--stage', 'phone screen', '--block-file', prep)
-    assert code == 0, out
-    second = write_block('prep2.md', '## Interviewer\n\n### Summary\nS.\n\n### Key facts\n- C [1]\n\n'
-                                     '### Sources\n1. https://p-three.com\n')
-    code, out = run(*add, '--stage', 'hiring manager', '--block-file', second)
-    assert code == 0, out
-    text = _util.read(research_path)
-    assert re.findall(r'(?m)^## (.+)$', text) == ['Industry', 'Company', 'Title', 'Interview prep', 'Sources'], text
-    assert 'No interview prep research yet.' not in text, 'the placeholder stayed after an entry was filed'
-    assert '### Comp calibration\n\n**Added:** 2026-01-12 (interview prep, phone screen)' in text, text
-    assert '#### Key facts\n- A [p1]\n- B [p2]' in text and '- C [p3]' in text, text
-    urls = [s for s in text.split('## Sources\n', 1)[1].split() if s.startswith('http')]
-    assert urls[-3:] == ['https://p-two.com', 'https://p-one.com', 'https://p-three.com'], urls
-
-    for module in (prep_qc, prep_interview_qc):
-        findings = []
-        module.check_research(text, findings)
-        assert findings[0][1], findings[0]
-        findings = []
-        module.check_research(text.replace('- C [p3]', '- C [p9]'), findings)
-        assert not findings[0][1] and 'p9' in findings[0][2], f'a dangling prep marker passed: {findings[0]}'
-    findings = []
-    riq.check_research(text, findings)
-    assert findings[0][1], findings[0]
-
-
 def test_role_intake_hands_classification_to_role_classify():
     """Split 2026-11-09: ranking and axis classification moved out of role-intake
     into role-classify, because role-intake had grown to 193 lines. role-intake
@@ -4133,7 +4037,7 @@ def test_role_intake_hands_classification_to_role_classify():
     alone, and role-classify's checks must refuse them until filled.
     """
     import role_classify_qc as rcq
-    import role_research_qc as riq
+    from _artifact_parse import _metadata_fields
     log_path = os.path.join(FIXTURE_APP, 'session_log.md')
     research_path = os.path.join(FIXTURE_APP, 'research.md')
     pending = '_(pending)_'
@@ -4146,35 +4050,21 @@ def test_role_intake_hands_classification_to_role_classify():
         check(*args, findings)
         return findings[0]
 
-    # role-research's checks ignore what role-classify fills, but not their own fields.
-    handed_meta = riq._metadata_fields(handed_log)
-    dated_log = handed_log.replace(f'Research Completed Date: {pending}', 'Research Completed Date: 2026-01-11')
-    session = detail(riq.check_session_log, dated_log, riq._metadata_fields(dated_log))
-    assert 'pending' not in session[2] and 'Role Level' not in session[2], session
-    # The research date stays pending until the user approves (2026-11-19), so
-    # role-research's checks, which run before approval, accept it pending, but
-    # not malformed.
-    session = detail(riq.check_session_log, handed_log, handed_meta)
-    assert 'pending' not in session[2] and 'Research Completed' not in session[2], \
-        f'a pending research date failed QC: {session}'
-    bad_log = handed_log.replace(f'Research Completed Date: {pending}', 'Research Completed Date: Nov 11')
-    assert 'malformed' in detail(riq.check_session_log, bad_log, riq._metadata_fields(bad_log))[2], \
-        'a malformed research date passed'
+    handed_meta = _metadata_fields(handed_log)
 
     # role-classify's checks refuse the hand-off state until it is filled.
     complete = detail(rcq.check_complete, handed_log, handed_meta)
     assert not complete[1] and 'Role Level' in complete[2] and 'Axis Classification' in complete[2], complete
 
-    # The research step fills the date; finalize fills Level, Industry and the axes.
+    # The research approval fills the date; finalize fills Level, Industry and the axes.
     _util.write(log_path, handed_log)
-    blocks = {k: write_block(f'{k}.md', f'## {k.capitalize()}\n\nx\n') for k in ('company', 'role', 'industry')}
-    # The research step reads APP-NNN, company and role from the session log
+    # The research file takes APP-NNN, company and role from the session log
     # (2026-11-16), so a resumed run has nothing to carry over by hand.
     os.remove(research_path)
-    code, out = run('role_research_assemble.py', 'research', '--folder', FIXTURE_APP,
-                    '--company-file', blocks['company'], '--role-file', blocks['role'],
-                    '--industry-file', blocks['industry'])
-    assert code == 0, out
+    for subject, p in (('company', 'c'), ('industry', 'i'), ('position', 'j')):
+        _research_draft(subject, 'role-classify', _draft(f'- F [{p}1]', f'- [{p}1] https://{p}.com'))
+        code, out = _add(subject)
+        assert code == 0, out
     assert _util.read(research_path).startswith('# Research: Aldridge Pharma | Director, Clinical Data Strategy\n\n'
                                                 '**APP-NNN:** APP-001'), _util.read(research_path)[:200]
     assert 'Critical Requirements' not in _util.read(research_path), 'the research step wrote requirements'
@@ -4184,14 +4074,10 @@ def test_role_intake_hands_classification_to_role_classify():
     assert 'Axis Gaps' not in research_written, 'the research step wrote an Axis Gaps section'
     # Written research is not approved research: the session log's date stays
     # pending until `complete` runs at the user's approval. research.md carries
-    # no copy of the date, and laying out an older file drops its copy.
+    # no copy of the date.
     assert f'- Research Completed Date: {pending}' in _util.read(log_path), 'the research step dated the session log'
     assert 'Research completed' not in research_written, 'research.md carries a completed date'
-    import role_research_assemble
-    older = research_written.replace('**APP-NNN:** APP-001', '**APP-NNN:** APP-001\n**Research completed:** 2026-01-01')
-    assert 'Research completed' in older and 'Research completed' not in role_research_assemble._layout(older), \
-        'layout kept an older file\'s completed date'
-    code, out = run('role_research_assemble.py', 'complete', '--folder', FIXTURE_APP, '--date', '2026-01-11')
+    code, out = run('research_file.py', 'complete', '--folder', FIXTURE_APP, '--date', '2026-01-11')
     assert code == 0, out
     assert '- Research Completed Date: 2026-01-11' in _util.read(log_path), 'approval left the session log pending'
     assert _util.read(research_path) == research_written, 'approval changed research.md'
@@ -4201,7 +4087,7 @@ def test_role_intake_hands_classification_to_role_classify():
     filled_log = _util.read(log_path)
     assert _util.read(research_path) == research_written, 'finalize changed the research file'
     assert '- Role Level: leadership' in filled_log and '- Industry: pharma' in filled_log, filled_log
-    complete = detail(rcq.check_complete, filled_log, riq._metadata_fields(filled_log))
+    complete = detail(rcq.check_complete, filled_log, _metadata_fields(filled_log))
     assert complete[1], complete
     code, out = run('role_classify_assemble.py', 'approval', '--folder', FIXTURE_APP)
     # The approval block shows values only; rationales stay in the session log
@@ -4285,17 +4171,15 @@ def test_dispatch_prompts_are_printed_not_composed():
         return out.split('=== PROMPT ===\n')[1].split('\n=== END ===')[0]
 
     jd_path = os.path.join(FIXTURE_APP, 'jd.md')
-    for agent in ('company-research', 'title-research'):
-        text = prompt(agent)
+    # Each research agent writes its own draft, so the model never re-types
+    # the research into a file (2026-11-16); one agent per subject (2026-12-10).
+    for agent, name in (('company-research', 'research_company_role-classify.md'),
+                        ('industry-research', 'research_industry_role-classify.md'),
+                        ('position-research', 'research_position_role-classify.md')):
+        text = prompt(agent, '--skill', 'role-classify')
         assert 'Company: Aldridge Pharma' in text and jd_path in text, text
         assert 'Fixture job description' not in text, 'JD text was pasted into the prompt'
-    # 2026-11-16: each research agent writes its own block, so the model never
-    # re-types the research into a file. company-research writes two (2026-12-09).
-    for agent, label, name in (('company-research', 'Company output file', 'research_company.md'),
-                               ('company-research', 'Industry output file', 'research_industry.md'),
-                               ('title-research', 'Output file', 'research_role.md')):
-        text = prompt(agent)
-        assert f'{label}: {os.path.join(FIXTURE_APP, "scratch", name)}' in text, text
+        assert f'Draft file: {os.path.join(FIXTURE_APP, "scratch", name)}' in text, text
     assert 'Comms' not in prompt('axis-classifier'), 'an absent optional file was listed'
     _util.write(os.path.join(FIXTURE_APP, 'comms.md'), 'A note.')
     assert 'Comms: ' in prompt('axis-classifier')
@@ -4324,7 +4208,7 @@ def test_dispatch_prompts_are_printed_not_composed():
 
     # A missing required file stops the run rather than dropping out of the prompt.
     os.remove(os.path.join(FIXTURE_APP, 'research.md'))
-    code, out = run('dispatch_prompt.py', 'qc-role-research', '--folder', FIXTURE_APP)
+    code, out = run('dispatch_prompt.py', 'axis-classifier', '--folder', FIXTURE_APP)
     assert code != 0 and 'research.md' in out, f'a prompt was printed without its source: {out}'
 
     # 2026-12-04 (role-intake audit): jd-clean's agents take no facts from the
@@ -4342,15 +4226,14 @@ def test_dispatch_prompts_are_printed_not_composed():
 
     # The skills use it, and no listed step still hands an agent pasted content.
     skills = os.path.join(REPO_ROOT, '.claude', 'skills')
-    for skill, agents in (('role-research', ['<agent>', 'qc-role-research']),
-                          ('role-extract', ['jd-marker']),
-                          ('role-classify', ['axis-classifier', 'qc-role-classify']),
+    for skill, agents in (('role-extract', ['jd-marker']),
+                          ('role-classify', ['<subject>-research', 'qc-research', 'axis-classifier', 'qc-role-classify']),
+                          ('preparation-screen', ['<subject>-research', 'qc-research']),
                           ('cv-targeted', ['<agent>', 'cv-architect']), ('gap-analysis', ['qc-gap-analysis']),
                           ('jd-clean', ['jd-leftover-reviewer', 'jd-form-reviewer'])):
         text = _util.read(os.path.join(skills, skill, 'SKILL.md'))
         for agent in agents:
             assert f'dispatch_prompt.py {agent}' in text, f'{skill} does not print the {agent} prompt'
-    assert 'giving each the JD text' not in _util.read(os.path.join(skills, 'role-research', 'SKILL.md'))
 
 
 def test_gap_verdicts_come_from_checked_claims():

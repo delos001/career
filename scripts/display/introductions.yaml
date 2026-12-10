@@ -39,25 +39,10 @@ jd-clean: |
 
   If this is a re-run of an application, the working copy is rebuilt from the original text, and you choose whether to reuse your earlier deletions and headings or make them again.
 
-role-research: |
-  # role-research - research the industry, company and title
-
-  Runs after jd-clean. It reads only saved files, so it can start in a fresh session.
-
-  Have ready: the APP-NNN of a role that has finished jd-clean.
-
-  Steps:
-    1. Research the industry, the company and the title - scoped to what later
-       skills need, not exhaustive dossiers.
-    2. Write the research file.
-    3. Check it, then you review and approve.
-
-  Next: role-extract pulls out the job's requirements.
-
 role-extract: |
   # role-extract - extract the requirements and rank the needs
 
-  Runs after role-research, from the application folder, so a fresh session
+  Runs after jd-clean, from the application folder, so a fresh session
   works.
 
   Steps:
@@ -69,21 +54,25 @@ role-extract: |
     4. Check the labels and the ranking, then you confirm the ranking section
        by section.
 
-  Next: role-classify classifies the job against the five axes.
+  Next: role-classify researches the job and classifies it against the five axes.
 
-  Have ready: the APP-NNN of a role that has finished role-research.
+  Have ready: the APP-NNN of a role that has finished jd-clean.
 
 role-classify: |
-  # role-classify - classify the job
+  # role-classify - research and classify the job
 
   Runs after role-extract, from the application folder, so a fresh session
   works.
 
   Steps:
-    1. Classify the job against the five axes (orientation, industry,
+    1. Research the industry, the company and the position - scoped to what
+       classifying the job needs, not exhaustive dossiers.
+    2. Check each subject's research and add it to the research file, then
+       you review and approve it.
+    3. Classify the job against the five axes (orientation, industry,
        specialty, level, work-state). Every axis must resolve to a value with a
        rule file; if one is missing, the skill pauses so it can be built.
-    2. Check the classification, then you approve.
+    4. Check the classification, then you approve.
 
   Next: retrieval finds the profile content that fits the job.
 
@@ -93,7 +82,7 @@ retrieval: |
   # retrieval - surface the relevant profile content for a role
 
   Runs after role-classify. Reads the JD and research artifacts role-intake,
-  role-research, role-extract and role-classify produced, then scores every relevant piece of your profile (inventory
+  role-extract and role-classify produced, then scores every relevant piece of your profile (inventory
   entries, narratives, Signature Themes) against the role's critical
   requirements. Produces one artifact: a retrieval manifest that downstream
   skills (gap analysis, CV creation, interview prep, career brief) read as
@@ -116,7 +105,7 @@ retrieval: |
   own tier cutoffs (gap analysis: strong/moderate/weak; CV creation:
   primary/supporting/drop), so retrieval does NOT pre-classify entries.
 
-  Have ready: completed role-intake, role-research, role-extract and role-classify runs for
+  Have ready: completed role-intake, role-extract and role-classify runs for
   the role.
 
 gap-analysis: |

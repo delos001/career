@@ -121,8 +121,7 @@ Failure handling is uniform: on any quality-check failure, load failure, or ambi
 ```mermaid
 flowchart LR
     A[role-intake] --> A0[jd-clean]
-    A0 --> A1[role-research]
-    A1 --> A3[role-extract]
+    A0 --> A3[role-extract]
     A3 --> A2[role-classify]
     A2 --> B[retrieval]
     B --> C[gap-analysis]
@@ -142,18 +141,17 @@ flowchart LR
 |---|---|---|---|---|
 | 1 | Role intake | `role-intake` | Job description, recruiter messages | application folder, `jd_raw.txt`, `jd.md`, `session_log.md` |
 | 2 | JD cleaning | `jd-clean` | `jd.md`, `jd_raw.txt` | cleaned `jd.md`, `JD Cleaned Date` in `session_log.md` |
-| 3 | Role research | `role-research` | `jd.md`, web research | `research.md` |
-| 4 | Role extract | `role-extract` | `jd.md` | `scratch/jd_sentences.md` (numbered units; conditions and boilerplate set aside). Requirement extraction is being redesigned; nothing writes `jd_needs.md` yet |
-| 5 | Role classify | `role-classify` | `jd.md`, `research.md`, `jd_needs.md`, axis registries | axis classification |
-| 6 | Retrieval | `retrieval` | `jd_needs.md`, `jd.md`, profile slices | `retrieval.md` |
-| 7 | Gap analysis | `gap-analysis` | `retrieval.md`, `jd_needs.md`, `research.md` | `gap_analysis.md`, staged items |
-| 8 | CV content | `cv-targeted` | `gap_analysis.md`, `retrieval.md`, axis files | `cv_content.md` (cited), `drafting_plan.md` |
-| 9 | CV render | `cv-render` | `cv_content.md` | formatted `.docx` |
-| 10 | Screen prep | `preparation-screen` | `gap_analysis.md`, profile, live research | `interview_prep.md` |
-| 11 | Interview prep | `preparation-interview` | above plus `rules/interview-types/` | `interview_prep.md` (extended) |
-| 12 | Note taking | `interview-notes` | `interview_prep.md`, `session_log.md` | `interview_notes.md` |
-| 13 | Follow-up | `followup` | round debrief in `interview_notes.md` | `followup_<stage>_<date>.md` |
-| 14 | Closure | `close-application` | outcome from the user | session-log outcome, scratch wipe |
+| 3 | Role extract | `role-extract` | `jd.md` | `scratch/jd_sentences.md` (numbered units; conditions and boilerplate set aside). Requirement extraction is being redesigned; nothing writes `jd_needs.md` yet |
+| 4 | Role classify | `role-classify` | `jd.md`, web research (industry, company, position), `jd_needs.md`, axis registries | `research.md`, axis classification |
+| 5 | Retrieval | `retrieval` | `jd_needs.md`, `jd.md`, profile slices | `retrieval.md` |
+| 6 | Gap analysis | `gap-analysis` | `retrieval.md`, `jd_needs.md`, `research.md` | `gap_analysis.md`, staged items |
+| 7 | CV content | `cv-targeted` | `gap_analysis.md`, `retrieval.md`, axis files | `cv_content.md` (cited), `drafting_plan.md` |
+| 8 | CV render | `cv-render` | `cv_content.md` | formatted `.docx` |
+| 9 | Screen prep | `preparation-screen` | `gap_analysis.md`, profile, live research | `interview_prep.md` |
+| 10 | Interview prep | `preparation-interview` | above plus `rules/interview-types/` | `interview_prep.md` (extended) |
+| 11 | Note taking | `interview-notes` | `interview_prep.md`, `session_log.md` | `interview_notes.md` |
+| 12 | Follow-up | `followup` | round debrief in `interview_notes.md` | `followup_<stage>_<date>.md` |
+| 13 | Closure | `close-application` | outcome from the user | session-log outcome, scratch wipe |
 
 Every artifact for one job lands in a single folder, `personal/applications/<SLUG>_APP-NNN_YYYY-MM/`, keyed by a global application counter. `session_log.md` is shared: each skill appends its own section, so the folder is a complete record of the pursuit.
 
@@ -195,9 +193,8 @@ Every skill that produces a durable artifact is gated by a script and, where jud
 
 | Skill | Deterministic gate | Judgment gate |
 |---|---|---|
-| `role-research` | `role_research_qc.py` | `qc-role-research` |
 | `role-extract` | `jd_marks.py apply` (refuses a malformed mark) | none yet |
-| `role-classify` | `role_classify_qc.py` | `qc-role-classify` |
+| `role-classify` | `research_draft_qc.py` and `research_evidence.py` per research draft; `role_classify_qc.py` | `qc-research` per draft; `qc-role-classify` |
 | `retrieval` | `retrieval_qc.py` | none needed; all checks were mechanical |
 | `gap-analysis` | `gap_qc.py` | `qc-gap-analysis` |
 | `cv-targeted` | `cv_qc.py` | `qc-cv-targeted` |
@@ -237,9 +234,8 @@ career/
 ├── .claude/
 │   ├── skills/                          # one folder per skill; SKILL.md is the authoritative spec
 │   │   ├── role-intake/                 # pipeline: JD ingest, application folder, session log
-│   │   ├── role-research/               # pipeline: industry, company and title research
 │   │   ├── role-extract/                # pipeline: JD numbered units and marks
-│   │   ├── role-classify/               # pipeline: five-axis classification
+│   │   ├── role-classify/               # pipeline: industry, company and position research, five-axis classification
 │   │   ├── retrieval/                   # pipeline: score profile against requirements
 │   │   ├── gap-analysis/                # pipeline: coverage gaps, gap themes, pursue decision
 │   │   ├── cv-targeted/                 # pipeline: cited CV content (lead writer + 3 stakeholders)
@@ -257,10 +253,11 @@ career/
 │   │   ├── orientation-builder/
 │   │   ├── specialty-builder/
 │   │   └── work-state-builder/
-│   ├── agents/                          # 35 sub-agent definitions, flat
-│   │   ├── company-research.md          # research family (role-research)
-│   │   ├── title-research.md
-│   │   ├── prep-research.md             # research family (interview prep)
+│   ├── agents/                          # 37 sub-agent definitions, flat
+│   │   ├── company-research.md          # research family, one per subject (rules in rules/research/)
+│   │   ├── industry-research.md
+│   │   ├── position-research.md
+│   │   ├── qc-research.md               # checks each research draft
 │   │   ├── jd-marker.md                 # marks conditions and boilerplate (role-extract)
 │   │   ├── axis-classifier.md           # five-axis classification (role-classify)
 │   │   ├── retrieval-scorer.md
@@ -312,6 +309,9 @@ career/
 │   ├── interview-types/                 # sets emphasis + research gaps per audience
 │   │   ├── hiring-manager.md, peer-team.md
 │   │   └── executive.md, recruiter.md
+│   ├── research/                        # what each skill asks of each research subject
+│   │   ├── shared.md                    # rules every research run follows
+│   │   └── company.md, industry.md, position.md   # one section per skill, read through research_rules.py
 │   ├── profile/                         # profile writing rules, read through profile_rules_slice.py
 │   │   ├── routing.md                   # where a staged fact goes
 │   │   ├── staging-writing.md           # how a new fact is captured
@@ -432,7 +432,7 @@ Optional, Windows only, for measuring the CV's length:
 1. Clone the repo.
 2. Create `personal/profile/` and author four documents against the structure authorities in `templates/`: `inventory.md` (the evidence corpus, and the one that matters), `narratives.md`, `positioning.md`, `user-info.md`. `templates/inventory.md` defines the section roster and field schema that `profile_update_qc.py` enforces, so it is worth following exactly.
 3. Populate the axis registries under `rules/` for your sector, or run the `*-builder` skills to author the value files you need. The shipped values cover life sciences.
-4. Run `/role-intake`, then `/jd-clean`, then `/role-research`, then `/role-extract`, then `/role-classify`, and follow the gates.
+4. Run `/role-intake`, then `/jd-clean`, then `/role-extract`, then `/role-classify`, and follow the gates.
 
 Verify a setup by pointing the test suite at the fixture corpus first; if `python tests\run_tests.py` is green, the machinery is wired correctly independent of the profile.
 
@@ -440,7 +440,7 @@ Verify a setup by pointing the test suite at the fixture corpus first; if `pytho
 
 ## Status
 
-**Built and in use:** role-intake, role-research, role-extract, role-classify, retrieval, gap-analysis, cv-targeted, cv-render, preparation-screen, preparation-interview, interview-notes, followup, close-application, profile-update, self-assessment, five axis builders.
+**Built and in use:** role-intake, jd-clean, role-extract, role-classify, retrieval, gap-analysis, cv-targeted, cv-render, preparation-screen, preparation-interview, interview-notes, followup, close-application, profile-update, self-assessment, five axis builders.
 
 **In progress:** LangGraph orchestration to remove the LLM from the control path.
 

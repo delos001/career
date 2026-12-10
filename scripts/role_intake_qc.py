@@ -8,7 +8,7 @@ folder, jd.md / comms.md, and the session log.
 The folder comes from app_folder.py and the files from role_intake_assemble.py,
 edited after that only by the user and the layout scripts, so a failure here
 means an interrupted run or a hand edit, not a judgment call.
-The research file and its checks belong to role_research_qc.py.
+The research file is written and checked by the research scripts (research_file.py, research_draft_qc.py).
 
 Checks:
   S1  Folder name has the form <slug>_<APP-NNN>_<YYYY-MM>, and the slug is
@@ -41,7 +41,7 @@ import sys
 
 import _config
 import _util
-from role_research_qc import _PENDING_RE, _metadata_fields, _outside_classify
+from _artifact_parse import _PENDING_RE, _metadata_fields, _outside_classify
 
 
 # ---------------------------------------------------------------------------

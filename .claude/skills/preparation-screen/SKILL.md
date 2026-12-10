@@ -35,7 +35,13 @@ Evaluate existing research by PURPOSE-FIT against live-conversation needs, never
 
 Standard checklist (plus any role-specific gaps): the rule file's Research targets, plus interviewer context.
 
-ALL research goes through the `prep-research` subagent, one target per invocation, foreground (findings must return before any write, and the orchestrator does the writing; the subagent never writes files). This includes ad-hoc lookups raised mid-conversation by the user, however small; never answer one with an inline search. On return, save the findings exactly as returned to `<scratch>/prep_research.md` and run `python scripts/research_ledger.py add --folder <app_folder> --block-file <scratch>/prep_research.md --date <today> --stage "phone screen"`, which files them under `research.md`'s Interview prep section; then relay them with confidence hedges intact.
+ALL research goes through the research agents, one topic per run, foreground: `company-research`, `industry-research` or `position-research`, by the subject the topic belongs to. Each subject's topics are under `## preparation-screen, preparation-interview` in `rules/research/<subject>.md`. This includes ad-hoc lookups raised mid-conversation by the user, however small (topic `other` under the subject the question concerns); never answer one with an inline search. Every script call for a run passes the same `--subject <subject> --skill preparation-screen --topic <topic>`, plus `--label <label>` for a topic that can run more than once (interviewer: the interviewer's name; company-phrase: the phrase; other: a few words for the question). For each run:
+
+1. Write what the topic needs (the phrase, the interviewer's name and title, the question) to `<scratch>/research_input.md`; skip this for a topic that needs nothing more.
+2. Run `python scripts/dispatch_prompt.py <subject>-research --folder <app_folder> --skill preparation-screen --topic <topic> [--label <label>] [--input-file <scratch>/research_input.md]` and dispatch the agent with the printed prompt exactly as printed.
+3. Check the draft: `python scripts/research_draft_qc.py check`, then `python scripts/research_evidence.py check`, then `python scripts/dispatch_prompt.py qc-research` and dispatch `qc-research` with the printed prompt, then `python scripts/research_draft_qc.py log --round <n> --checks <the check number of each finding, comma-separated, or none> --date <today>`, each with `--folder <app_folder>` and the run's flags. Fix findings as role-classify's *Routing on failure* says for a draft; stop after 3 rounds and log what is left to `design/build_issues.md`.
+4. Run `python scripts/research_file.py add --folder <app_folder>` with the run's flags and `--date <today>`. If it reports an older layout, run `python scripts/research_file.py convert --folder <app_folder>` and add again; if convert refuses, tell the user the research file needs converting by hand and relay the draft's findings without adding them.
+5. Relay the findings with confidence hedges intact.
 
 ## Phase 3: draft section by section
 
@@ -47,7 +53,7 @@ Across every section, separate substance from coaching. Substance is what the us
 
 The rules that need judgment emphasis (the template comments carry the rest):
 
-- Company & Industry: interview-usable hooks only. Consume the company's mission/values from research.md's Company section (top up via the company-values prep-research fallback only if role-research left them blank); add "how to speak to them" hooks tying 1-2 values to the candidate's themes. The deployable "what do you know about us?" answer is an Anticipated Questions entry that curates these headline facts (allowed repetition).
+- Company & Industry: interview-usable hooks only. Consume the company's mission/values from research.md's Company entries (top up with a `company-values` run only if no entry has them); add "how to speak to them" hooks tying 1-2 values to the candidate's themes. The deployable "what do you know about us?" answer is an Anticipated Questions entry that curates these headline facts (allowed repetition).
 - Positioning & Approach: the screen's posture and any role stance/reframe; shared framing, kept general.
 - The Role: SEED lightly at screen stage from `jd_needs.md`'s job section (role statement, lead-or-do line); still to-confirm, since the posting is the only source. Later interviews refine it; do not force depth the screen cannot support.
 - Concerns to Resolve: nascent at screen stage; seed only what the screen surfaces. Later interviews refine them.

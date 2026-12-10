@@ -21,8 +21,8 @@ Owns
   X3  each Appendix block carries only schema fields (Purpose / Interviewer / Emphasis)
   X4  no Appendix block heading carries a date or an event-status token
 
-The research ledger rule (R1) lives here too, as research_ledger_problems
-(2026-11-17), since both skills file prep research the same way.
+The research rule (R1) lives here too, as research_ledger_problems
+(2026-11-17), since both skills add prep research the same way.
 
 Per-skill checks stay in each script because they differ in scope: frontmatter /
 heading-order (P1-P5), the session-log section each skill owns (S1-S2), and the
@@ -35,6 +35,8 @@ Project   : career
 
 import os
 import re
+
+import research_file
 
 
 # ---------------------------------------------------------------------------
@@ -89,12 +91,34 @@ def _frontmatter_sources(text):
 def research_ledger_problems(research_text):
     """Return (entry count, problems) for the prep research filed in research.md.
 
-    Shared by both prep QC scripts' R1. Since 2026-11-17 each prep-research
-    result is a '### <target>' entry under '## Interview prep', filed by
-    research_ledger.py, citing [pN] entries in the file's '## Sources' list.
-    Files written earlier carry each result as its own '##' section with its
-    sources inside; those are still checked for a URL.
+    Shared by both prep QC scripts' R1. Since 2026-12-10 (GitHub #105) prep
+    research is an entry under its subject (Industry, Company, Role) headed
+    with the prep skill's name, added by research_file.py after its checks;
+    each must carry its dated Added line and cite only listed sources. Files
+    from 2026-11-17 to 2026-12-10 carry it as '### <target>' entries under
+    '## Interview prep' citing [pN]; earlier files as their own '##' sections
+    with their sources inside, checked for a URL.
     """
+    if research_file.is_current(research_text):
+        _, subjects, _, sources = research_file.parse(research_text)
+        listed = {ln.split(']', 1)[0][3:] for ln in sources if research_file._SOURCE_RE.match(ln)}
+        problems, count = [], 0
+        for entries in subjects.values():
+            for heading, body in entries:
+                if not heading.startswith('preparation-'):
+                    continue
+                count += 1
+                if not re.search(r'(?m)^\*\*Added:\*\* \d{4}-\d{2}-\d{2} by \S+', body):
+                    problems.append(f'{heading}: missing dated **Added:** line')
+                markers = {lt + n for lt, n in research_file._MARKER_RE.findall(body)}
+                if not markers and '[JD]' not in body and '[user]' not in body:
+                    problems.append(f'{heading}: cites no source')
+                dangling = sorted(markers - listed)
+                if dangling:
+                    problems.append(f'{heading}: markers with no Sources entry: {", ".join(dangling)}')
+                if '—' in body:
+                    problems.append(f'{heading}: em dash found')
+        return count, problems
     added_re = re.compile(r'\*\*Added:\*\*\s*\d{4}-\d{2}-\d{2}\s*\(interview prep')
     entries = []
     for heading, body in _sections(research_text):

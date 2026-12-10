@@ -22,7 +22,7 @@ Ask if this session is for a new CV or to resume a previous one.
 - **New:** ask the APP-NNN; locate its folder with `python scripts/paths.py app <APP-NNN>`. Confirm `research.md`, `retrieval.md`, AND `gap_analysis.md` all exist in the folder (cv-targeted depends on all three). If any is missing, halt and direct the user to run the missing upstream skill.
 - **Resume:** ask the APP-NNN; locate its folder the same way. Probe and land per the ladder (first match wins):
   1. Folder missing - halt; APP-NNN likely wrong. Ask for APP-NNN again.
-  2. `research.md` missing - halt; direct the user to run `/role-research`.
+  2. `research.md` missing - halt; direct the user to run `/role-classify`.
   3. `retrieval.md` missing - halt; direct the user to run `/retrieval`.
   4. `gap_analysis.md` missing - halt; direct the user to run `/gap-analysis`.
   5. `cv_content.md` exists - announce ("A CV already exists for APP-NNN at

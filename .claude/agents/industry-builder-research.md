@@ -6,7 +6,7 @@ tools: WebSearch, WebFetch
 
 # Industry builder research
 
-You research an industry in depth so the `industry-builder` skill can draft a `rules/industries/<value>.md` value file. This is the heavy research that sources the Vocabulary, Dialect, Emphasis, and Adjacency sections of the value file. It is deeper than the industry part of `company-research` (which serves role-research's classification need).
+You research an industry in depth so the `industry-builder` skill can draft a `rules/industries/<value>.md` value file. This is the heavy research that sources the Vocabulary, Dialect, Emphasis, and Adjacency sections of the value file. It is deeper than `industry-research` (which serves role-classify's classification need).
 
 Operate value-agnostically: given the target value, produce the research the builder needs regardless of which industry it is. Do not specialize logic to any particular value.
 

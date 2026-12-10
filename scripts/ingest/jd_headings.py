@@ -33,9 +33,9 @@ heading of its own, such as pay, would otherwise fall under the heading above
 it), as its own line '## [added] <heading>' before the given line. It is the
 one change that adds words, so the tag keeps it visibly not from the posting
 and the word check skips it. It shifts every later line number, so it is
-refused once role-research has written the application's research file (the
-skills from there on cite jd.md lines), unless a jd-clean rerun is rebuilding
-jd.md (the session log's JD cleaned date is pending).
+refused once role-extract has written its sentence file, or research.md exists
+(the skills from there on cite jd.md lines), unless a jd-clean rerun is
+rebuilding jd.md (the session log's JD cleaned date is pending).
 
 --unmark takes the mark off a line wrongly made a heading, leaving the line in
 place (a line split out of a paragraph is not rejoined); a heading the user
@@ -348,16 +348,21 @@ def main():
                         'numbers; run them separately')
     # An added or deleted line shifts every later line number, and the skills
     # after jd-clean cite jd.md lines, so either is refused once the first of
-    # them (role-research) has written its file. A jd.md being rebuilt by a
-    # jd-clean rerun is exempt: the rebuild sets the session log's JD cleaned
-    # date back to pending, and every later step must run again anyway.
+    # them has written a file: role-extract's sentence file since research
+    # moved after role-extract (2026-12-10), or research.md in an application
+    # researched before then. A jd.md being rebuilt by a jd-clean rerun is
+    # exempt: the rebuild sets the session log's JD cleaned date back to
+    # pending, and every later step must run again anyway.
     if adds or removes_line:
         _, cfg = _config.load()
         folder = os.path.dirname(os.path.abspath(args.file))
-        research = os.path.join(folder, cfg['filenames']['research_file'])
-        if os.path.isfile(research) and not _rebuilding(folder, cfg):
+        fn = cfg['filenames']
+        later = [os.path.join(folder, fn['scratch_subdir'], fn['jd_sentences_file']),
+                 os.path.join(folder, fn['research_file'])]
+        found_later = next((p for p in later if os.path.isfile(p)), None)
+        if found_later and not _rebuilding(folder, cfg):
             flag = '--add' if adds else '--unmark of an added heading'
-            problems.append(f'{flag} refused: {research} exists, so later steps may cite this file\'s line numbers')
+            problems.append(f'{flag} refused: {found_later} exists, so later steps may cite this file\'s line numbers')
     if adds and not problems:
         lines, add_problems = add_headings(lines, adds, start)
         problems += add_problems

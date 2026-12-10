@@ -30,15 +30,15 @@ by hand. One subcommand per write point:
   set       Phases 2 and 5 - write the JD source, or the messages' sources
             ('none' when there are none), once the file is saved.
   cleaned   End of jd-clean - write the JD cleaned date once the user
-            approves moving on; role-research waits for it. Removes a
+            approves moving on; role-extract waits for it. Removes a
             rerun's saved copy, which marks a rerun as under way.
   relabel   Phase 4 and corrections - write the confirmed company and title
             in place, keeping the APP-NNN, and rename the folder for the slug
             (from new_APP-NNN_YYYY-MM on a first run). Used by role-intake
-            and role-research.
+            and jd-clean.
 
-research.md is written by the role-research skill (role_research_assemble.py)
-and the pending sections by role-classify (role_classify_assemble.py).
+research.md is written by research_file.py and the pending sections by
+role-classify (role_classify_assemble.py).
 
 Nothing repo-dependent is hardcoded here. Folder locations, filenames, and naming
 patterns come from config.yaml (via _config); the artifact structures come from
@@ -240,7 +240,7 @@ def _save_jd(args, app_folder, cfg):
         stale = os.path.join(scratch, cfg['filenames'][key])
         if os.path.isfile(stale):
             os.remove(stale)
-    # A rebuilt jd.md is not a cleaned one: role-research waits until jd-clean
+    # A rebuilt jd.md is not a cleaned one: role-extract waits until jd-clean
     # dates it again. On a first run the session log already reads pending.
     log_path = os.path.join(app_folder, cfg['filenames']['session_log_file'])
     if os.path.isfile(log_path):
@@ -316,7 +316,7 @@ def cmd_init(args, repo_root, cfg):
         'comms_file': comms_file_value,
         'comms_source': args.comms_source or PENDING,
         # Not known yet: cleaned fills the JD cleaned date (jd-clean),
-        # role-research the research date, role-classify the axes.
+        # role-classify the research date and the axes.
         'jd_cleaned_date': cleaned_date,
         'research_completed_date': PENDING,
         'axis_classification': '## Axis Classification\n\n_(pending)_',
@@ -359,7 +359,7 @@ def cmd_set(args, repo_root, cfg):
 
 # ---------------------------------------------------------------------------
 # Subcommand: cleaned  (end of jd-clean)
-# Writes the JD cleaned date once the user approves moving on. role-research
+# Writes the JD cleaned date once the user approves moving on. role-extract
 # refuses to start while it is pending: the session log exists from
 # role-intake Phase 1, before jd.md is cleaned, so its presence alone does not
 # mean jd.md is ready. Rebuilding jd.md (ingest) sets it back to pending.
@@ -401,7 +401,7 @@ def cmd_cleaned(args, repo_root, cfg):
 
 
 # ---------------------------------------------------------------------------
-# Subcommand: relabel  (correction, role-intake or role-research)
+# Subcommand: relabel  (correction, role-intake or jd-clean)
 # Corrects the company and/or title after the folder exists, keeping the
 # APP-NNN. role-intake Phase 4 uses it to name a new_ folder for the confirmed
 # company; going back to Phase 1 would claim a new APP-NNN and make a second
@@ -444,12 +444,13 @@ def cmd_relabel(args, repo_root, cfg):
     if not os.path.isdir(folder):
         raise FileNotFoundError(f'application folder not found: {folder}')
 
-    # Only role-intake's and role-research's files may be present.
+    # Only role-intake's files, and a research file from before research
+    # moved after role-extract (2026-12-10), may be present.
     own = {fn['jd_file'], fn['jd_raw_file'], fn['comms_file'], fn['session_log_file'], fn['research_file'],
            fn['scratch_subdir']}
     later = sorted(set(os.listdir(folder)) - own)
     if later:
-        raise ValueError(f'the folder holds files role-intake and role-research do not write '
+        raise ValueError(f'the folder holds files role-intake does not write '
                          f'({", ".join(later)}); relabel corrects only theirs, so ask the user to move '
                          f'these out (a later skill\'s file keeps the old labels)')
 

@@ -11,11 +11,17 @@ scorers, gap-detector, and qc-profile-update have their own scripts for the same
 pattern.
 
 An agent whose output a script consumes is given an 'Output file:' to write
-it to, so the orchestrator never copies it; company-research, which writes
-the Company and Industry blocks, gets one labelled file for each. The
-research agents also get an 'Evidence file:' for the page quotes that
-research_evidence.py confirms, and the entries of the axis registries their
-research feeds, printed from the registry so no model retypes them.
+it to, so the orchestrator never copies it.
+
+The three research agents (company-research, industry-research,
+position-research) run for whichever skill needs them (GitHub #105, 2026-12-10):
+--skill names it, and --topic and --label the topic and its repeat where the
+rules section has them. Each gets the rules for that run, written to a scratch
+file by research_rules.py, a 'Draft file:', an 'Evidence file:' for the page
+quotes research_evidence.py confirms, and, where its research feeds
+classification, the entries of the axis registries, printed from the registry
+so no model retypes them. qc-research takes --subject with the same flags to
+find the draft it checks.
 
 Content the orchestrator itself produces during a run (stakeholder contributions,
 QC findings, dispositions) goes in a file passed with --input-file. CV Notes are
@@ -26,6 +32,7 @@ Created   : 2026-11-05
 Project   : career
 Usage     : python scripts/dispatch_prompt.py <agent> --folder <app_folder>
                 [--tier <tier>] [--mode draft|revise] [--input-file <path>] [--continued]
+                [--subject <subject>] [--skill <skill>] [--topic <topic>] [--label <label>]
 Depends   : pyyaml (via _config)
 """
 
@@ -38,9 +45,11 @@ import sys
 import _config
 import _util
 import axis_registry
+import research_file
+import research_rules
 import retrieval_payload
 import role_classify_qc
-import role_research_qc
+from _artifact_parse import _metadata_fields
 
 
 # ---------------------------------------------------------------------------
@@ -53,24 +62,20 @@ _AXIS_FOLDERS = {'Orientation': 'orientations', 'Industry': 'industries', 'Speci
                  'Level': 'levels', 'Work-state': 'work-states'}
 
 AGENTS = {
-    # 'clear': an old draft is deleted when the prompt is printed, so an agent
-    # that stops without writing cannot leave it to be rebuilt over approved
-    # edits (2026-12-09).
-    # 'classes': the axis registries whose values this agent's research feeds;
-    # their entries are printed into the prompt so no model retypes them
-    # (GitHub #103, 2026-12-09). 'evidence': the quote file the agent writes
-    # beside its block, read by research_evidence.py.
-    # 'today' dates each evidence row (pages and postings change).
-    # company-research writes both the Company and the Industry blocks
-    # (industry-research merged into it, 2026-12-09, GitHub #103), so it has
-    # two labelled outputs; 'outputs' maps each research section to its file.
-    'company-research': {'facts': ['company', 'role', 'today'], 'files': ['jd'],
-                         'classes': ['industries', 'work-states', 'levels'],
-                         'outputs': {'Company': 'research_company.md', 'Industry': 'research_industry.md'},
-                         'evidence': 'research_company_evidence.md', 'clear': True},
-    'title-research': {'facts': ['company', 'role', 'today'], 'files': ['jd'], 'classes': ['work-states', 'levels'],
-                       'outputs': {'Title': 'research_role.md'}, 'evidence': 'research_role_evidence.md',
-                       'clear': True},
+    # The research agents (GitHub #105, 2026-12-10). 'research': the subject.
+    # 'classes': per skill, the axis registries whose values the research
+    # feeds; their entries are printed into the prompt so no model retypes
+    # them (GitHub #103). 'today' dates each evidence row (pages and postings
+    # change). The old draft and evidence are deleted when the prompt is
+    # printed, so an agent that stops without writing leaves nothing stale.
+    'company-research': {'research': 'Company', 'facts': ['company', 'role', 'today'], 'files': ['jd', 'research?'],
+                         'classes': {'role-classify': ['industries', 'work-states', 'levels']}},
+    'industry-research': {'research': 'Industry', 'facts': ['company', 'role', 'today'], 'files': ['jd', 'research?'],
+                          'classes': {'role-classify': ['industries']}},
+    'position-research': {'research': 'Position', 'facts': ['company', 'role', 'today'], 'files': ['jd', 'research?'],
+                      'classes': {'role-classify': ['work-states', 'levels']}},
+    # Checks one draft before it joins research.md; --subject finds it.
+    'qc-research': {'research_qc': True, 'files': ['jd', 'research?']},
     # The marker fills the answer file jd_marks.py prefill wrote, so it is a
     # required input, not an Output file: the prompt fails when prefill never ran.
     'jd-marker': {'files': ['jd_sentences', 'jd_marks']},
@@ -80,9 +85,6 @@ AGENTS = {
     'jd-leftover-reviewer': {'files': ['jd'], 'output': 'jd_leftover_file'},
     'jd-form-reviewer': {'files': ['jd_review_items'], 'output': 'jd_review_verdicts_file'},
     'axis-classifier': {'files': ['jd', 'comms?', 'research', 'jd_needs']},
-    # The evidence report (research_evidence.py) is required: QC judges facts
-    # against its confirmed quotes instead of opening every page.
-    'qc-role-research': {'files': ['research', 'jd', 'research_evidence']},
     'qc-role-classify': {'files': ['session_log', 'research', 'jd_needs', 'jd']},
     'qc-gap-analysis': {'files': ['gap_analysis']},
     'qc-preparation-screen': {'folders': True},
@@ -99,9 +101,6 @@ AGENTS = {
     'qc-cv-targeted': {'facts': ['level'],
                        'files': ['cv_content', 'inventory', 'narratives', 'gap_analysis', 'research']},
 }
-
-# The quote report research_evidence.py writes in scratch for qc-role-research.
-EVIDENCE_REPORT = 'research_evidence.md'
 
 # Agents continued across rounds, which already hold their sources.
 _CONTINUABLE = {'cv-architect', 'career-strategist', 'hiring-manager', 'candidate-advocate'}
@@ -132,7 +131,7 @@ class _Sources:
 
     @property
     def meta(self):
-        return role_research_qc._metadata_fields(self.log) or {}
+        return _metadata_fields(self.log) or {}
 
     def path(self, key):
         """Return the absolute path for a file key."""
@@ -147,7 +146,6 @@ class _Sources:
             'jd_sentences': os.path.join(self.folder, fn['scratch_subdir'], fn['jd_sentences_file']),
             'jd_marks': os.path.join(self.folder, fn['scratch_subdir'], fn['jd_marks_file']),
             'jd_review_items': os.path.join(self.folder, fn['scratch_subdir'], fn['jd_review_items_file']),
-            'research_evidence': os.path.join(self.folder, fn['scratch_subdir'], EVIDENCE_REPORT),
             'session_log': os.path.join(self.folder, fn['session_log_file']),
             'retrieval': os.path.join(self.folder, fn['retrieval_manifest']),
             'gap_analysis': os.path.join(self.folder, fn['gap_analysis_file']),
@@ -242,7 +240,44 @@ def _label(key):
     return words.replace('Jd', 'JD').replace('Cv ', 'CV ')
 
 
-def build_prompt(agent, src, mode=None, input_file=None, continued=False):
+def _research_lines(agent, spec, src, run):
+    """Return the research-specific prompt lines: rules, values, citation letter, draft and evidence.
+
+    `run` holds the subject (qc-research only), skill, topic and label. A
+    research agent's rules are written to scratch for it to read; its old draft
+    and evidence are deleted. qc-research gets the draft, its rules and the
+    evidence report, all of which must exist.
+    """
+    if not run.get('skill'):
+        raise ValueError(f'{agent} needs --skill')
+    subject = spec.get('research') or run.get('subject')
+    if not subject:
+        raise ValueError(f'{agent} needs --subject')
+    subject = research_file.subject_of(subject)
+    paths = research_file.draft_paths(src.folder, src.cfg, subject, run['skill'], run.get('topic'), run.get('label'))
+    if spec.get('research_qc'):
+        missing = [paths[k] for k in ('draft', 'rules', 'report') if not os.path.isfile(paths[k])]
+        if missing:
+            raise FileNotFoundError(f'required file missing: {missing[0]}')
+        return [f'Draft file: {paths["draft"]}', f'Rules file: {paths["rules"]}',
+                f'Evidence report: {paths["report"]}']
+    os.makedirs(os.path.dirname(paths['rules']), exist_ok=True)
+    _util.write(paths['rules'], research_rules.slice_rules(src.root, src.cfg, subject.lower(), run['skill'],
+                                                           run.get('topic')))
+    for key in ('draft', 'evidence', 'report'):
+        if os.path.isfile(paths[key]):
+            os.remove(paths[key])
+    lines = [f'Rules file: {paths["rules"]}']
+    for axis_folder in spec.get('classes', {}).get(run['skill'], []):
+        axis = next(name for name, folder in _AXIS_FOLDERS.items() if folder == axis_folder)
+        lines.append(f'{axis} values:')
+        lines += class_entries(src.root, src.cfg, axis_folder)
+    lines += [f'Citation letter: {research_file.SUBJECTS[subject]}',
+              f'Draft file: {paths["draft"]}', f'Evidence file: {paths["evidence"]}']
+    return lines
+
+
+def build_prompt(agent, src, mode=None, input_file=None, continued=False, run=None):
     """Return the complete prompt for one dispatch; raise on any missing input."""
     spec = AGENTS[agent]
     if input_file and not os.path.isfile(input_file):
@@ -286,26 +321,18 @@ def build_prompt(agent, src, mode=None, input_file=None, continued=False):
             raise FileNotFoundError(f'required file missing: {path}')
     if input_file:
         lines.append(f'Input file: {input_file}')
-    for axis_folder in spec.get('classes', []):
-        axis = next(name for name, folder in _AXIS_FOLDERS.items() if folder == axis_folder)
-        lines.append(f'{axis} values:')
-        lines += class_entries(src.root, src.cfg, axis_folder)
-    # The agent writes its own block, so its text reaches the next script
-    # without the orchestrator copying it. A research agent's outputs are
-    # labelled by section when it writes more than one.
-    outputs = spec.get('outputs', {})
-    named = [(f'{section} output file' if len(outputs) > 1 else 'Output file', name)
-             for section, name in outputs.items()]
-    named += [('Output file', spec['output'])] if spec.get('output') else []
-    named += [('Evidence file', spec['evidence'])] if spec.get('evidence') else []
-    for label, key in named:
-        # An output named by a config filenames key resolves through config.
-        name = src.cfg['filenames'].get(key, key)
-        out = os.path.join(src.folder, src.cfg['filenames']['scratch_subdir'], name)
+    if spec.get('research') or spec.get('research_qc'):
+        lines += _research_lines(agent, spec, src, run or {})
+    elif run and any(run.values()):
+        raise ValueError(f'{agent} takes no --subject, --skill, --topic or --label')
+    # The agent writes its own output, so its text reaches the next script
+    # without the orchestrator copying it. An output named by a config
+    # filenames key resolves through config.
+    if spec.get('output'):
+        out = os.path.join(src.folder, src.cfg['filenames']['scratch_subdir'],
+                           src.cfg['filenames'].get(spec['output'], spec['output']))
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        if spec.get('clear') and os.path.isfile(out):
-            os.remove(out)
-        lines.append(f'{label}: {out}')
+        lines.append(f'Output file: {out}')
     return '\n'.join(lines)
 
 
@@ -326,12 +353,17 @@ def main():
                         help='file holding contributions, findings, or dispositions from this run')
     parser.add_argument('--continued', action='store_true',
                         help='for an agent continued across rounds: send only the new input')
+    parser.add_argument('--subject', default=None, help='qc-research only: company, industry or position')
+    parser.add_argument('--skill', default=None, help='research agents and qc-research: the skill the research is for')
+    parser.add_argument('--topic', default=None, help="research agents and qc-research: the rules section's topic")
+    parser.add_argument('--label', default=None, help='research agents and qc-research: tells repeated runs of a topic apart')
     args = parser.parse_args()
     try:
         sys.stdout.reconfigure(encoding='utf-8')
         repo_root, cfg = _config.load()
         src = _Sources(os.path.abspath(args.folder), repo_root, cfg, args.tier)
-        prompt = build_prompt(args.agent, src, args.mode, args.input_file, args.continued)
+        run = {'subject': args.subject, 'skill': args.skill, 'topic': args.topic, 'label': args.label}
+        prompt = build_prompt(args.agent, src, args.mode, args.input_file, args.continued, run)
         print('=== PROMPT ===')
         print(prompt)
         print('=== END ===')

@@ -10,7 +10,7 @@ keeps what a script cannot verify (whether the classification is right).
 C1 to C5 lived in role_intake_qc.py (as I3's axis half, I4, I5, I6) until
 role-classify was split out of role-intake. The jd_needs.md checks (C6 to C8)
 moved to role_extract_qc.py (removed 2026-12-01) when role-extract was split out, 2026-11-16. The
-metadata parsing helpers stay in role_research_qc.py.
+metadata parsing helpers live in _artifact_parse.py.
 
 Checks:
   C1  Completeness: the session log's Role Level and Industry metadata are
@@ -43,7 +43,7 @@ import sys
 
 import _config
 import _util
-from role_research_qc import _PENDING_RE, _metadata_fields, _read, _section_body
+from _artifact_parse import _PENDING_RE, _metadata_fields, _read, _section_body
 
 
 # ---------------------------------------------------------------------------

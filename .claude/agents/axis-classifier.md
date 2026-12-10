@@ -19,7 +19,7 @@ The five axes and their rule folders:
 
 ## Inputs
 
-The dispatching skill gives you the paths to the JD, the comms file if any, the research file (its company / role / industry blocks are your findings), and `jd_needs.md`. Read each whole. For what the role does and leads, use `jd_needs.md`'s job section (Role statement, and Leads, does, or both); the research file's Role block is outside market calibration of the title, not a read of the JD.
+The dispatching skill gives you the paths to the JD, the comms file if any, the research file (its Industry, Company and Position entries are your findings), and `jd_needs.md`. Read each whole. For what the role does and leads, use `jd_needs.md`'s job section (Role statement, and Leads, does, or both); the research file's Position entries are outside market calibration of the title, not a read of the JD.
 
 ## Procedure - per axis, registry-first
 

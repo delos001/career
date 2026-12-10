@@ -2,9 +2,9 @@
 """
 role_classify_assemble.py - role-classify artifact writer
 
-Writes what the role-classify skill adds to an application that role-research
-has already researched, and prints the skill's approval block, so none of it is
-written or composed by hand. Two subcommands:
+Writes the classification the role-classify skill adds once its research is in
+research.md, and prints the skill's approval block, so none of it is written
+or composed by hand. Two subcommands:
 
   finalize  Write the axis-classifier output into the session log (Axis
             Classification, Axis Gaps, and the Role Level and Industry metadata
@@ -32,7 +32,7 @@ import sys
 import _config
 import _util
 import jd_extraction_tables
-from role_research_qc import _metadata_fields, _section_body
+from _artifact_parse import _metadata_fields, _section_body
 
 
 # ---------------------------------------------------------------------------
@@ -46,7 +46,7 @@ def _paths(folder, cfg):
     log = os.path.join(folder, fn['session_log_file'])
     for path in (research, log):
         if not os.path.exists(path):
-            raise FileNotFoundError(f'{path} not found (run role-intake and role-research first)')
+            raise FileNotFoundError(f'{path} not found (run role-intake, and role-classify\'s research phases, first)')
     return research, log
 
 

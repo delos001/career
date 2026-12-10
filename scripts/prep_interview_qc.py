@@ -3,7 +3,7 @@
 prep_interview_qc.py - deterministic QC for the preparation-interview skill
 
 Validates the cumulative interview_prep.md (main body + per-interview Appendix)
-plus the prep-attributed research ledger and the post-screen session-log
+plus the prep skills' research entries and the post-screen session-log
 sections. Scoped to what this skill owns; the recruiter-screen '## Interview:
 Recruiter Screen' section belongs to preparation-screen (prep_qc.py) and is not
 checked here.

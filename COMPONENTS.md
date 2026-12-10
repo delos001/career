@@ -61,7 +61,6 @@ Schema discipline and reconciliation script details live in `design/design_decis
 **Built** (detailed entries below):
 - role-intake
 - jd-clean
-- role-research
 - role-extract
 - role-classify
 - retrieval
@@ -83,6 +82,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - career-brief — placeholder holding the Recruiter Pitch Template Customization Instructions migrated from `personal/profile/positioning.md` per `positioning-schema`.
 
 **Retired:**
+- role-research: retired 2026-12-10 (GitHub #105); research is run by subject agents for the skill that needs it (role-classify, the prep skills), with rules in `rules/research/`.
 - interview_prep — stub deleted 2026-06-11, superseded by preparation-screen; its "Why did you leave?" Avoid guidance lives in positioning.md's "layer beneath" block.
 - interview_capture — never built; superseded 2026-06-11 by interview-notes (raw hand-written notes + per-round debrief replace the structured capture writeback; see `interview-notes-architecture-2026-06`).
 
@@ -97,7 +97,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### role-intake
 
-- **Purpose**: Start a new application: create the application folder and its session log and claim the APP-NNN, save the JD there as `jd_raw.txt`, confirm title, company and slug and name the folder for the company, read in any recruiter messages, and save `jd.md` and `comms.md`. Each fact enters the session log once known; the resume check reads its pending fields. Cleaning `jd.md` is jd-clean's (split out 2026-12-04); research is role-research's (split out 2026-11-16, `role-research-split-2026-11`).
+- **Purpose**: Start a new application: create the application folder and its session log and claim the APP-NNN, save the JD there as `jd_raw.txt`, confirm title, company and slug and name the folder for the company, read in any recruiter messages, and save `jd.md` and `comms.md`. Each fact enters the session log once known; the resume check reads its pending fields. Cleaning `jd.md` is jd-clean's (split out 2026-12-04); research is run by role-classify and the prep skills (GitHub #105, 2026-12-10).
 - **Status**: Designed
 - **Inputs**:
   - Rules: `rules/global-rules.md`.
@@ -128,29 +128,14 @@ Schema discipline and reconciliation script details live in `design/design_decis
   - User input: APP-NNN; deletions from `jd.md`, approval of each fix the reviewer proposes and answers to its questions, JD heading confirmation; on a rerun, reuse or redo for deletions and for headings.
 - **Outputs**:
   - Files: `jd.md`; the session log's `JD Cleaned Date`.
-  - Skills: hands off to role-research (role-extract on a rerun where research exists).
+  - Skills: hands off to role-extract.
   - Side effects: appends each proposed fix and the user's answer to `personal/jd-review-log.md`.
 - **Triggers**:
   - User invocation: `/jd-clean` after role-intake, or on any application to rebuild `jd.md`; also resumes an interrupted run by APP-NNN.
 - **Update Triggers**:
   - When `rules/global-rules.md` changes.
   - When its scripts or agents change.
-  - When the role-research or role-extract handoff contract changes.
-
-#### role-research
-
-- **Purpose**: Research the industry, company and title for an application role-intake started, write `research.md`, check it, and hand off to role-extract. Split out of role-intake 2026-11-16 (`role-research-split-2026-11`).
-- **Status**: Designed
-- **Inputs**:
-  - Rules: `rules/global-rules.md`.
-  - Agents: `company-research` (company and industry), `title-research`, `qc-role-research`.
-  - Scripts: `scripts/display/introduce.py`, `scripts/dispatch_prompt.py`, `scripts/role_research_assemble.py`, `scripts/role_research_qc.py`, `scripts/research_evidence.py`; `scripts/role_intake_assemble.py relabel` for a corrected title or company.
-  - Templates: `templates/research_file.md`.
-  - Files: `jd.md`, `session_log.md`.
-  - User input: APP-NNN; approval.
-- **Outputs**: `research.md` (`## Industry`, `## Company`, `## Title`, `## Interview prep`, then one `## Sources` list in citation order); the session log's research-completed date. Hands off to role-extract.
-- **Triggers**: User invocation `/role-research` after jd-clean.
-- **Update Triggers**: When the research template or the research agents change; when the role-extract handoff contract changes.
+  - When the role-extract handoff contract changes.
 
 #### role-extract
 
@@ -160,25 +145,25 @@ Schema discipline and reconciliation script details live in `design/design_decis
   - Rules: `rules/global-rules.md`; the SENTENCES section of `rules/jd-processing.md` (the unit definition, via `jd_rules_slice.py`).
   - Agents: `jd-marker`, `jd-splitter`.
   - Scripts: `scripts/display/introduce.py`, `scripts/jd_sentences.py`, `scripts/jd_marks.py`, `scripts/jd_split_check.py`, `scripts/dispatch_prompt.py`, `scripts/jd_rules_slice.py`.
-  - Files: `jd.md`; `research.md` (its presence, checked before Phase 0).
+  - Files: `jd.md`, `session_log.md` (its JD cleaned date, checked before Phase 0).
   - User input: APP-NNN.
 - **Outputs**: `<scratch>/jd_sentences.md`, the JD as numbered units, with marked units in its appendix; `<scratch>/jd_split.md`, each kept unit as single statements.
-- **Triggers**: User invocation `/role-extract` after role-research.
+- **Triggers**: User invocation `/role-extract` after jd-clean.
 - **Update Triggers**: When the unit definition, the marker's decision tree or the `jd_sentences.md` format changes; when its agents or scripts change.
 
 #### role-classify
 
-- **Purpose**: Classify the job against the five axes, from the files role-intake, role-research and role-extract wrote, so it runs in a fresh session. Split out of role-intake 2026-11-09 (`role-classify-split-2026-11`); extraction and ranking moved out to role-extract 2026-11-16 (`role-extract-split-2026-11`).
+- **Purpose**: Research the industry, company and position for classification (Phases 1 to 3: each subject's draft checked and added to `research.md`, then the user approves the research), then classify the job against the five axes, from the files role-intake and role-extract wrote, so it runs in a fresh session. Split out of role-intake 2026-11-09 (`role-classify-split-2026-11`); extraction and ranking moved out to role-extract 2026-11-16 (`role-extract-split-2026-11`); research moved in 2026-12-10 (GitHub #105).
 - **Status**: Designed
 - **Inputs**:
-  - Rules: `rules/global-rules.md`. (Axis registries and value files are read by `axis-classifier`, not by the skill directly.)
-  - Agents: `axis-classifier`, `qc-role-classify`.
-  - Scripts: `scripts/display/introduce.py`, `scripts/role_classify_assemble.py`, `scripts/role_classify_qc.py`, `scripts/dispatch_prompt.py`.
+  - Rules: `rules/global-rules.md`; the `role-classify` sections of `rules/research/` (read by the research agents through `research_rules.py`). (Axis registries and value files are read by `axis-classifier`, not by the skill directly.)
+  - Agents: `company-research`, `industry-research`, `position-research`, `qc-research`, `axis-classifier`, `qc-role-classify`.
+  - Scripts: `scripts/display/introduce.py`, `scripts/research_file.py`, `scripts/research_draft_qc.py`, `scripts/research_evidence.py`, `scripts/role_classify_assemble.py`, `scripts/role_classify_qc.py`, `scripts/dispatch_prompt.py`.
   - Files: `jd.md`, `comms.md` (optional), `research.md`, `jd_needs.md` (its job section), `session_log.md`.
-  - User input: APP-NNN; approval.
-- **Outputs**: `## Axis Classification`, `## Axis Gaps`, and the Role Level and Industry metadata in `session_log.md`. Hands off to retrieval.
+  - User input: APP-NNN; research approval; classification approval.
+- **Outputs**: `research.md` (role-classify's entry under each subject); the session log's `Research Completed Date`, `## Research QC` lines, `## Axis Classification`, `## Axis Gaps`, and the Role Level and Industry metadata. Hands off to retrieval.
 - **Triggers**: User invocation `/role-classify` after role-extract.
-- **Update Triggers**: When the five-axis rule files or their registries change; when its agents or scripts change.
+- **Update Triggers**: When the five-axis rule files or their registries change; when its agents, scripts or `rules/research/` sections change.
 
 #### retrieval
 
@@ -248,14 +233,15 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Purpose**: Prepare the candidate for a recruiter / phone-screen interview: close purpose-fit research gaps via subagent research, then draft the shared, cumulative `interview_prep.md` (main body + a Recruiter Screen Appendix block) section by section with user approval before every write. Per `preparation-screen-architecture-2026-06`; migrated to the shared architecture 2026-07-02 (`preparation-interview-architecture-2026-07`).
 - **Status**: Designed
 - **Inputs**:
-  - Agents: `prep-research` (all research, including ad-hoc; foreground), `qc-preparation-screen`.
-  - Scripts: `scripts/prep_qc.py`, `scripts/session_log.py` (session-log append).
+  - Agents: `company-research`, `industry-research`, `position-research` (all research, one topic per run, including ad-hoc; foreground), `qc-research`, `qc-preparation-screen`.
+  - Rules: the `preparation-screen` sections of `rules/research/` (each subject's topics).
+  - Scripts: `scripts/prep_qc.py`, `scripts/session_log.py` (session-log append), `scripts/dispatch_prompt.py`, `scripts/research_draft_qc.py`, `scripts/research_evidence.py`, `scripts/research_file.py`.
   - Templates: `templates/interview_prep.md` (structure authority).
   - Profile docs: `positioning.md` (incl. the "layer beneath" block), `user-info.md` (static facts + dated defaults, confirm-not-trust), `inventory.md` Employment & Role History (verify factual claims).
   - Application artifacts: `research.md`, `gap_analysis.md` (incl. Eligibility Flags confirmed constraints), `session_log.md`, `jd.md`, `cv_content.md`.
   - User input: screen facts (interviewer, date, duration, medium), per-gap research approvals, per-section content approvals, confirmations of pulled defaults.
 - **Outputs**:
-  - Files: `<application folder>/interview_prep.md`; dated prep sections appended to `research.md`; `## Interview: Recruiter Screen` section in the session log; optional staged entries in `personal/profile/profile_updates_pending.md` (general facts only).
+  - Files: `<application folder>/interview_prep.md`; one dated entry per research run under its subject in `research.md`; `## Interview: Recruiter Screen` section in the session log; optional staged entries in `personal/profile/profile_updates_pending.md` (general facts only).
   - Skills: feeds the interview itself, interview-notes (tier-1 question sourcing), the followup skill, and preparation-interview (which appends to the same artifact).
 - **Triggers**: User invocation (`/preparation-screen`) after gap-analysis, when a screen is scheduled. UPDATE mode when `interview_prep.md` already exists for this same screen; hands off to `preparation-interview` when the doc already carries a post-screen round.
 - **Update Triggers**: When `templates/interview_prep.md` changes (structure authority for artifact and `prep_qc.py` alike); when the gap-analysis Eligibility Flags contract changes; when `positioning.md`'s why-leave section or `user-info.md`'s default fields change shape; when either subagent's contract changes.
@@ -266,14 +252,14 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Status**: Built
 - **Inputs**:
   - Rules: `rules/interview-types/<audience>.md` (hiring-manager / peer-team / executive / recruiter; sets the interview's emphasis and audience-specific research gaps).
-  - Agents: `prep-research` (per-interviewer intel + purpose-fit gaps; foreground), `qc-preparation-interview` (judgment QC).
+  - Agents: `company-research`, `industry-research`, `position-research` (per-interviewer intel + purpose-fit gaps, one topic per run; foreground), `qc-research`, `qc-preparation-interview` (judgment QC).
   - Scripts: `scripts/prep_interview_qc.py` (deterministic QC), `scripts/interview_lifecycle.py` (reschedule / cancel three-file sync), `scripts/notes_assemble.py` (cue-card scaffolding via the interview-notes flow).
   - Templates: `templates/interview_prep.md` (the one canonical structure authority, shared with preparation-screen).
   - Profile docs: `positioning.md`, `user-info.md`, `inventory.md` Employment & Role History, `profile_updates_pending.md` (staged facts as a valid traceability source).
   - Application artifacts: `research.md`, `gap_analysis.md`, `session_log.md`, `jd.md`, `cv_content.md`, existing `interview_prep.md` / `interview_notes.md`.
   - User input: audience + format + purpose at intake, interviewer(s), logistics; per-gap research approvals; per-section content approvals.
 - **Outputs**:
-  - Files: extends `<application folder>/interview_prep.md` (main body + a per-interview Appendix block); dated prep sections appended to `research.md`; `## Interview: <audience>` section in the session log; the Appendix Emphasis feeds the cue-card that interview-notes writes into `interview_notes.md` (this skill does not write that file); optional staged entries in `personal/profile/profile_updates_pending.md`.
+  - Files: extends `<application folder>/interview_prep.md` (main body + a per-interview Appendix block); one dated entry per research run under its subject in `research.md`; `## Interview: <audience>` section in the session log; the Appendix Emphasis feeds the cue-card that interview-notes writes into `interview_notes.md` (this skill does not write that file); optional staged entries in `personal/profile/profile_updates_pending.md`.
   - Skills: feeds the interview itself, interview-notes (Appendix-priority question sourcing), and the followup skill.
 - **Triggers**: User invocation after a post-screen interview is scheduled. EXTEND mode when `interview_prep.md` already exists (reconciles a screen-era doc into the cumulative architecture).
 - **Update Triggers**: When `templates/interview_prep.md` changes (the shared structure authority); when a `rules/interview-types/` file changes; when either QC (`prep_interview_qc.py` / `qc-preparation-interview`) contract changes; when the lifecycle op or the interview-notes cue-card contract changes.
@@ -366,7 +352,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 **Built** (detailed entries below):
 - jd-form-reviewer, jd-leftover-reviewer (jd-clean skill)
-- company-research, title-research, qc-role-research (role-research skill family)
+- company-research, industry-research, position-research, qc-research (research family; run by role-classify and both prep skills, rules in `rules/research/`)
 - jd-marker, jd-splitter (role-extract skill family)
 - axis-classifier, qc-role-classify (role-classify skill family)
 - retrieval-scorer (retrieval skill family)
@@ -374,8 +360,8 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - industry-builder-research, level-builder-research, orientation-builder-research, specialty-builder-research, work-state-builder-research (axis-builder research agent family; one per axis)
 - industry-builder-reconciler, level-builder-reconciler, orientation-builder-reconciler, specialty-builder-reconciler, work-state-builder-reconciler (axis-builder reconciler agent family; one per axis)
 - qc-industry-builder, qc-level-builder, qc-orientation-builder, qc-specialty-builder, qc-work-state-builder (axis-builder QC agent family; one per axis)
-- prep-research, qc-preparation-screen (preparation-screen skill family; detailed entries below)
-- qc-preparation-interview (preparation-interview skill family; shares prep-research; detailed entry below)
+- qc-preparation-screen (preparation-screen skill family; detailed entry below)
+- qc-preparation-interview (preparation-interview skill family; detailed entry below)
 - qc-self-assessment (self-assessment skill family; judgment QC of a product against `rules/self-assessment/assessment-protocol.md`; mechanical checks owned by `scripts/self_assessment_qc.py`; see `.claude/agents/qc-self-assessment.md`)
 - qc-profile-update (profile-update skill family; judgment QC that each promoted entry is supported by its staged item, that limits survived, and that each field follows the writing rules; reads one context file written by `profile_update_qc.py context`; mechanical checks owned by `scripts/profile_update_qc.py`; see `.claude/agents/qc-profile-update.md`)
 
@@ -385,23 +371,14 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 ### Detailed Entries
 
-#### company-research
+#### company-research, industry-research, position-research
 
-- **Purpose**: Research a hiring company — what it is, scale, ownership/funding stage, recent strategic shifts, and its stated mission and core values — scoped to what later skills need to classify and contextualize a job; mission/values are captured here once as a reused company attribute for downstream skills (CV, prep, career brief).
-- **Status**: Designed
-- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): company name, role title, today's date, JD path, the industry, work-state and level registry entries, company and industry output files, evidence file. Tools: WebSearch, WebFetch, Read, Write.
-- **Outputs**: Two findings blocks, `## Company` and `## Industry` (each Summary / Key facts / Sources), written to the output files `dispatch_prompt.py` names (`<scratch>/research_company.md`, `<scratch>/research_industry.md`); the page's exact words behind each Key fact of both in `<scratch>/research_company_evidence.md`, for `research_evidence.py`. Took over `industry-research` 2026-12-09 (GitHub #103): the industry part is only where the company sits, for classification; trends tied to the job moved to interview prep.
-- **Triggers**: Invoked by `role-research` Phase 1, in parallel with `title-research`.
-- **Update Triggers**: When the industry, work-state or level axis definitions change (the classifications it supports).
-
-#### title-research
-
-- **Purpose**: Research what a job title/role typically means in its sector — scope, responsibilities, seniority calibration, common variants — scoped to decision-supporting facts. Named `role-research` until the role-research skill took that name (2026-11-16).
-- **Status**: Designed
-- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): role title, company name, today's date, JD path, the work-state and level registry entries, output file, evidence file. Tools: WebSearch, WebFetch, Read, Write.
-- **Outputs**: Structured findings block (`## Title` — Summary / Key facts / Sources) written to the output file `dispatch_prompt.py` names (`<scratch>/research_role.md`); the page's exact words behind each Key fact in `<scratch>/research_role_evidence.md`, for `research_evidence.py`.
-- **Triggers**: Invoked by `role-research` Phase 1, in parallel with `company-research`.
-- **Update Triggers**: When the level, orientation, or specialty axis definitions change.
+- **Purpose**: One research agent per subject (GitHub #105, 2026-12-10): `company-research` the hiring company (what it does, ownership, structure, direction, mission and values); `industry-research` its industry and sub-sector, and trends tied to the role; `position-research` the job opening as a whole (what the title means and its seniority, pay, the hiring process, the interviewers). Each researches one need of one skill; what to find lives in the skill's section of `rules/research/<subject>.md`, not in the agent. Run in parallel; they do not overlap. `position-research` replaced `title-research`: not named Role, which here means the candidate's own roles, nor Title, narrower than what it holds.
+- **Status**: Built 2026-12-10; not yet run on applications.
+- **Inputs**: Skill-passed (via `dispatch_prompt.py <agent> --skill [--topic] [--label]`): company name, role title, today's date, JD path, research file (when one exists), the rules file `research_rules.py` wrote for the run (`shared.md` plus the skill's section and topic), the axis registry entries the research feeds (role-classify only), citation letter, draft file, evidence file, and an input file for topics that need one (the phrase, the interviewer, the question, the top-ranked needs). Tools: WebSearch, WebFetch, Read, Write.
+- **Outputs**: A draft (Summary / Key facts / optional Replaces / Sources) and the page's exact words behind each Key fact, in `<scratch>/research_<subject>_<skill>[_<topic>][_<label>].md` and its `_evidence.md`.
+- **Triggers**: Invoked by `role-classify` Phase 1 (all three, in parallel) and by `preparation-screen` / `preparation-interview` Phase 2 (one topic per run).
+- **Update Triggers**: When `rules/research/` changes shape (sections, topics, draft format); when the axis definitions role-classify's research feeds change.
 
 #### jd-form-reviewer
 
@@ -448,14 +425,14 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Triggers**: Invoked by `role-classify` Phase 1.
 - **Update Triggers**: When an axis registry or its value files change; when the five-axis model changes.
 
-#### qc-role-research
+#### qc-research
 
-- **Purpose**: Judgment quality-check for the research file - verifies claims trace to sources or the JD and no section was completed on partial content. Mechanical checks are owned by `scripts/role_research_qc.py` and not re-run here. Named `qc-role-intake` until research became its own skill (2026-11-16).
-- **Status**: Designed
-- **Inputs**: Skill-passed (by `role-research`, via `dispatch_prompt.py`): research file, JD and evidence report (`<scratch>/research_evidence.md`) paths. Tools: Read, Grep, WebFetch (opens a source only where the evidence report could not confirm its quote). Facts cited `[user]` are the user's word and are not checked against a page.
-- **Outputs**: QC verdict (PASS / FINDINGS) with a route-back phase per finding.
-- **Triggers**: Invoked by `role-research` Phase 3 Step 3b, after `role_research_qc.py` passes.
-- **Update Triggers**: When the research file schema changes; when the skill's phase structure changes (route-back map); when the mechanical/judgment split with `role_research_qc.py` shifts.
+- **Purpose**: Judgment quality-check for one research draft before it joins `research.md`: claims trace to sources (judged against the evidence report's confirmed quotes), the draft is not cut short or padded for what its rules section asked, and it does not conflict with the research file unless it follows the conflicting-facts rule. Mechanical checks are owned by `scripts/research_draft_qc.py`. Replaced `qc-role-research` 2026-12-10 (GitHub #105).
+- **Status**: Built 2026-12-10; not yet run on applications.
+- **Inputs**: Skill-passed (via `dispatch_prompt.py qc-research --subject --skill [--topic] [--label]`): the draft, its rules file, the JD, the evidence report, and the research file when one exists. Tools: Read, Grep, WebFetch (opens a source only where the evidence report could not confirm its quote).
+- **Outputs**: QC verdict (PASS / FINDINGS) with a route-back (passage edit or rerun) per finding.
+- **Triggers**: Invoked by `role-classify` Phase 2 Step 2b and by each prep skill research run, after `research_draft_qc.py` and `research_evidence.py`.
+- **Update Triggers**: When the draft format or the conflicting-facts rule in `rules/research/shared.md` changes.
 
 #### qc-role-classify
 
@@ -466,23 +443,50 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Triggers**: Invoked by `role-classify` Phase 2 Step 2b, after `role_classify_qc.py` passes.
 - **Update Triggers**: When the axis model changes; when the skill's phase structure changes.
 
-#### scripts/role_research_qc.py
+#### scripts/research_rules.py
 
-- **Purpose**: Deterministic QC for role-research's hand-off (I1, I2, I3): research file structure and block subsections (with URL presence in Sources, and `[i1]` / `[c1]` / `[t1]` citation markers resolving one-to-one to Sources entries), session log metadata (with date form and pending-marker detection outside role-classify's sections, so a pending JD cleaned date fails), and cross-file field equality (company / role / APP-NNN). A section that cites its own markers is always checked in marker style, so lost sources fail. Holds the parsing helpers `role_classify_qc.py`, `role_classify_assemble.py`, `role_intake_qc.py`, `role_research_assemble.py`, `gap_context.py` and `dispatch_prompt.py` import. Named `role_intake_qc.py` until 2026-11-16.
-- **Status**: Designed
-- **Inputs**: Args (`check --folder <app_folder>`). Config: `config.yaml` (filenames) via `scripts/_config.py`. Filesystem: research.md and session_log.md in the folder.
-- **Outputs**: Per-check `PASS`/`FAIL` lines and a `RESULT` line to stdout; exit 0 when all pass, 1 otherwise.
-- **Triggers**: Invoked by `role-research` Phase 3 Step 3a, before the `qc-role-research` judgment agent.
-- **Update Triggers**: When the session log or research file templates change.
+- **Purpose**: Prints the research rules one run needs: `rules/research/shared.md` whole, the subject file's opening, and its section for the skill (opening plus the one topic, where the section has topics). Headings name skills; a heading naming a skill not in `.claude/skills/` fails, and so does a missing topic.
+- **Status**: Built 2026-12-10.
+- **Inputs**: Args (`--subject --skill [--topic]`); imported by `dispatch_prompt.py`, which writes the slice to the run's rules file.
+- **Outputs**: The slice to stdout; errors to stderr with exit 1.
+- **Triggers**: Each research agent dispatch.
+- **Update Triggers**: When the `rules/research/` heading convention changes.
+
+#### scripts/research_file.py
+
+- **Purpose**: Writes and reads `research.md`, organized by subject (Industry, Company, Position) with one dated, labelled entry per research run. `add` adds a checked draft (an entry for the same skill, topic and label is replaced in place), renumbers each subject's sources by first citation (a listed page keeps its number; uncited sources are dropped) and marks facts listed under Replaces. `status` prints each subject's state for a skill and the approval date; `complete` writes the approval date; `layout` renumbers after a hand edit; `convert` rewrites a 2026-11-17-layout file. `subject_summaries` reads either layout for later steps. Derives every run's scratch file names (`draft_paths`). Replaced `role_research_assemble.py` and `research_ledger.py` 2026-12-10.
+- **Status**: Built 2026-12-10.
+- **Inputs**: Args (`add --folder --subject --skill [--topic] [--label] --date`, `status --folder --skill`, `complete --folder --date`, `layout --folder`, `convert --folder`); `templates/research_file.md`; the session log for APP-NNN, company and role.
+- **Outputs**: `research.md`; the session log's `Research Completed Date` (pending after a role-classify add or a layout). Path or status lines to stdout; errors to stderr with exit 1.
+- **Triggers**: `role-classify` resume check and Phases 2 and 3; each prep skill research run (`add`).
+- **Update Triggers**: When `templates/research_file.md` or the draft format changes.
+
+#### scripts/research_draft_qc.py
+
+- **Purpose**: Deterministic checks on one research draft before `qc-research` (D1 to D4): parts present, citations (subject letter, resolve, all cited, citation order, every fact cites, no URL in text), replaced facts present in the research file as written, no em dash. `log` records each qc-research round's findings per check in the session log's `## Research QC` section (moved from `role_research_assemble.py qc-log`).
+- **Status**: Built 2026-12-10.
+- **Inputs**: Args (`check|log --folder --subject --skill [--topic] [--label]`; `log` also `--round --checks --date`); the draft; `research.md`; `.claude/agents/qc-research.md` for the check count.
+- **Outputs**: Per-check `PASS`/`FAIL` lines and a `RESULT` line; exit 0 when all pass, 1 otherwise. `log` prints the line it wrote.
+- **Triggers**: `role-classify` Phase 2 Step 2a; each prep skill research run.
+- **Update Triggers**: When the draft format in `rules/research/shared.md` changes.
 
 #### scripts/research_evidence.py
 
-- **Purpose**: Confirms the research agents' saved quotes word for word on the pages they cite (case, curly quotes, dashes and whitespace ignored), so `qc-role-research` opens a page only where a quote is missing, did not match, or its page could not be downloaded (GitHub #103). Ties quotes to sources by URL and to facts by their text, so a fact edited by hand is checked against its page.
+- **Purpose**: Confirms a research draft's saved quotes word for word on the pages they cite (case, curly quotes, dashes and whitespace ignored), so `qc-research` opens a page only where a quote is missing, did not match, or its page could not be downloaded (GitHub #103). Ties quotes to sources by URL and to facts by their text, so a fact edited by hand is checked against its page. Checks one draft since 2026-12-10.
 - **Status**: Built 2026-12-09; not yet run on agent-written evidence.
-- **Inputs**: Args (`check --folder <app_folder>`). Filesystem: research.md, jd.md and the research agents' `<scratch>/research_*_evidence.md` files; the cited pages, downloaded with `requests` (HTML via `bs4`, PDF via `pypdf`) and cached in `<scratch>/pages/`.
-- **Outputs**: `<scratch>/research_evidence.md` (per Key fact and source: confirmed, not on the page, page not downloaded, or no quote saved) and a count per section plus each failed download to stdout; exit 0 unless research.md is missing.
-- **Triggers**: Invoked by `role-research` Phase 3 Step 3a, after `role_research_qc.py` passes.
-- **Update Triggers**: When the evidence file format in the research agents changes.
+- **Inputs**: Args (`check --folder --subject --skill [--topic] [--label]`). Filesystem: the draft, its `_evidence.md`, jd.md; the cited pages, downloaded with `requests` (HTML via `bs4`, PDF via `pypdf`) and cached in `<scratch>/pages/`.
+- **Outputs**: The draft's `_evidence_report.md` (per Key fact and source: confirmed, not on the page, page not downloaded, or no quote saved) and its counts plus each failed download to stdout; exit 0 unless the draft is missing.
+- **Triggers**: `role-classify` Phase 2 Step 2a; each prep skill research run.
+- **Update Triggers**: When the evidence file format in `rules/research/shared.md` changes.
+
+#### scripts/_artifact_parse.py
+
+- **Purpose**: Shared parsing for an application's files: a section's body, the session log's Metadata fields, pending markers outside role-classify's sections. Imported by the role-classify, role-intake, research and dispatch scripts. Moved out of `role_research_qc.py` 2026-12-10.
+- **Status**: Built
+- **Inputs**: Imported only.
+- **Outputs**: None.
+- **Triggers**: Imported by `role_classify_assemble.py`, `role_classify_qc.py`, `role_intake_qc.py`, `research_file.py`, `dispatch_prompt.py`.
+- **Update Triggers**: When the session log's Metadata form changes.
 
 #### scripts/agent_token_report.py
 
@@ -493,32 +497,14 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Triggers**: Run by hand when measuring a skill's agent cost.
 - **Update Triggers**: When the Claude Code transcript format changes.
 
-#### scripts/research_ledger.py
-
-- **Purpose**: Files one `prep-research` result into `research.md` as a dated `### <target>` entry under `## Interview prep`, renumbering its markers to `[pN]` (continuing across entries) and moving its sources to the file's `## Sources` list. Lays the file out first (`role_research_assemble._layout`), so an older research file gains the current order on its first entry.
-- **Status**: Designed
-- **Inputs**: Args (`add --folder --block-file --date --stage`). Config: `config.yaml` (filenames) via `scripts/_config.py`. Filesystem: research.md in the folder; the block file the prep skill saved.
-- **Outputs**: research.md rewritten; its path to stdout.
-- **Triggers**: Invoked by `preparation-screen` and `preparation-interview` after each `prep-research` return.
-- **Update Triggers**: When the research file template or the `prep-research` return format changes.
-
 #### scripts/role_intake_qc.py
 
-- **Purpose**: Deterministic QC for role-intake's hand-off (S1 to S5): folder name form, not still under the pending `new_` slug, `jd.md` opening with its Role, Company and `---` header and having a body, `jd_raw.txt` present and non-empty, `comms.md` present exactly when the session log names a comms source (`none` or blank means none), session log fields filled (only the JD cleaned and research dates, level, industry and axes may be pending), and the log's APP-NNN matching the folder. Imports parsing helpers from `role_research_qc.py`. (The name previously belonged to what is now `role_research_qc.py`.)
+- **Purpose**: Deterministic QC for role-intake's hand-off (S1 to S5): folder name form, not still under the pending `new_` slug, `jd.md` opening with its Role, Company and `---` header and having a body, `jd_raw.txt` present and non-empty, `comms.md` present exactly when the session log names a comms source (`none` or blank means none), session log fields filled (only the JD cleaned and research dates, level, industry and axes may be pending), and the log's APP-NNN matching the folder. Imports parsing helpers from `_artifact_parse.py`.
 - **Status**: Designed
 - **Inputs**: Args (`check --folder <app_folder>`). Config via `scripts/_config.py`.
 - **Outputs**: Per-check `PASS`/`FAIL` lines and a `RESULT` line; exit 0 when all pass, 1 otherwise.
 - **Triggers**: Invoked by `role-intake` Phase 7 and `jd-clean` Phase 8, before the user reviews the files.
 - **Update Triggers**: When `templates/session_log.md` or the application folder naming changes.
-
-#### scripts/role_research_assemble.py
-
-- **Purpose**: Write `research.md` from the research agents' three blocks (`research --folder --company-file --role-file --industry-file`); reads APP-NNN, company and role from the session log. A first write needs all three block files; a re-run replaces only the sections whose files are given, so hand edits elsewhere survive. `layout` re-lays out the file after a hand edit. Both set the session log's research-completed date to pending (adding the line if absent); `complete --folder --date` writes the date when the user approves. `status` prints the resume case; `qc-log` records each QC round's findings per check in the session log's `## Research QC` section. Moved out of `assemble.py` 2026-11-16.
-- **Status**: Designed
-- **Inputs**: Args; the three block files; `templates/research_file.md`. Config via `scripts/_config.py`.
-- **Outputs**: `research.md`; the session log's research date. Path to stdout; errors to stderr with exit 1.
-- **Triggers**: Invoked by `role-research` Phase 2 (`research`), its passage-edit route (`layout`) and Phase 4 approval (`complete`).
-- **Update Triggers**: When `templates/research_file.md` changes shape; when a research agent's output becomes a new section.
 
 #### scripts/role_classify_qc.py
 
@@ -574,15 +560,6 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Triggers**: Invoked by `gap-analysis` Phase 7 Step 7a, before the `qc-gap-analysis` judgment agent.
 - **Update Triggers**: When the gap_analysis.md template, research-requirements format, staging-entry schema, session-log section schema, gap theme kinds, or status taxonomy change.
 
-#### prep-research
-
-- **Purpose**: Research one target for the preparation-screen skill — comp-calibration, process-intel, reference-decode, interviewer-context, company-values (mission + values top-up when role-intake did not capture them), industry-trends (2 or 3 trends tied to the role's top-ranked needs, for preparation-interview; moved out of role research 2026-12-09, GitHub #103), or ad-hoc. One target per invocation; fixed Summary / Key facts / Sources return with confidence hedges; never writes files.
-- **Status**: Designed
-- **Inputs**: Skill-passed (by `preparation-screen`): target type, company, role title, target-specific context. Tools: WebSearch, WebFetch.
-- **Outputs**: Structured findings block returned to the caller; the skill appends it to `research.md` as a dated prep section.
-- **Triggers**: Invoked by `preparation-screen` Phase 2 (planned gaps) and any time research is needed mid-run (ad-hoc; foreground only).
-- **Update Triggers**: When the target taxonomy or return structure changes; when the research-ledger section format changes.
-
 #### qc-preparation-screen
 
 - **Purpose**: Judgment QC for `interview_prep.md` — fact traceability (incl. welded facts), no overstatement beyond gap_analysis.md, gap coverage completeness (J3), single-home rule, spoken-cue format, hedge preservation, diplomatic guards, role-customization, substance/coaching bracket marking (J9). Mechanical checks owned by `scripts/prep_qc.py`.
@@ -636,7 +613,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 **Built** (detailed entries below unless noted):
 - `scripts/ingest/jd_extract.py`, `scripts/app_id.py`, `scripts/app_folder.py`, `scripts/display/introduce.py`, `scripts/role_intake_assemble.py`
-- `scripts/ingest/jd_headings.py` (puts named JD section headings on their own lines, marked `## `, and subheadings marked `### ` (`--subheading`), moving line breaks and adding marks only, except `--add`/`--add-sub`, which insert a heading the posting lacks as `## [added] <heading>` and are refused once role-research has written `research.md` unless a jd-clean rerun is rebuilding `jd.md` (its JD cleaned date pending); `--unmark` takes the mark off a line wrongly made a heading, in place, and deletes an added one (refused like `--add` once research has run); refuses a missing or repeated heading; jd-clean Phase 6 runs it on `jd.md` once the user confirms the heading list; roster entry only)
+- `scripts/ingest/jd_headings.py` (puts named JD section headings on their own lines, marked `## `, and subheadings marked `### ` (`--subheading`), moving line breaks and adding marks only, except `--add`/`--add-sub`, which insert a heading the posting lacks as `## [added] <heading>` and are refused once role-extract has written its sentence file, or `research.md` exists, unless a jd-clean rerun is rebuilding `jd.md` (its JD cleaned date pending); `--unmark` takes the mark off a line wrongly made a heading, in place, and deletes an added one (refused like `--add`); refuses a missing or repeated heading; jd-clean Phase 6 runs it on `jd.md` once the user confirms the heading list; roster entry only)
 - `scripts/ingest/jd_removed.py` (lists every `jd_raw.txt` line no longer in `jd.md` after the user's deletions; `--restore` puts the lines the user wants back in place, an edited (shortened or reworded) line in full where it stands, a deleted one after the line that preceded it in `jd_raw.txt`, and records each in the scratch restored file; `--done` records the check as finished in the scratch done file, which jd-clean's resume check reads; jd-clean Phase 3; roster entry only)
 - `scripts/ingest/jd_leftover.py` (jd-clean Phase 4: `show` checks the `jd-leftover-reviewer` agent's list and prints each line with its reason, leaving out lines the user put back, and saves what it showed (run again on resume, it lists only the saved lines still in `jd.md`); `delete` removes the lines the user chose, finding each by its shown text and refusing any line not shown or changed since; roster entry only)
 - `scripts/ingest/jd_normalize.py` (named `jd_form.py` until 2026-12-04; puts `jd.md` into consistent markdown form by fixed rules, words unchanged: `before-headings` cleans characters, rejoins a sentence hard-wrapped across lines when the next line opens in lower case (merged from `jd_unwrap.py` 2026-12-04), splits lines holding several parts, fixes obvious punctuation, flags what a rule cannot settle (repeated lines, possible broken lines, missing full stops, heading-like lines on adjacent lines) to `<scratch>/jd_flags.tsv`, and lists likely headings (jd-clean Phase 5); `after-headings` marks list items, sets blank lines and checks the result, requiring a marked heading unless `--no-headings` (Phase 7); roster entry only)
@@ -660,7 +637,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - `tests/run_tests.py` (invariant checks for the profile-update machinery; drives the real CLIs against a throwaway copy of the `tests/fixture/` corpus. Redirection is `CAREER_FIXTURE`, read by `scripts/_config.py`, which rebases every personal-rooted path onto the named folder. The runner refuses to start unless the resolved profile path is inside `tests/`. See `tests/README.md` and `test-corpus-and-invariant-checks-2026-08-26`.)
 - `scripts/gap_verdicts.py` (gap-analysis Phase 3: checks the gap-detector's quotes and absence claims, derives each verdict; roster entry only)
 - `scripts/axis_dispatch.py` (all five axis builders: writes sibling Adjacency slices and prints the research, reconciler, and QC dispatch prompts; roster entry only)
-- `scripts/dispatch_prompt.py` (jd-clean, role-research, role-extract, role-classify, cv-targeted, gap-analysis, and both prep skills: prints a subagent's complete dispatch prompt from the application folder; roster entry only)
+- `scripts/dispatch_prompt.py` (jd-clean, role-extract, role-classify, cv-targeted, gap-analysis, and both prep skills: prints a subagent's complete dispatch prompt from the application folder; roster entry only)
 - `scripts/cv_to_docx.py` (cv-render skill: renders cv_content.md to a formatted .docx; refuses to overwrite a .docx changed since its last render)
 - `scripts/cv_measure.py` (cv-targeted Phase 4: renders a throwaway .docx with `cv_to_docx.build_cv` and asks Word, via pywin32 in a private hidden instance, for the page count and the lines past the level's ceiling; JSON result, with `trim_candidates` when over; `measured: false` when Word is unavailable, and nothing is cut; roster entry only)
 - `scripts/prep_qc.py` (preparation-screen skill: deterministic QC; detailed entry below)
@@ -725,11 +702,11 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### scripts/role_intake_assemble.py
 
-- **Purpose**: Write role-intake's artifacts deterministically rather than by hand. Writes into the folder `app_folder.py` created. Subcommands: `ingest` (Phase 6; `--folder`, `--title`, `--company`; saves the JD text unchanged as `jd_raw.txt` and copies it to `jd.md` unchanged but for a job site's page label near the top (config `job_site_labels`) and any line that is only a web address, plus `comms.md` from `--comms FILE SOURCE` pairs (one per message, each opened by a `Source:` line; `--append` adds them after the messages already saved; without `--jd-text-file` only `comms.md` is written), `jd.md` always headed by `**Role:**` and `**Company:**` lines, refuses a folder never created, clears the scratch review files a previous `jd.md` left and sets the JD cleaned date back to pending, fills the session log's `JD file` and `Comms file` once their files are written, then deletes its input files if they sit in the folder's `scratch/`, role-intake's message files), `init` (Phase 1, as soon as the folder exists; `--folder`, `--start-date`; reads the APP-NNN and month from the folder name; every other field pending unless given; `--replace` rewrites the log, keeping its JD cleaned date, refused once research or a later section exists), `set` (Phases 2 and 5; `--jd-source`, `--comms-source`, `none` for no messages, which also fills `Comms file`), `cleaned` (end of jd-clean; writes the session log's `JD Cleaned Date` at the user's approval, adding the line to an older log; role-research waits for it), `relabel` (role-intake Phase 4 names a `new_` folder with it; also a title, company or slug corrected in role-intake or role-research: rewrites the labels in place, keeps the APP-NNN, renames the folder on a slug change before writing anything, so a refused rename changes nothing, skips `jd.md` when it is not yet saved, refuses a folder later skills have written to; a slug change for a recorded company replaces its registry slug and is refused while another application uses the old one). `ingest` and `init` write whole files. The template and section helpers it uses (`skeleton`, `fill`, `replace_section`) live in `scripts/_util.py`, shared with the other assemble scripts.
+- **Purpose**: Write role-intake's artifacts deterministically rather than by hand. Writes into the folder `app_folder.py` created. Subcommands: `ingest` (Phase 6; `--folder`, `--title`, `--company`; saves the JD text unchanged as `jd_raw.txt` and copies it to `jd.md` unchanged but for a job site's page label near the top (config `job_site_labels`) and any line that is only a web address, plus `comms.md` from `--comms FILE SOURCE` pairs (one per message, each opened by a `Source:` line; `--append` adds them after the messages already saved; without `--jd-text-file` only `comms.md` is written), `jd.md` always headed by `**Role:**` and `**Company:**` lines, refuses a folder never created, clears the scratch review files a previous `jd.md` left and sets the JD cleaned date back to pending, fills the session log's `JD file` and `Comms file` once their files are written, then deletes its input files if they sit in the folder's `scratch/`, role-intake's message files), `init` (Phase 1, as soon as the folder exists; `--folder`, `--start-date`; reads the APP-NNN and month from the folder name; every other field pending unless given; `--replace` rewrites the log, keeping its JD cleaned date, refused once research or a later section exists), `set` (Phases 2 and 5; `--jd-source`, `--comms-source`, `none` for no messages, which also fills `Comms file`), `cleaned` (end of jd-clean; writes the session log's `JD Cleaned Date` at the user's approval, adding the line to an older log; role-extract waits for it), `relabel` (role-intake Phase 4 names a `new_` folder with it; also a title, company or slug corrected in role-intake or jd-clean: rewrites the labels in place, keeps the APP-NNN, renames the folder on a slug change before writing anything, so a refused rename changes nothing, skips `jd.md` when it is not yet saved, refuses a folder later skills have written to; a slug change for a recorded company replaces its registry slug and is refused while another application uses the old one). `ingest` and `init` write whole files. The template and section helpers it uses (`skeleton`, `fill`, `replace_section`) live in `scripts/_util.py`, shared with the other assemble scripts.
 - **Status**: Designed
 - **Inputs**: Skill-passed args (company, title, dates, sources, paths), `jd_raw.txt` and the message files in `scratch/`. Config: `config.yaml` (paths, filenames, naming patterns) via `scripts/_config.py`. Templates: `session_log.md` (read as the structure source).
 - **Outputs**: inside the application folder, `jd_raw.txt`, `jd.md`, `comms.md` and `session_log.md`. Paths echoed to stdout.
-- **Triggers**: Invoked by `role-intake` Phases 1 (`init`), 2 and 5 (`set`), 4 (`relabel`) and 6 (`ingest`), `jd-clean` Phases 1 (`ingest`) and 9 (`cleaned`), and `relabel` in *Fixes* and by `role-research`.
+- **Triggers**: Invoked by `role-intake` Phases 1 (`init`), 2 and 5 (`set`), 4 (`relabel`) and 6 (`ingest`), `jd-clean` Phases 1 (`ingest`) and 9 (`cleaned`), and `relabel` in *Fixes*.
 - **Update Triggers**: When `templates/session_log.md` changes shape; when the role-intake phase structure changes.
 
 #### scripts/session_log.py
@@ -899,21 +876,21 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### scripts/prep_qc.py
 
-- **Purpose**: Deterministic QC for the preparation-screen artifacts, scoped to what that skill owns. Validates `interview_prep.md` structure against `templates/interview_prep.md` (the parsed structure authority; nothing hardcoded), the prep-attributed ledger sections of `research.md`, and the `## Interview: Recruiter Screen` session-log section. Checks P1-P8, X1-X4, R1, S1-S2; the universal template checks (P6-P8, X1-X4) come from the shared `scripts/_prep_checks.py` module (also used by `prep_interview_qc.py`).
+- **Purpose**: Deterministic QC for the preparation-screen artifacts, scoped to what that skill owns. Validates `interview_prep.md` structure against `templates/interview_prep.md` (the parsed structure authority; nothing hardcoded), the prep skills' research entries in `research.md`, and the `## Interview: Recruiter Screen` session-log section. Checks P1-P8, X1-X4, R1, S1-S2; the universal template checks (P6-P8, X1-X4) come from the shared `scripts/_prep_checks.py` module (also used by `prep_interview_qc.py`).
 - **Status**: Built (verified against the APP-008 specimen, 8/8 pass, plus challenge-data negative tests, all defects caught).
 - **Inputs**: Subcommand args (`check --folder <absolute application folder>`). Config: `config.yaml` (`interview_prep_file`, `interview_prep_template`, research/session-log filenames, profile/templates paths) via `scripts/_config.py`.
 - **Outputs**: Per-check PASS/FAIL lines + RESULT line to stdout; exit 0 on pass, 1 otherwise.
 - **Triggers**: Invoked by `preparation-screen` Phase 4.
-- **Update Triggers**: When `templates/interview_prep.md` changes (required headings and frontmatter keys are parsed from it); when the research-ledger attribution format or the session-log stage-section fields change.
+- **Update Triggers**: When `templates/interview_prep.md` changes (required headings and frontmatter keys are parsed from it); when the research file entry format or the session-log stage-section fields change.
 
 #### scripts/prep_interview_qc.py
 
-- **Purpose**: Deterministic QC for the preparation-interview artifacts, scoped to what that skill owns. Validates the cumulative `interview_prep.md` structure against `templates/interview_prep.md` (the parsed structure authority; `<...>` placeholder headings filtered), the prep-attributed ledger sections of `research.md`, and the post-screen `## Interview: <audience>` session-log sections. Checks P1-P8 (frontmatter, heading structure + allow-set + no coaching/citations in a heading, em dashes, sources, no bold connector tokens), X1-X4 (Appendix present, Question Bank cross-ref, Appendix block schema fields, no scheduling metadata in Appendix headings), R1, S1-S2 (session-log interview sections; field set read from the session-log template, `Interview date:` must be a bare YYYY-MM-DD), plus advisory W1-W2 warnings (prose under a heading, multi-element bullets).
+- **Purpose**: Deterministic QC for the preparation-interview artifacts, scoped to what that skill owns. Validates the cumulative `interview_prep.md` structure against `templates/interview_prep.md` (the parsed structure authority; `<...>` placeholder headings filtered), the prep skills' research entries in `research.md`, and the post-screen `## Interview: <audience>` session-log sections. Checks P1-P8 (frontmatter, heading structure + allow-set + no coaching/citations in a heading, em dashes, sources, no bold connector tokens), X1-X4 (Appendix present, Question Bank cross-ref, Appendix block schema fields, no scheduling metadata in Appendix headings), R1, S1-S2 (session-log interview sections; field set read from the session-log template, `Interview date:` must be a bare YYYY-MM-DD), plus advisory W1-W2 warnings (prose under a heading, multi-element bullets).
 - **Status**: Built (verified against the APP-006 specimen, 10/10 pass, plus a negative test that caught the pre-template drift).
 - **Inputs**: Subcommand args (`check --folder <absolute application folder>`). Config: `config.yaml` (`interview_prep_file`, `interview_prep_template`, research/session-log filenames, profile/templates paths) via `scripts/_config.py`.
 - **Outputs**: Per-check PASS/FAIL lines + RESULT line to stdout; exit 0 on pass, 1 otherwise.
 - **Triggers**: Invoked by `preparation-interview` Phase 5.
-- **Update Triggers**: When `templates/interview_prep.md` changes; when the research-ledger attribution format or the session-log stage-section fields change; when the Question Bank / Appendix cross-reference shape changes; when the heading allow-set, Appendix block schema, or a formatting-convention check (connector tokens, coaching/citations in headings) changes.
+- **Update Triggers**: When `templates/interview_prep.md` changes; when the research file entry format or the session-log stage-section fields change; when the Question Bank / Appendix cross-reference shape changes; when the heading allow-set, Appendix block schema, or a formatting-convention check (connector tokens, coaching/citations in headings) changes.
 
 #### scripts/interview_lifecycle.py
 

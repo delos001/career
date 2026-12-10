@@ -11,10 +11,11 @@ The context file carries three parts:
 
   Critical Requirements      the application's requirements from jd_needs.md,
                              as a table, without the Not ranked rows.
-  Role context               the ## Title, ## Company, ## Industry sections of
-                             research.md (their ### Summary sub-block when one
-                             exists, else the whole section body). Files
-                             before 2026-11-17 name the title section ## Role.
+  Role context               the Summary of every research.md entry under Position,
+                             Company and Industry (research_file.
+                             subject_summaries, which also reads files from
+                             before 2026-12-10: their ## Title or ## Role,
+                             ## Company and ## Industry blocks).
   Profile reference sections every inventory.md '## ' section that retrieval
                              does not score: role history, systems and tools,
                              industry exposure, credentials. Retrieval scores
@@ -56,8 +57,8 @@ import _config
 import _util
 import jd_extraction_tables
 import retrieval_payload
+import research_file
 from inventory_model import entry_block
-from role_research_qc import research_heading
 
 
 # ---------------------------------------------------------------------------
@@ -66,7 +67,7 @@ from role_research_qc import research_heading
 # copied verbatim; only leading and trailing blank lines are trimmed.
 # ---------------------------------------------------------------------------
 
-ROLE_CONTEXT_SECTIONS = ('Title', 'Company', 'Industry')
+ROLE_CONTEXT_SECTIONS = ('Position', 'Company', 'Industry')
 TOC_HEADING = 'Table of Contents'
 
 
@@ -85,23 +86,6 @@ def _h2_sections(text):
         heading = lines[start][3:].strip()
         sections.append((heading, '\n'.join(lines[start + 1:end]).strip('\n')))
     return sections
-
-
-def _summary_or_body(body):
-    """Return a section's '### Summary' sub-block if it has one, else the body.
-
-    The sub-block runs to the next '### ' heading. Older research files carry
-    no sub-blocks, so the whole body is the summary there.
-    """
-    lines = body.split('\n')
-    try:
-        start = next(i for i, line in enumerate(lines) if line.rstrip() == '### Summary')
-    except StopIteration:
-        return body
-    end = next((i for i in range(start + 1, len(lines))
-                if lines[i].startswith('### ')), len(lines))
-    summary = '\n'.join(lines[start + 1:end]).strip('\n')
-    return summary if summary.strip() else body
 
 
 def reference_sections(inventory_text):
@@ -145,11 +129,12 @@ def build_context(app_folder, repo_root, cfg, max_bytes):
         raise ValueError(f'{jd_extraction_tables.needs_path(app_folder, cfg)} has no "## The job" content')
     role_parts = [f'## The job\n\n{job.strip()}']
     for name in ROLE_CONTEXT_SECTIONS:
-        # research_heading: an older file carries '## Role' for the title section.
-        body = retrieval_payload.extract_section(research, f'## {research_heading(research, name)}')
-        if not body or not body.strip():
-            raise ValueError(f'{research_path} has no "## {name}" content')
-        role_parts.append(f'## {name}\n\n{_summary_or_body(body)}')
+        summaries = [(h, s) for h, s in research_file.subject_summaries(research, name) if s]
+        if not summaries:
+            raise ValueError(f'{research_path} has no "## {name}" research')
+        # An entry's heading names the skill it was researched for; an older
+        # file's single block has none.
+        role_parts.append(f'## {name}\n\n' + '\n\n'.join(f'### {h}\n\n{s}' if h else s for h, s in summaries))
 
     refs = reference_sections(_util.read(inventory_path))
     if not refs:

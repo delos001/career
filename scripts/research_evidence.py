@@ -2,7 +2,7 @@
 """
 research_evidence.py - confirm the research agents' quotes on the pages they cite
 
-Each research agent saves, beside its block, the exact words from each page
+Each research agent saves, beside its draft, the exact words from each page
 that support each Key fact (GitHub #103, decided 2026-12-09). An agent can
 reword or invent a quote, and WebFetch hands it a small model's answer about a
 page rather than the page itself, so even a careful agent may save a
@@ -11,7 +11,11 @@ appears in it word for word. QC then judges each fact against its confirmed
 quotes and opens a page only where this script could not confirm one, instead
 of re-opening every source every round.
 
-Evidence file (one per section, written by its agent in the scratch folder):
+Since 2026-12-10 (GitHub #105) it checks one draft, before the draft joins
+research.md. The draft, its evidence file and the report are found from
+--subject, --skill, --topic and --label (research_file.draft_paths).
+
+Evidence file (one per draft, written by its agent in the scratch folder):
 
     - Fact: <the Key fact line as written in the block, without "- ">
       - [c1] <URL> (read YYYY-MM-DD): <exact words from the page>
@@ -24,20 +28,21 @@ Matching (see _norm): case, whitespace, curly quotes, dashes and markup are
 ignored; every word must otherwise appear as written. A fact is matched to its
 evidence by its text with citation markers removed, so a fact edited by hand
 after the agent wrote it has no evidence and QC checks it against the page.
-Rows are tied to research.md's sources by URL, so renumbering is harmless.
+Rows are tied to the draft's sources by URL.
 
 Downloaded page text is cached in <scratch>/pages/ so later QC rounds do not
 download again; a page that failed is retried on the next run.
 
-Output: writes <scratch>/research_evidence.md, the per-fact report QC reads,
-and prints a count per section plus each page that could not be downloaded.
-Exit 0 when the report is written (unconfirmed quotes are QC's to judge, not a
-script failure); 1 when research.md is missing.
+Output: writes the draft's evidence report, the per-fact report QC reads, and
+prints its counts plus each page that could not be downloaded. Exit 0 when
+the report is written (unconfirmed quotes are QC's to judge, not a script
+failure); 1 when the draft is missing.
 
 Author  : Jason Delosh
 Created : 2026-12-09
 Project : career
-Usage   : python scripts/research_evidence.py check --folder <app_folder>
+Usage   : python scripts/research_evidence.py check --folder <app_folder> --subject company
+              --skill role-classify [--topic ...] [--label ...]
 Depends : requests, beautifulsoup4, lxml, pypdf, pyyaml (via _config)
 """
 
@@ -52,19 +57,13 @@ import unicodedata
 
 import _config
 import _util
-import dispatch_prompt
-import role_research_qc
+import research_file as rf
 
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
-# Research section -> the evidence file its agent writes in scratch, named
-# once, in dispatch_prompt.py, which prints it into the agent's prompt.
-EVIDENCE_FILES = {section: spec['evidence'] for spec in dispatch_prompt.AGENTS.values()
-                  for section in spec.get('outputs', {}) if spec.get('evidence')}
-REPORT_FILE = dispatch_prompt.EVIDENCE_REPORT
 PAGE_CACHE = 'pages'
 
 # A generic browser identity; some sites refuse the default Python one.
@@ -141,23 +140,15 @@ def parse_evidence(text):
     return facts
 
 
-def research_facts(research_text):
-    """Return {section: ([Key fact lines], {marker: url})} from research.md."""
-    file_sources = role_research_qc._section_body(research_text, 'Sources') or ''
-    out = {}
-    for block in role_research_qc.RESEARCH_BLOCKS:
-        body = role_research_qc._section_body(
-            research_text, role_research_qc.research_heading(research_text, block)) or ''
-        facts_body = role_research_qc._section_body(body, 'Key facts', depth=3) or ''
-        facts = [ln[2:].strip() for ln in facts_body.split('\n') if ln.startswith('- ')]
-        own = role_research_qc._section_body(body, 'Sources', depth=3)
-        urls = {}
-        for ln in (own if own is not None else file_sources).split('\n'):
-            m = _SOURCE_RE.match(ln.strip())
-            if m:
-                urls[m.group(1)] = m.group(2)
-        out[block] = (facts, urls)
-    return out
+def draft_facts(draft_text):
+    """Return ([Key fact lines], {marker: url}) from a research draft."""
+    parts = rf.parse_draft(draft_text)
+    urls = {}
+    for ln in (parts.get('Sources') or '').split('\n'):
+        m = _SOURCE_RE.match(ln.strip())
+        if m:
+            urls[m.group(1)] = m.group(2)
+    return rf.bullets(parts.get('Key facts')), urls
 
 
 # ---------------------------------------------------------------------------
@@ -210,11 +201,10 @@ def cached_fetch(url, cache_dir, fetcher):
 # The check
 # ---------------------------------------------------------------------------
 
-def build_report(app_folder, cfg, fetcher=fetch):
-    """Check every Key fact's quotes; return (report text, summary lines). Raises if research.md is missing."""
+def build_report(app_folder, cfg, paths, fetcher=fetch):
+    """Check every Key fact's quotes in one draft; return (report text, summary lines)."""
     fn = cfg['filenames']
     scratch = os.path.join(app_folder, fn['scratch_subdir'])
-    research_text = _util.read(os.path.join(app_folder, fn['research_file']))
     jd_path = os.path.join(app_folder, fn['jd_file'])
     jd_norm = _norm(_util.read(jd_path)) if os.path.isfile(jd_path) else None
     pages, dead = {}, {}
@@ -229,59 +219,55 @@ def build_report(app_folder, cfg, fetcher=fetch):
     report = ['# Evidence check', '',
               'For each Key fact: the words its research agent saved from each cited page, and whether '
               'they were found on that page. "confirmed" means found word for word.', '']
-    summary = []
-    for block, (facts, urls) in research_facts(research_text).items():
-        ev_path = os.path.join(scratch, EVIDENCE_FILES[block])
-        evidence = parse_evidence(_util.read(ev_path)) if os.path.isfile(ev_path) else {}
-        counts = dict.fromkeys(('confirmed', 'not on the page', 'page not downloaded', 'no quote saved'), 0)
-        report += [f'## {block}', '']
-        if not evidence:
-            report += ['(no evidence file for this section: check each fact against its page)', '']
-        for fact in facts:
-            report.append(f'- Fact: {fact}')
-            if '[user]' in fact:
-                report.append("  - [user]: the user's own word; not checked")
+    facts, urls = draft_facts(_util.read(paths['draft']))
+    evidence = parse_evidence(_util.read(paths['evidence'])) if os.path.isfile(paths['evidence']) else {}
+    counts = dict.fromkeys(('confirmed', 'not on the page', 'page not downloaded', 'no quote saved'), 0)
+    if not evidence:
+        report += ['(no evidence file for this draft: check each fact against its page)', '']
+    for fact in facts:
+        report.append(f'- Fact: {fact}')
+        if '[user]' in fact:
+            report.append("  - [user]: the user's own word; not checked")
+            continue
+        rows = evidence.get(_fact_key(fact), (None, []))[1]
+        cited = list(dict.fromkeys(_MARKER_RE.findall(fact)))
+        if '[JD]' in fact:
+            cited.append('JD')
+        for marker in cited:
+            url = urls.get(marker) if marker != 'JD' else None
+            quotes = [r[3] for r in rows if (r[0] == 'JD' if marker == 'JD' else r[1] == url)]
+            if not quotes:
+                counts['no quote saved'] += 1
+                report.append(f'  - [{marker}] no quote saved')
                 continue
-            rows = evidence.get(_fact_key(fact), (None, []))[1]
-            cited = list(dict.fromkeys(_MARKER_RE.findall(fact)))
-            if '[JD]' in fact:
-                cited.append('JD')
-            for marker in cited:
-                url = urls.get(marker) if marker != 'JD' else None
-                quotes = [r[3] for r in rows if (r[0] == 'JD' if marker == 'JD' else r[1] == url)]
-                if not quotes:
-                    counts['no quote saved'] += 1
-                    report.append(f'  - [{marker}] no quote saved')
-                    continue
-                if marker == 'JD':
-                    text, why = (jd_norm, None) if jd_norm is not None else (None, 'jd.md is missing')
+            if marker == 'JD':
+                text, why = (jd_norm, None) if jd_norm is not None else (None, 'jd.md is missing')
+            else:
+                text, why = page(url)
+            for quote in quotes:
+                if text is None:
+                    counts['page not downloaded'] += 1
+                    report.append(f'  - [{marker}] page not downloaded ({why}): {quote}')
+                elif quote_found(quote, text if marker == 'JD' else _norm(text)):
+                    counts['confirmed'] += 1
+                    report.append(f'  - [{marker}] confirmed: {quote}')
                 else:
-                    text, why = page(url)
-                for quote in quotes:
-                    if text is None:
-                        counts['page not downloaded'] += 1
-                        report.append(f'  - [{marker}] page not downloaded ({why}): {quote}')
-                    elif quote_found(quote, text if marker == 'JD' else _norm(text)):
-                        counts['confirmed'] += 1
-                        report.append(f'  - [{marker}] confirmed: {quote}')
-                    else:
-                        counts['not on the page'] += 1
-                        report.append(f'  - [{marker}] not on the page: {quote}')
-        report.append('')
-        summary.append(f'{block}: ' + ', '.join(f'{n} {label}' for label, n in counts.items()))
+                    counts['not on the page'] += 1
+                    report.append(f'  - [{marker}] not on the page: {quote}')
+    summary = [', '.join(f'{n} {label}' for label, n in counts.items())]
     for url, why in dead.items():
         summary.append(f'could not download {url} ({why})')
     return '\n'.join(report).rstrip() + '\n', summary
 
 
 def cmd_check(args, cfg):
-    """Write the evidence report for one application folder and print its summary."""
-    fn = cfg['filenames']
-    if not os.path.isfile(os.path.join(args.folder, fn['research_file'])):
-        print(f"FATAL  {fn['research_file']} not found in {args.folder}")
+    """Write the evidence report for one draft and print its summary."""
+    paths = rf.draft_paths(args.folder, cfg, args.subject, args.skill, args.topic, args.label)
+    if not os.path.isfile(paths['draft']):
+        print(f"FATAL  draft not found: {paths['draft']}")
         return 1
-    report, summary = build_report(args.folder, cfg)
-    out = os.path.join(args.folder, fn['scratch_subdir'], REPORT_FILE)
+    report, summary = build_report(args.folder, cfg, paths)
+    out = paths['report']
     _util.write(out, report)
     print(f'written {out}')
     for line in summary:
@@ -296,8 +282,12 @@ def cmd_check(args, cfg):
 def main():
     parser = argparse.ArgumentParser(description="Confirm the research agents' quotes on the pages they cite.")
     sub = parser.add_subparsers(dest='command', required=True)
-    p_check = sub.add_parser('check', help='check one application folder')
+    p_check = sub.add_parser('check', help='check one research draft')
     p_check.add_argument('--folder', required=True, help='absolute path to the application folder')
+    p_check.add_argument('--subject', required=True, help='company, industry or position')
+    p_check.add_argument('--skill', required=True, help='the skill the research was run for')
+    p_check.add_argument('--topic', default=None)
+    p_check.add_argument('--label', default=None)
     args = parser.parse_args()
 
     sys.stdout.reconfigure(encoding='utf-8')

@@ -22,7 +22,7 @@ Ask if this session is for a new gap analysis or to resume a previous one?
 - **New:** ask the APP-NNN; locate its folder with `python scripts/paths.py app <APP-NNN>`. Confirm that `research.md` AND `retrieval.md` exist in the folder (gap analysis depends on both). If either is missing, halt and direct the user to run the missing upstream skill.
 - **Resume:** ask the APP-NNN; locate its folder the same way. Probe and land per the ladder (first match wins):
   1. Folder missing - halt; APP-NNN likely wrong. Ask for APP-NNN again.
-  2. `research.md` missing - halt; direct the user to run `/role-research`.
+  2. `research.md` missing - halt; direct the user to run `/role-classify`.
   3. `retrieval.md` missing - halt; direct the user to run `/retrieval`.
   4. `gap_analysis.md` exists - announce ("Gap analysis already exists for APP-NNN at <path>. Re-run? Y/N.") and on Y resume at **Phase 1**; on N print the path and exit (no Phase 8 walk - the user can open the file directly).
   5. Otherwise - resume at start of **Phase 1**.

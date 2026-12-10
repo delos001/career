@@ -7,7 +7,7 @@ what the skill owns (other skills' sections of shared files are not checked):
 
   interview_prep.md   structure against templates/interview_prep.md (the
                       single structure authority; nothing is hardcoded here)
-  research.md         only the prep-attributed ledger sections
+  research.md         only the prep skills' research entries
   session_log.md      only the '## Interview: Recruiter Screen' section
 
 Checks (P6-P8 and X1-X4 are the universal template rules shared with

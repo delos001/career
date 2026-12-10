@@ -1,22 +1,24 @@
 # Research File - template
 
-**Used by:** role-research (creates). Downstream skills append their own sections below role-research's; each writing skill owns its own sections and its own portion of this spec.
+**Used by:** `scripts/research_file.py` (creates it on the first research added, and adds every later run). No skill writes it by hand.
 
 One per evaluated job, written to `research.md` in the application folder (`python scripts/paths.py app <APP-NNN>`).
 
-A **current-state document**: re-running or deepening research overwrites the affected sections; it does not accumulate a history of everything ever found.
+Research is run by three agents, one per subject (`company-research`, `industry-research`, `position-research`), for whichever skill needs it; `rules/research/` says what each skill asks of each subject. Each run writes a draft in the scratch folder, and once the draft passes its checks, `research_file.py add` adds it here. Later steps read only this file.
 
-`scripts/role_research_assemble.py` renders the skeleton below: tokens in `{{double braces}}` are substituted. The research-completed date lives in the session log only (`Research Completed Date`); files before 2026-11-19 carry a `**Research completed:**` line, which laying the file out removes. The `{{*_block}}` tokens are filled with the verbatim blocks the two role-research agents write: `company-research` writes the industry and company blocks, `title-research` the title block. Each block carries its own heading and body:
+**Layout.** Subjects in reading order, widest first: Industry, Company, Position (the job opening as a whole; not Role, which means the candidate's own roles), then one `## Sources` list. Under each subject, one `### ` entry per research run:
 
-- `{{industry_block}}` - `## Industry` with Summary, Key facts and Sources.
-- `{{company_block}}` - `## Company` with Summary, Key facts and Sources.
-- `{{role_block}}` - `## Title` with Summary, Key facts and Sources: what the job title means in the market (written by title-research). Files before 2026-11-17 call it `## Role`; readers accept both.
+- The heading names the skill the research was run for, then `: <topic>` where the rules section has topics, then `(<label>)` where one topic runs more than once (an interviewer's name).
+- The first line is `**Added:** YYYY-MM-DD by <agent>`.
+- Then `#### Summary` and `#### Key facts`.
 
-The sections read widest context first: industry, company, then the title. Each agent block arrives with its own `### Sources`; the script moves every list into the one `## Sources` at the end of the file, renumbering each section's `[i1]` / `[c1]` / `[t1]` markers by first citation so the list follows the body. A section another skill adds goes before `## Sources`.
+A rerun for the same heading replaces its entry. A fact a newer dated fact supersedes stays, marked `(replaced <date> by <entry>)`.
 
-`## Interview prep` holds the prep skills' research, one `### <target>` entry per prep-research result with a `**Added:** YYYY-MM-DD (interview prep, <stage>)` line, filed by `scripts/research_ledger.py add`, which moves the entry's sources to the end list as `[p1]`, `[p2]`, numbered across all entries. Files written before 2026-11-17 may instead carry prep results as their own `##` sections.
+**Sources.** Each subject numbers its sources across its entries in first-citation order: Industry `[i1]`, Company `[c1]`, Position `[j1]`. `[JD]` cites the job description, `[user]` a fact the user supplied.
 
-Axis gaps are recorded in the session log only. The job's requirements live in their own file, `jd_needs.md`, which role-extract writes; they are not kept here.
+**Older files.** Files before 2026-12-10 carry Industry, Company and Title (or Role) blocks with their own Summary and Key facts, and prep research under `## Interview prep` or as their own sections. Later steps still read them; `research_file.py convert` rewrites the 2026-11-17 layout into this one before anything is added.
+
+The research-completed date lives in the session log only (`Research Completed Date`): the date the user approved role-classify's research.
 
 ## Skeleton
 
@@ -25,15 +27,17 @@ Axis gaps are recorded in the session log only. The job's requirements live in t
 
 **APP-NNN:** {{app_id}}
 
-{{industry_block}}
+## Industry
 
-{{company_block}}
+No industry research yet.
 
-{{role_block}}
+## Company
 
-## Interview prep
+No company research yet.
 
-No interview prep research yet.
+## Position
+
+No position research yet.
 
 ## Sources
 ```

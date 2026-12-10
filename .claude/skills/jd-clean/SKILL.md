@@ -114,7 +114,7 @@ Steps:
 
 - Give the user the `jd.md` path as a link, and tell them they can look but don't need to. Do not show the text. Ask: "Is there anything else to address or discuss before moving on? If not, say approved."
 - On a correction, fix it per *Fixes*, re-run Phase 8, and return here.
-- On approval, run `python scripts/role_intake_assemble.py cleaned --folder <app_folder> --date <today>`. Then tell the user to run `/role-extract` if `research.md` exists, else `/role-research`.
+- On approval, run `python scripts/role_intake_assemble.py cleaned --folder <app_folder> --date <today>`. Then tell the user to run `/role-extract`.
 
 ## Fixes
 
