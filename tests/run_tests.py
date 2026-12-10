@@ -4652,6 +4652,32 @@ def test_file_reading_agents_carry_the_no_fabrication_rule():
     assert not missing, 'agents that can read files but carry no no-fabrication rule: ' + ', '.join(missing)
 
 
+def test_skill_and_agent_frontmatter_parses_as_yaml():
+    """Found 2026-12-10 by /doctor: role-intake, hiring-manager and
+    qc-self-assessment had a ': ' inside an unquoted description, which strict
+    YAML rejects. Claude Code read them leniently, so nothing failed visibly, but
+    a strict reader drops every field, the agents' tools limits included.
+    """
+    import yaml
+
+    def parses(text):
+        m = re.match(r'\A---\r?\n(.*?)\r?\n---', text, re.S)
+        if not m:
+            return False
+        try:
+            return isinstance(yaml.safe_load(m.group(1)), dict)
+        except yaml.YAMLError:
+            return False
+
+    assert not parses('---\nname: x\ndescription: Does a: then b.\n---\n'), \
+        'a colon inside an unquoted description passed'
+    root = os.path.join(REPO_ROOT, '.claude')
+    files = [os.path.join(root, 'skills', d, 'SKILL.md') for d in sorted(os.listdir(os.path.join(root, 'skills')))]
+    files += [os.path.join(root, 'agents', n) for n in sorted(os.listdir(os.path.join(root, 'agents'))) if n.endswith('.md')]
+    broken = [os.path.relpath(p, REPO_ROOT) for p in files if os.path.isfile(p) and not parses(_util.read(p))]
+    assert not broken, 'skill or agent files whose frontmatter is not valid YAML: ' + ', '.join(broken)
+
+
 # ---------------------------------------------------------------------------
 # Runner
 # ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 ---
 name: hiring-manager
-description: For cv-targeted, reviews the CV draft as the employer would: which key requirements it does not show clearly, which claims read as overstated, and what the requirement list missed.
+description: For cv-targeted, reviews the CV draft as the employer would and reports which key requirements it does not show clearly, which claims read as overstated, and what the requirement list missed.
 tools: Read
 ---
 

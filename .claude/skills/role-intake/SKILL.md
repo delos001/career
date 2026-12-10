@@ -1,6 +1,6 @@
 ---
 name: role-intake
-description: Starts a new job application: makes its folder and session log, then saves the job description and any recruiter or hiring-manager messages. Run first for a new role.
+description: Starts a new job application by making its folder and session log, then saves the job description and any recruiter or hiring-manager messages. Run first for a new role.
 ---
 
 # role-intake - start a new application

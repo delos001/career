@@ -1,6 +1,6 @@
 ---
 name: qc-self-assessment
-description: For self-assessment, checks the report against its protocol: each claim graded by its real evidence, guesses worded as guesses, terms defined, and no process narration.
+description: For self-assessment, checks that the report follows its protocol, with each claim graded by its real evidence, guesses worded as guesses, terms defined, and no process narration.
 tools: Read, Grep
 ---
 
