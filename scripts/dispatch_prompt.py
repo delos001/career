@@ -240,6 +240,31 @@ def _label(key):
     return words.replace('Jd', 'JD').replace('Cv ', 'CV ')
 
 
+def _research_without_own_entry(spec, src, run):
+    """Return the path of a research.md copy without the run's own entry, or None.
+
+    A rerun replaces its entry; its agent and QC read the file without it, so
+    the new draft covers the section in full and is not checked against the
+    text it replaces. Other entries stay, so facts from other skills are not
+    repeated. Returns None (and removes a stale copy) when there is no entry.
+    """
+    subject = spec.get('research') or run.get('subject')
+    if not (spec.get('research') or spec.get('research_qc')) or not subject or not run.get('skill'):
+        return None
+    paths = research_file.draft_paths(src.folder, src.cfg, subject, run['skill'], run.get('topic'), run.get('label'))
+    research = src.path('research')
+    text = _util.read(research) if os.path.isfile(research) else ''
+    heading = research_file.entry_heading(run['skill'], run.get('topic'), run.get('label'))
+    copy = research_file.without_entry(text, subject, heading) if text else None
+    if copy is None:
+        if os.path.isfile(paths['context']):
+            os.remove(paths['context'])
+        return None
+    os.makedirs(os.path.dirname(paths['context']), exist_ok=True)
+    _util.write(paths['context'], copy)
+    return paths['context']
+
+
 def _research_lines(agent, spec, src, run):
     """Return the research-specific prompt lines: rules, values, citation letter, draft and evidence.
 
@@ -312,9 +337,12 @@ def build_prompt(agent, src, mode=None, input_file=None, continued=False, run=No
         found, missing = src.axis_files(spec['axes'])
         lines += [f'Axis file: {path}' for path in found]
         lines += [f'No rule file for: {value}' for value in missing]
+    research_copy = _research_without_own_entry(spec, src, run or {})
     for key in spec.get('files', []):
         optional = key.endswith('?')
         path = src.path(key.rstrip('?'))
+        if key.rstrip('?') == 'research' and research_copy:
+            path = research_copy
         if os.path.isfile(path):
             lines.append(f'{_label(key)}: {path}')
         elif not optional:

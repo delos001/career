@@ -129,7 +129,8 @@ def draft_paths(folder, cfg, subject, skill, topic=None, label=None):
             ([_slug(label)] if label else [])
     stem = os.path.join(folder, cfg['filenames']['scratch_subdir'], '_'.join(parts))
     return {'draft': stem + '.md', 'evidence': stem + '_evidence.md',
-            'rules': stem + '_rules.md', 'report': stem + '_evidence_report.md'}
+            'rules': stem + '_rules.md', 'report': stem + '_evidence_report.md',
+            'context': stem + '_research.md'}
 
 
 # ---------------------------------------------------------------------------
@@ -180,6 +181,99 @@ def parse(text):
         else:
             others.append((heading, body.strip()))
     return header, subjects, others, sources
+
+
+def without_entry(text, subject, heading):
+    """Return research.md text without one entry, or None when the file has no such entry.
+
+    A rerun replaces its own entry, so its agent must not read that entry: told
+    to skip facts the file already holds, it would write a draft missing them,
+    and add would then drop them (found 2026-12-11).
+    """
+    if not is_current(text):
+        return None
+    header, subjects, others, sources = parse(text)
+    subject = subject_of(subject)
+    if not any(h == heading for h, _ in subjects[subject]):
+        return None
+    subjects[subject] = [(h, b) for h, b in subjects[subject] if h != heading]
+    return render(header, subjects, others, sources)
+
+
+# ---------------------------------------------------------------------------
+# Summary claims
+# A draft's Summary claims end with the numbers of the Key facts they restate,
+# '(facts 2, 5)', so a script can hold each claim to its facts' qualifiers;
+# add turns the numbers into the facts' markers (2026-12-11: Summaries kept
+# saying more than their facts, in every subject of the test).
+# ---------------------------------------------------------------------------
+
+FACT_REF_RE = re.compile(r'\s*\(facts? (\d+(?:\s*,\s*\d+)*)\)')
+_ANY_MARKER_RE = re.compile(r'\[(?:[a-z]\d+|JD|user)\]')
+# Words that say the same qualifier; the rules name the first of each pair.
+_QUALIFIER_SYNONYMS = {'single source': ('single source', 'one source')}
+
+
+def qualifiers(repo_root):
+    """Return the qualifier list rules/research/shared.md gives on its 'Qualifiers:' line."""
+    text = _util.read(os.path.join(repo_root, 'rules', 'research', 'shared.md'))
+    m = re.search(r'(?m)^- Qualifiers: (.+?)\.?$', text)
+    if not m:
+        raise ValueError('rules/research/shared.md has no "- Qualifiers:" line')
+    return [q.strip().lower() for q in m.group(1).split(',') if q.strip()]
+
+
+def _has_qualifier(text, qualifier):
+    text = text.lower()
+    return any(w in text for w in _QUALIFIER_SYNONYMS.get(qualifier, (qualifier,)))
+
+
+def summary_claims(summary):
+    """Return ([(claim text, [fact numbers])], text after the last claim)."""
+    claims, start = [], 0
+    for m in FACT_REF_RE.finditer(summary):
+        text, end = summary[start:m.start()].strip(), m.end()
+        # 'Claim (facts 2).' as well as 'Claim. (facts 2)': the stop goes with the claim.
+        if summary[end:end + 1] in ('.', ';'):
+            text, end = text + summary[end], end + 1
+        claims.append((text, [int(n) for n in re.split(r'\s*,\s*', m.group(1))]))
+        start = end
+    return claims, summary[start:].strip()
+
+
+def summary_problems(summary, facts, quals):
+    """Return a problem line for each Summary claim that names no fact, a missing fact, or drops a qualifier."""
+    claims, rest = summary_claims(summary)
+    problems = []
+    if rest.strip(' .'):
+        problems.append(f'a Summary claim names no Key fact: "{rest[:60]}"')
+    for text, numbers in claims:
+        bad = [n for n in numbers if not 1 <= n <= len(facts)]
+        if bad:
+            problems.append(f'a Summary claim names a fact that does not exist ({", ".join(map(str, bad))}): "{text[-60:]}"')
+            continue
+        for q in quals:
+            sources = [n for n in numbers if _has_qualifier(facts[n - 1], q)]
+            if sources and not _has_qualifier(text, q):
+                problems.append(f'add "{q}" to the Summary claim ending "{text[-60:]}" (fact {sources[0]} carries it)')
+    return problems
+
+
+def summary_with_markers(summary, facts):
+    """Return the Summary with each '(facts N)' replaced by those facts' markers it does not already carry."""
+    claims, rest = summary_claims(summary)
+    out = []
+    for text, numbers in claims:
+        have = set(_ANY_MARKER_RE.findall(text))
+        add = []
+        for n in numbers:
+            for marker in _ANY_MARKER_RE.findall(facts[n - 1]) if 1 <= n <= len(facts) else []:
+                if marker not in have and marker not in add:
+                    add.append(marker)
+        end = re.search(r'[.;:!?]$', text)
+        body, stop = (text[:-1], text[-1]) if end else (text, '')
+        out.append((body + (' ' + ''.join(add) if add else '') + stop).strip())
+    return ' '.join(out + ([rest] if rest else []))
 
 
 def parse_draft(text):
@@ -286,7 +380,7 @@ def add_entry(text, subject, heading, draft_text, date, agent):
             raise ValueError(f'draft marker {m.group(0)} has no Sources line')
         return f'[{letter}{mapping[m.group(2)]}]'
 
-    summary = _MARKER_RE.sub(sub, draft['Summary'].strip())
+    summary = _MARKER_RE.sub(sub, summary_with_markers(draft['Summary'].strip(), bullets(draft['Key facts'])))
     facts = _MARKER_RE.sub(sub, draft['Key facts'].strip())
 
     # Superseded facts are marked, not deleted, so the change stays traceable.

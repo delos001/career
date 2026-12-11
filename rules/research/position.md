@@ -8,7 +8,7 @@ Supports confirming the role's level and its orientation and specialty. The prom
 
 **What to find:**
 
-- What this title typically means in this sector: scope of responsibility, who it reports to, what it owns.
+- What this title typically means in this sector: scope of responsibility, who it typically reports to in the market (not the job description's own reporting line), what it owns. Each gets a fact or a "no source found" line.
 - Seniority calibration: where this title sits (individual contributor or leadership; junior, mid, senior, director, executive) and how the title drifts by company and sector.
 - Common variants of the title and what tells them apart.
 - Outside evidence the job description cannot give: the company's sibling postings, read only for title and level, and title inflation in the sector.

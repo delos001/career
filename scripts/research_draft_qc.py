@@ -12,12 +12,16 @@ Checks:
   D1  Parts: Summary, Key facts and Sources present and non-empty; no part
       the draft format does not have (rules/research/shared.md, Output).
   D2  Citations: every Sources line is '- [<letter>N] <URL>' with the
-      subject's letter; every marker resolves; every source is cited; sources
-      are listed in first-citation order; every Key fact cites a source,
-      [JD] or [user]; no URL in Key facts or the Summary.
+      subject's letter; every marker resolves; every source is cited; every
+      Key fact cites a source, [JD] or [user]; no URL in Key facts or the
+      Summary. Source order is not checked: research_file.py add renumbers.
   D3  Replaces: each fact listed under Replaces appears, exactly as written,
       in the research file's entries for the subject.
   D4  Writing: no em dash.
+  D5  Summary: each claim ends with the Key facts it restates, '(facts 2, 5)',
+      those facts exist, and the claim keeps every qualifier they carry (the
+      list on rules/research/shared.md's 'Qualifiers:' line). A failure names
+      the qualifier to add, a hand fix; a claim naming no fact is a rerun.
 
 Output: one '<ID>  PASS|FAIL  <detail>' line per check, then a RESULT line.
 Exit 0 when all pass, 1 otherwise.
@@ -51,8 +55,8 @@ _URL_RE = re.compile(r'https?://\S+')
 _CITE_RE = re.compile(r'\[(?:[a-z]\d+|JD|user)\]')
 
 
-def check_draft(draft_text, subject, research_text):
-    """Return [(id, ok, detail)] for one draft."""
+def check_draft(draft_text, subject, research_text, quals=None):
+    """Return [(id, ok, detail)] for one draft; quals defaults to the rules' qualifier list."""
     findings = []
     letter = rf.SUBJECTS[subject]
 
@@ -86,9 +90,6 @@ def check_draft(draft_text, subject, research_text):
     unused = [n for n in entries if n not in cited]
     if unused:
         problems.append(f'sources never cited: {", ".join(letter + n for n in unused)}')
-    first = list(dict.fromkeys(n for n in cited if n in entries))
-    if [n for n in entries if n in first] != first:
-        problems.append('Sources not listed in first-citation order')
     uncited = [f for f in facts if not _CITE_RE.search(f) and not f.lower().startswith('no source found')]
     if uncited:
         problems.append(f'Key facts citing nothing: {uncited[0][:60]}' + (f' (+{len(uncited) - 1} more)' if len(uncited) > 1 else ''))
@@ -111,6 +112,12 @@ def check_draft(draft_text, subject, research_text):
 
     # D4: no em dash.
     findings.append(('D4', '—' not in draft_text, 'em dash found' if '—' in draft_text else 'no em dash'))
+
+    # D5: each Summary claim names the Key facts it restates and keeps their qualifiers.
+    if quals is None:
+        quals = rf.qualifiers(_config.load()[0])
+    problems = rf.summary_problems(summary, facts, quals) if summary.strip() else []
+    findings.append(('D5', not problems, '; '.join(problems) or 'Summary claims name their facts and keep their qualifiers'))
     return findings
 
 

@@ -26,9 +26,11 @@ part is matched on its own.
 
 Matching (see _norm): case, whitespace, curly quotes, dashes and markup are
 ignored; every word must otherwise appear as written. A fact is matched to its
-evidence by its text with citation markers removed, so a fact edited by hand
-after the agent wrote it has no evidence and QC checks it against the page.
-Rows are tied to the draft's sources by URL.
+evidence by its text with citation markers removed. A fact edited by hand
+after the agent wrote it (the edit may only cut words or add a qualifier)
+takes the quotes of the closest evidence fact no other fact matched, labelled
+as such, so QC judges the edited wording against them rather than re-opening
+the page (2026-12-11). Rows are tied to the draft's sources by URL.
 
 Downloaded page text is cached in <scratch>/pages/ so later QC rounds do not
 download again; a page that failed is retried on the next run.
@@ -104,6 +106,29 @@ def _norm(text):
 def _fact_key(fact):
     """A fact's identity for matching: its text without citation markers."""
     return _norm(_CITE_RE.sub('', fact))
+
+
+# How alike an edited fact and its original wording must be to share quotes.
+_EDITED_MIN_RATIO = 0.6
+
+
+def match_edited(fact_keys, evidence):
+    """Return {draft fact key: evidence fact key} for facts edited by hand.
+
+    Each draft fact with no exact evidence match takes the most alike evidence
+    fact that no draft fact matched exactly, if alike enough; each is used once.
+    """
+    import difflib
+    unmatched = [k for k in fact_keys if k not in evidence]
+    spare = [k for k in evidence if k not in set(fact_keys)]
+    pairs = sorted(((difflib.SequenceMatcher(None, d, e).ratio(), d, e) for d in unmatched for e in spare),
+                   reverse=True)
+    out, used = {}, set()
+    for ratio, d, e in pairs:
+        if ratio >= _EDITED_MIN_RATIO and d not in out and e not in used:
+            out[d] = e
+            used.add(e)
+    return out
 
 
 def quote_found(quote, page_norm):
@@ -224,12 +249,18 @@ def build_report(app_folder, cfg, paths, fetcher=fetch):
     counts = dict.fromkeys(('confirmed', 'not on the page', 'page not downloaded', 'no quote saved'), 0)
     if not evidence:
         report += ['(no evidence file for this draft: check each fact against its page)', '']
+    edited = match_edited([_fact_key(f) for f in facts if '[user]' not in f], evidence)
     for fact in facts:
         report.append(f'- Fact: {fact}')
         if '[user]' in fact:
             report.append("  - [user]: the user's own word; not checked")
             continue
-        rows = evidence.get(_fact_key(fact), (None, []))[1]
+        key = _fact_key(fact)
+        if key in edited:
+            original = evidence[edited[key]][0]
+            report.append(f'  - edited by hand; quotes saved for its original wording: {original}')
+            key = edited[key]
+        rows = evidence.get(key, (None, []))[1]
         cited = list(dict.fromkeys(_MARKER_RE.findall(fact)))
         if '[JD]' in fact:
             cited.append('JD')

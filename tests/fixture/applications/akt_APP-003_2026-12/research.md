@@ -4,90 +4,102 @@
 
 ## Industry
 
-### Summary
-The hiring company is in the pharmaceutical (biopharma) industry, in the specialty pharma sub-sector. Specialty pharma usually means firms focused on a few therapeutic categories sold to specialist physicians; that characterization rests on a single 2013 trade source, so treat it as low confidence. Trends that matter in 2026: US pricing pressure from most-favored-nation (MFN) pricing, added industry cost from tariffs, revenue at risk from loss of exclusivity at large companies, hopes that AI will lift R&D and clinical development efficiency, ICH E6(R3) moving GCP toward risk-proportionate oversight in which sponsors stay accountable for outsourced work, and a reported shift in clinical outsourcing toward functional service provider (FSP) and hybrid models.
+### role-classify
+**Added:** 2026-12-11 by industry-research
 
-### Key facts
-- Industry placement: the JD describes Asahi Kasei Therapeutics as the global specialty pharmaceutical business of Asahi Kasei and as a commercial-stage company [JD].
-- The role spans the Clinical and Medical Sciences organization rather than sitting in one function within it [JD].
-- One trade source characterizes specialty companies as "generally focused on only a few therapeutic categories", some on just one or two indications, with sales reps who call on specialty physicians and small to medium-sized salesforces (single source, published 2013; low confidence on current usage) [i1].
-- Pricing pressure: BCG reports that pricing pressures come from MFN pricing proposals and deals in the US, with effects on non-US markets as well [i2]. ZS reports that MFN pricing and new Medicaid international-reference models put downward pressure on US drug prices [i3].
-- Tariffs: BCG describes a threatened US tariff of 100% on branded pharmaceutical imports unless companies meet onshoring conditions [i2]. ZS cites 15% tariffs on pharmaceutical imports, which analysts estimate could add $13-19B in industry costs [i3].
-- Onshoring: BCG reports over $350 billion in announced new US facility investments by 2030 [i2].
-- Loss of exclusivity: BCG estimates $275 billion in revenue at risk at the top 15 companies; this figure covers large pharma, not specialty pharma [i2].
-- China: BCG reports that China contributes about 30% of the global biotech pipeline and that licensing deals involving China were nearly half of global licensing activity in 2025 [i2].
-- AI: BCG reports that companies are "hopeful" AI can improve organizational efficiency and preserve margins [i2]. ZS reports that clinical development and R&D are expected to receive the largest share of AI, digital and data investment over the next year, while most surveyed tech leaders have yet to see measurable payoff [i3].
-- US regulatory capacity: ZS reports deep workforce and budget reductions across FDA and other federal health agencies, which it says risk slowing innovation (single source) [i3].
-- GCP: ICH E6(R3) principles and Annex 1 took effect in the EU on 23 July 2025 [i4][i5]. FDA posted the final version on 9 September 2025 but has not set a formal US compliance date [i4]. Annex 2, covering pragmatic and decentralized trials and trials using real-world data, takes effect in the EU on 15 January 2027 [i5].
-- E6(R3) calls for oversight proportionate to risk, keeps sponsors accountable for outsourced trial activities, and permits digital tools and decentralized elements that run on validated, audit-ready systems [i4].
-- Clinical outsourcing: a 2026 trade column reports that about two-thirds of clinical development outsourcing is in FSP and hybrid arrangements, and that the share of sponsors preferring a mixed model rose from 26% to 33% in two years. The figures come from the PPD 2025 FSP Trends Report as relayed by the column (secondary source; the survey was run by a CRO) [i6].
-- The same column argues that sponsor oversight under E6(R3) is a cost under every outsourcing model and is heaviest in hybrid ones (author opinion) [i6].
+#### Summary
+Asahi Kasei Therapeutics is in the pharmaceutical industry, in the specialty pharmaceutical sub-sector: it calls itself a global specialty pharmaceutical business that identifies, develops and commercializes medicines (inferred: the sponsor side, not the service side of a CRO) [i1][JD]. Inferred: its US products on the pages read are oral tablets or capsules, two of them (Tarpeyo, HOVILPRI) taken through New Drug Applications, while its product list also includes a genetically engineered agent, a monoclonal antibody, a hormone preparation and a PEGylated peptide (single source, low confidence; no source read names the FDA review center) [i2][i3][i4][i5][i1][i6].
+
+#### Key facts
+- Asahi Kasei Therapeutics, Inc. calls itself "the global specialty pharmaceutical business of Tokyo-based Asahi Kasei" and says it is identifying, developing and commercializing innovative medicines for diseases with significant unmet medical needs [i1][JD]. Inferred: this is the drug sponsor side, not the service side of a CRO; the JD has the role contribute to vendor management of CROs [JD].
+- Asahi Kasei's Healthcare sector page describes the sector as providing innovative pharmaceuticals and medical devices. It lists Pharmaceuticals (Asahi Kasei Therapeutics Corp. and Asahi Kasei Therapeutics Inc.), Life Science (Asahi Kasei Life Science Corp.) and Critical Care (ZOLL Medical Corporation) as separate units [i7]. Inferred: the Group's medical devices sit outside Asahi Kasei Therapeutics. Single source, low confidence.
+- Envarsus XR (tacrolimus extended-release tablets) heads Asahi Kasei's pharmaceutical product list [i2]; it is an extended release formulation of tacrolimus designed for once-daily dosing [i3].
+- Tarpeyo (budesonide) delayed release capsules are a corticosteroid [i4][i2]. Tarpeyo is an orally available formulation of budesonide, and its full approval came on a supplemental New Drug Application [i5].
+- The FDA approved HOVILPRI (pritelivir) 100 mg tablets, developed by AiCuris Anti-infective Cures AG, now part of Asahi Kasei Therapeutics; the New Drug Application received Priority Review [i1][i6]. Pritelivir is a novel helicase-primase inhibitor [i6].
+- The same product list also names Recomodulin, "a thrombomodulin agent produced through genetic engineering"; Kevzara, "a human monoclonal antibody" (a registered trademark of Sanofi Biotechnology); Teribone, "a human parathyroid hormone preparation"; and Empaveli, "a PEGylated peptide", for which Asahi Kasei Therapeutics obtained exclusive distribution rights in Japan [i2]. Single source, low confidence.
+- Inferred: the US products on the pages read (Envarsus XR, Tarpeyo, HOVILPRI) are oral tablets or capsules, Tarpeyo and HOVILPRI taken through New Drug Applications; no source read names Envarsus XR's approval route, while the genetically engineered, antibody and peptide products appear on the same list, at least two of them under another company's trademark or distribution rights [i1][i2][i5][i6]. No source read names the FDA review center for any product.
+- No source found for any in vitro diagnostic, clinical technology or generic product sold by Asahi Kasei Therapeutics on the pages read.
 
 ## Company
 
-### Summary
-Asahi Kasei Therapeutics is the specialty pharmaceutical business of Asahi Kasei, a Tokyo-listed group with about 50,000 employees. It focuses on immunology, nephrology, transplantation and infectious diseases, and its U.S. arm in Cary, NC was Veloxis Pharmaceuticals until a September 2026 rename [c1][c2][c3][c4]. The business is mid-integration. Veloxis (bought 2020), Calliditas (announced 2024), the AiCuris acquisition completed by April 2026, and the Japanese unit are being brought under one brand and one global management structure, backed by a stated in-licensing push and a ¥300 billion FY2030 pharma sales target [c2][c5][c6][c7]. Inferred: that M&A and integration context fits the JD's integration and in-licensing duties [JD]. No source was found on how the Clinical and Medical Sciences organization is structured, or on whether this role is new or a backfill.
+### role-classify
+**Added:** 2026-12-11 by company-research
 
-### Key facts
-- Asahi Kasei Therapeutics Inc. (Cary, NC; wholly owned by Asahi Kasei Corp.) was renamed from Veloxis Pharmaceuticals in September 2026. Its stated main business is the research, development, manufacture and sale of pharmaceuticals for organ transplantation [c1].
-- Leadership listed as of April 1, 2026: Stacy G. Wheeler (President, CEO), Carl Kraus (Chief Medical Officer), Fredrik Johansson (CFO), Neil Morton (VP Global Business Development); Yoshikazu Aoki sits on the board [c1]. Aoki is Global President of Asahi Kasei Therapeutics; Wheeler is CEO for the U.S. and Europe [c2][c5].
-- Parent Asahi Kasei Corporation is listed on the Tokyo Stock Exchange Prime Market (code 3407) [c3]. It has about 50,000 employees, FY2025 consolidated net sales of ¥3,074.5 billion, and three sectors: Healthcare, Homes, Material [c4]. No source found for the pharma business's own headcount.
-- Integration (announced Sept 29-30, 2026): Asahi Kasei Therapeutics (Japan), Veloxis (U.S.), Calliditas Therapeutics (Sweden) and AiCuris (Germany) are being brought under the Asahi Kasei Therapeutics brand. The stated purpose is a single global management structure for the pharmaceutical business [c2][c5].
-- Stated rationale for the integration (Aoki): "allow us to make resource allocation decisions across the business rather than by company or geography" and "a stronger platform to pursue in-licensing opportunities" [c2].
-- Stated targets: ¥300 billion pharmaceutical net sales by FY2030, and about ¥40 billion of in-licensing investment over three years under the medium-term plan. Growth is expected from existing products, the pipeline, and further M&A and in-licensing [c2][c5].
-- Stated operating model: niche specialty areas with significant unmet need, pairing "focused clinical development" with a targeted commercial approach. The areas are immunology, nephrology, transplantation and infectious diseases [c2][c5].
-- M&A history: the Veloxis acquisition (2020) set up the U.S. commercial presence in kidney transplantation. The Calliditas acquisition (2024) expanded the business into kidney disease and added European operations and development capabilities [c2]. The Calliditas deal was announced May 28, 2024, with closing targeted for September 2024 [c7]. No source read confirms the actual closing date.
-- The AiCuris acquisition was reported complete in an April 20, 2026 release. The assets are the Prevymis royalty stream, pritelivir (NDA under FDA Priority Review, PDUFA target Q4 2026) and AIC468 (BK virus in transplant recipients). Veloxis was named to advance the portfolio, and AiCuris is to be folded into the global development and commercialization platform [c6]. No source found for pritelivir's FDA outcome.
-- Marketed products named: ENVARSUS XR and TARPEYO, plus the Prevymis royalty [c5].
-- The Japanese unit, formerly Asahi Kasei Pharma, took the Asahi Kasei Therapeutics name effective April 1, 2026 (secondary trade press) [c8].
-- Hiring organization: the JD names a Clinical and Medical Sciences (CMS) organization that spans Clinical Development, Regulatory Affairs, Clinical Operations, Data Science and Safety, plus a Clin-IT team [JD]. No public source found that describes the CMS structure. No verifiable related posting found that would show whether the function is new, expanding or a backfill.
-- Inferred: the JD duty "Future Integration or in-licensing: Lead the integration activities for clinical organization" lines up with the stated in-licensing and M&A strategy and the ongoing four-company integration [JD][c2]. That points to an integration and scaling context, not a mature steady state.
-- Asahi Kasei Therapeutics core values (company site): "Agility, Integrity, Innovation, Expertise, and Accountability." Stated purpose: "committed to positively impacting health by expanding therapeutic options" [c9].
-- Asahi Kasei Group Mission: "We, the Asahi Kasei Group, contribute to life and living for people around the world." [c10]
-- Asahi Kasei Group Vision: "Providing new value to society by enabling "living in health and comfort" and "harmony with the natural environment."" [c10]
-- Asahi Kasei Group Values: "Sincerity—Being sincere with everyone." "Challenge—Boldly taking challenges, continuously seeking change." "Creativity—Creating new value through unity and synergy." [c10]
-- Asahi Kasei Group Slogan ("Creating for Tomorrow"): "We always imagine the world of tomorrow, and envision what needs to be created." [c10]
-- No source found for named leadership principles or behavioral competencies specific to Asahi Kasei Therapeutics.
+#### Summary
+Asahi Kasei Therapeutics is the global specialty pharmaceutical business of Tokyo-based Asahi Kasei, whose stock is listed on the Tokyo Stock Exchange Prime Market; inferred: it is a business of a listed group rather than a VC- or PE-backed company [c1][c2][c3]. The 50,000-employee figure found is the parent group's (scope limit), and no source found gives the pharmaceutical business's own headcount [c4]. In September 2026 the U.S. company Veloxis Pharmaceuticals was renamed Asahi Kasei Therapeutics, and the Japan, U.S., Swedish (Calliditas) and German (Aicuris, acquisition completed April 2026) companies "will be brought together" under one brand with a unified global management structure for the pharmaceutical business [c5][c4][c6][c7]. The group aims for ¥300 billion in pharmaceutical net sales by FY2030 and plans about ¥40 billion of in-licensing over three years; inferred: the JD's duty to lead integration activities for the clinical organization in future integration or in-licensing ties to that plan and to the recent acquisitions, while whether the Clinical and Medical Sciences function is new, expanding or a backfill is unverified [c4][JD][c6].
 
-## Title
+#### Key facts
+- The U.S. company page for Asahi Kasei Therapeutics Inc. (Cary, NC) gives its main business as "Research, development, manufacture, and sale of pharmaceuticals for organ transplantation" and states that in September 2026 the company name Veloxis Pharmaceuticals was changed to Asahi Kasei Therapeutics [c5].
+- Asahi Kasei Therapeutics is "the global specialty pharmaceutical business of Tokyo-based Asahi Kasei" [c1]. The Japan entity, Asahi Kasei Therapeutics Corp. (Chiyoda-ku, Tokyo), "develops and provides novel therapies centered on the field of orthopedics" [c2].
+- An Asahi Kasei release says Asahi Kasei Therapeutics in Japan, Veloxis Pharmaceuticals in the United States, Calliditas Therapeutics in Sweden and AiCuris Anti-infective Cures in Germany "will be brought together under the Asahi Kasei Therapeutics brand", and that "This integration establishes a unified global management structure for Asahi Kasei's pharmaceutical business." [c4]
+- The same release names Yoshikazu Aoki as Global President of Asahi Kasei Therapeutics and Stacy Wheeler as Chief Executive Officer of Asahi Kasei Therapeutics in the United States and Europe, and says the integration "will allow us to make resource allocation decisions across the business rather than by company or geography" [c4].
+- The same release states the aim to "build a global specialty pharmaceutical business with net sales of ¥300 billion by FY2030" and that "Asahi Kasei plans approximately ¥40 billion of investment in in-licensing over three years" [c4].
+- On 2026-04-20 Asahi Kasei announced "the successful completion of its acquisition of Aicuris Anti-infective Cures AG (Aicuris)", to be brought "into our global development and commercialization platform", and called pharmaceuticals "a priority growth area under its medium-term management plan" [c6].
+- On 2 September 2024 Asahi Kasei decided to complete its offer for Calliditas, upon which it "will own shares and ADSs corresponding to a total of 93.30 per cent of all shares in Calliditas", and stated it "intends to promote a delisting of the shares in Calliditas from Nasdaq Stockholm" [c7].
+- Asahi Kasei's investor page lists stock code 3407 on the Tokyo Stock Exchange (Prime Market) [c3]. Inferred: Asahi Kasei Therapeutics is a business of a publicly listed group, not a VC- or PE-backed company; no source found for an ownership percentage of the U.S. entity [c3][c1].
+- Asahi Kasei as a whole has "50,000 employees worldwide" [c4]. Scope limit: that figure is the parent group, not the pharmaceutical business; no source found for Asahi Kasei Therapeutics' own headcount.
+- Carl Kraus is listed as Executive Officer and Chief Medical Officer of the U.S. entity [c5]. A 2026-10-09 release quotes him as Chief Medical Officer of Asahi Kasei Therapeutics and announces the first patient dosed in a Phase 2a trial of AIC468 for BK virus infection [c1].
+- No source found outside the JD that names the Clinical and Medical Sciences (CMS) organization or its leadership, and no related Asahi Kasei Therapeutics posting could be opened; whether this function is new, expanding or a backfill is unverified.
+- Inferred: the JD's duty "Future Integration or in-licensing: Lead the integration activities for clinical organization" [JD] ties to the group's planned in-licensing investment and its unified global management structure [c4], following the Aicuris acquisition [c6].
 
-### Summary
-This research found no public posting with the exact title "Director Clinical Strategy and Coordination", so it may be a title specific to the company (scope limit; inferred). The director-level comparators read directly are a clinical vendor-management director, a line clinical-operations director, and a sibling Veloxis Director, Medical Communications. Comparable director postings ask for about 10+ years of experience, against the 5-10+ in the JD. The JD's $200-225K base falls inside the directly read director-level comparators ($190-260K) and well below a sibling Asahi Kasei Group (Veloxis) Senior Director, Clinical Development band of $300-350K.
+### preparation-interview: company-values
+**Added:** 2026-12-11 by company-research
 
-### Key facts
-- Scope limit: searches for the exact title "Director, Clinical Strategy and Coordination" at Asahi Kasei returned no posting other than the JD. Whether the title is used elsewhere in the sector is unverified.
-- Distinct vendor-focused variant: "Director, Clinical Business Operations & Strategic Vendor Management" covers clinical sourcing and outsourcing strategy, vendor selection and governance, CRO relationship management, trial budget forecasting with Finance, and contract oversight. It requires 10+ years of experience. No pay is listed [t1].
-- Line clinical-operations comparator: Neurocrine Biosciences' "Director, Clinical Operations" lists a base of $190,500-$260,000. It requires 12+ years with a BS/BA or 10+ years with a Master's/MBA and mentions managing multiple direct reports (posting closed) [t2].
-- Sibling posting (title, level, pay only): Veloxis Pharmaceuticals, "an Asahi-Kasei Group Company based in Cary, NC", lists "Senior Director, Clinical Development" with a base range of $300-350K and 7-10 years of clinical research and development experience [t3].
-- Sibling posting (title, level, pay only): Veloxis (Asahi Kasei Group) lists "Director, Medical Communications" with a base range of $190-230K and 10+ years of progressive Medical Affairs experience [t4].
-- The JD states a base range of $200-225K [JD]. This sits inside both the Veloxis Director, Medical Communications band ($190-230K) [t4] and the Neurocrine Director, Clinical Operations band ($190,500-$260,000) [t2]. It sits well below the Veloxis Senior Director, Clinical Development band ($300-350K) [t3].
-- The JD asks for 5-10+ years of experience [JD]. The director-level comparators read directly ask for 10+ years [t1][t2][t4].
+#### Summary
+Asahi Kasei Therapeutics' own philosophy page gives its mission (to positively impact health by expanding therapeutic options that improve the lives of patients around the world, wording the JD also uses) and five core values: Agility, Integrity, Innovation, Expertise and Accountability, listed without descriptions (single source, low confidence) [c8][JD]. The September 30, 2026 brand-integration release says the company is guided by a shared mission, vision and set of values but does not list them, so whether they are these five is unverified [c4]. At Group level, Asahi Kasei publishes Human Resources Principles with basic expectations of employees and expectations of leaders, and calls what it expects of employees the "A-Spirit" [c9]. No source found for an explicit values-based or competency-based interview signal in the company's own materials.
 
+#### Key facts
+- The Asahi Kasei Therapeutics philosophy page lists its core values as Agility, Integrity, Innovation, Expertise and Accountability, under "Our Culture and Core Values", with no description for each value. Low confidence: single source [c8].
+- The same page states the mission as "to positively impact health by expanding therapeutic options that improve the lives of patients around the world" [c8], wording the JD also uses [JD]. It says: "We are steadfast in our commitment to fostering an innovative, collaborative and forward-thinking culture." [c8]
+- The September 30, 2026 brand-integration release quotes Global President Yoshikazu Aoki: "Guided by a shared mission, vision, and set of values, we will work as a global team" [c4]. The release does not list the values; whether they are the five on the philosophy page is unverified.
+- Asahi Kasei Group Human Resources Principles (March 2006). Basic expectations: "Enterprise and growth through challenge and change"; "Integrity and responsibility in action"; "Respect for diversity". Expectations of leaders: "Building the team, heightening performance and achievement"; "Going beyond conventional boundaries, in thought and action"; "Contributing to mutual development and growth" [c9].
+- The Group calls what it expects of employees the "A-Spirit": "ambitious motivation, a healthy sense of urgency, quick decisions, and a spirit of advancement" [c9].
+- The legacy Veloxis about page, which carries the banner "Veloxis Pharmaceuticals is now part of Asahi Kasei Therapeutics", lists four values: Motivation, Engagement, Excellence and Innovation [c10]. Inferred: these are the pre-integration US company's values; no source says whether they still apply.
+- No source found for an explicit values-based or competency-based interview signal in the company's own materials.
 
+## Position
 
-## Interview prep
+### role-classify
+**Added:** 2026-12-11 by position-research
 
-No interview prep research yet.
+#### Summary
+No source read describes this exact title, so the comparators here were chosen by the work the job description describes, not by the title's words [JD]. Comparable director postings lead outsourcing strategy, vendor governance and business operations, or sit above a people-managing associate director in clinical systems (single source each, low confidence; inferred) [j1][JD][j2]. No source found for who such a director typically reports to at a drug sponsor; the one director-level reporting line read is a Senior Director reporting to a VP Operations (scope limit, single source, low confidence) [j3]. Inferred: the company's sibling Director and Senior Director postings overlap in the years of experience asked, and a trade article reports bulges at the VP and director levels in pharma, while no source found gives a leveling framework for this title (inferred, single source, low confidence; scope limit: the two sibling postings are in different functions) [j4][j5][JD][j6].
+
+#### Key facts
+- No source read describes the exact title "Director Clinical Strategy and Coordination". The comparators below were chosen by the work the job description describes: outsourcing and vendor management, clinical IT systems, and oversight of cross-program progress [JD].
+- A "Director, Clinical Business Operations & Strategic Vendor Management" posting (no posting date shown; posting read 2026-12-11) is "to lead outsourcing strategy, vendor governance, and business operations across Phase 2 and Phase 3" and asks for "10+ years of experience in biotech, pharmaceutical, or clinical research environments"; it states no reporting line [j1]. The job description, by comparison, "Contributes to Outsourcing strategy and vendor management" and asks for 5–10+ years [JD]. Single source, low confidence.
+- An "Associate Director, Clinical Systems" posting (no posting date shown; posting read 2026-12-11) is "Reporting to the Director, Clinical Systems" and is "a manager of direct staff/contractors" [j2]. Inferred: in that comparator a Director, Clinical Systems sits above a people-managing associate director. Single source, low confidence.
+- A "Senior Director of Clinical Operations" posting at a company describing itself as "Anti-CRO for life science pioneers" (posting read 2026-12-11; the page says the job is no longer available) reports to the VP Operations and takes "personal ownership of the clinical delivery of one of our five in-licensed assets" [j3]. Scope limit: a Senior Director delivery role, not a sponsor-side strategy and coordination director. Single source, low confidence.
+- No source found for who a director of clinical strategy, coordination or development operations at a drug sponsor typically reports to in the market.
+- No source found for common variants of this title and what tells them apart.
+- Sibling posting (inferred: a Veloxis posting from before the September 2026 rename to Asahi Kasei Therapeutics that the research file's Company entry records): "Senior Director, Clinical Development" at Veloxis Pharmaceuticals, Inc., Cary, NC, "Posted on Jun 30, 2026" (posting read 2026-12-11), asks for "At least 7-10 years of demonstrated clinical research and clinical development experience" and "may have line management accountability for Clinical Development staff" [j4].
+- Sibling posting: "Director Biostatistician at Asahi Kasei Therapeutics", published 2026-11-11 through Needo Recruitment Sthlm AB (posting read 2026-12-11; application deadline passed), asks for "Significant experience (7+ years)" and to "Provide mentorship and guidance to study statisticians and junior team members" [j5].
+- Inferred: in the company's sibling postings read, the Director asks 7+ years and the Senior Director 7-10 years, while this job description asks 5–10+ years; the bands overlap, so years alone do not separate Director from Senior Director at this company [j5][j4][JD]. Low confidence. Scope limit: the two postings are in different functions (biostatistics, clinical development).
+- A Pharmaceutical Executive article on career paths and title inflation in the pharmaceutical industry says companies find themselves with "organizational bulges at the VP and director levels" and that "if each individual demanding a VP title is given that for lower-level roles, then the vicious cycle of an expanding VP level will never cease" [j6]. Single source, low confidence.
+- No source found for a sector leveling framework that places this title, or that measures how director titles drift between large pharma and specialty pharma companies.
 
 ## Sources
 
-- [i1] https://pharmavoice.com/news/specialty-pharma-2/613631
-- [i2] https://www.bcg.com/press/8january2026-biopharmas-innovation-engine-powers-ahead-business-model-faces-strain
-- [i3] https://www.zs.com/insights/pharma-industry-outlook
-- [i4] https://acrpnet.org/2025/09/16/fda-publishes-ich-e6r3-what-it-means-for-u-s-clinical-trials
-- [i5] https://www.ema.europa.eu/mt/scientific-guidelines/ich-e6-good-clinical-practice
-- [i6] https://www.clinicalleader.com/doc/can-your-team-coordinate-the-cro-model-you-ve-chosen-0001
-- [c1] https://www.asahi-kasei.com/company/business/therapeutics-inc
-- [c2] https://www.asahi-kasei.com/news/2026/e260930
+- [i1] https://www.asahi-kasei.com/news/2026/e261013
+- [i2] https://www.asahi-kasei.com/services-products/pharmaceuticals
+- [i3] https://www.news-medical.net/news/20150711/Envarsus-XR-receives-FDA-approval-for-treatment-of-kidney-transplant-recipients.aspx
+- [i4] https://www.fda.gov/drugs/fda-approves-first-drug-decrease-urine-protein-iga-nephropathy-rare-kidney-disease
+- [i5] https://www.biospace.com/calliditas-therapeutics-nabs-full-fda-approval-for-igan-therapy-tarpeyo
+- [i6] https://www.biospace.com/press-releases/aicuris-receives-fda-priority-review-for-pritelivir-nda-and-presents-new-phase-3-data-at-escmid-2026
+- [i7] https://www.asahi-kasei.com/services_products/health_care/
+- [c1] https://www.asahi-kasei.com/news/2026/e261009-2
+- [c2] https://www.asahi-kasei.com/company/subsidiaries/pharma/
 - [c3] https://www.asahi-kasei.com/ir/stock_information/basic_information/
-- [c4] https://www.asahi-kasei.com/company/about
-- [c5] https://finance.yahoo.com/healthcare/articles/asahi-kasei-integrate-global-pharmaceutical-123000598.html
+- [c4] https://www.asahi-kasei.com/news/2026/e260930
+- [c5] https://www.asahi-kasei.com/company/business/therapeutics-inc
 - [c6] https://www.asahi-kasei.com/news/2026/e260420-2
-- [c7] https://www.businesswire.com/news/home/20240528122594/en/Asahi-Kasei-to-Acquire-Calliditas-Therapeutics-AB-to-Accelerate-Growth-as-a-Global-Healthcare-Company
-- [c8] https://pj.jiho.jp/article/254893
-- [c9] https://www.aktx.com/
-- [c10] https://www.asahi-kasei.com/company/vision
-- [t1] https://careers-page.com/enigma-search/job/8X9W639R
-- [t2] https://biopharma-careers.com/jobs/director-clinical-operations-neurocrine-biosciences-inc-350371
-- [t3] https://jobs.luxcapital.com/companies/crystal-is/jobs/84554050-senior-director-clinical-development
-- [t4] https://jobs.luxcapital.com/companies/crystal-is/jobs/89784020-director-medical-communications
+- [c7] https://news.cision.com/asahi-kasei-corporation/r/asahi-kasei-completes-the-recommended-public-cash-offer-and-becomes-the-owner-of-93-30-per-cent-of-a,c4031986
+- [c8] https://www.asahi-kasei.co.jp/pharma/en/aboutus/philosophy/
+- [c9] https://www.asahi-kasei.com/sustainability/social/human_resources/
+- [c10] https://www.veloxis.com/about/
+- [j1] https://careers-page.com/enigma-search/job/8X9W639R
+- [j2] https://gilead.yello.co/jobs/GdJS5Tu-EYz69LL2_FEq7Q?locale=en
+- [j3] https://www.welcometothejungle.com/fr/companies/lindus-health-1/jobs/senior-director-of-clinical-operations_us_27ze2zzi
+- [j4] https://jobs.luxcapital.com/companies/crystal-is/jobs/84554050-senior-director-clinical-development
+- [j5] https://ledigajobb.se/jobb/cdad73/director-biostatistician-at-asahi-kasei-therapeutics
+- [j6] https://www.pharmexec.com/view/career-paths-and-title-inflation-pharmaceutical-industry

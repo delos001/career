@@ -12,7 +12,7 @@
 - **`design/deferrals.md`:** only items whose need is undecided, with a named trigger, and whose premise still exists. Decided-but-unbuilt work is an issue.
 - **`design/open_questions.md`:** questions blocking current work.
 - **Session resume** (memory `project_session_resume.md`): the next action only. Point at issues and files; never restate status.
-- **Session start:** read the resume, `open_questions.md` and `deferrals.md`, then check the next action against the filesystem. **Close:** each new item in its file; the resume updated with a self-contained next action.
+- **Session start:** read the resume, `open_questions.md` and `deferrals.md`, then every GitHub issue the next action names (body and all comments), then check the next action against the filesystem. Do not start work an issue's open steps come before. **Close:** each new item in its file; the resume updated with a self-contained next action.
 - **Outside the repo:** the job tracker sheet `JobSearch_Tracker_v1.0` (Drive folder `jobsearch`; rates on its Summary tab) and the job monitor at `C:\Users\delos\code\job_monitor`. The self-assessment (`personal/self-assessment/`, `/self-assessment`) is a separate project, not part of the career system.
 
 ## Building

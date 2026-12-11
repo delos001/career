@@ -77,7 +77,8 @@ For each drafted subject:
 
 | Finding | Fix |
 |---|---|
-| A draft check fails on structure or citations | Rerun that subject from Phase 1 with the failed check's detail added after the printed prompt |
+| A draft check says to add a qualifier to a Summary claim | Add that qualifier to that claim in the draft directly, then re-run from Step 2a |
+| Any other draft check fails | Rerun that subject from Phase 1 with the failed check's detail added after the printed prompt |
 | QC says "rerun": the draft is wrong as a whole | Rerun that subject from Phase 1 |
 | QC says "passage edit", and the fix only deletes the claim, deletes the unsupported part, or adds the qualifier the finding names | Edit that passage in the draft directly, showing the before/after first, then re-run from Step 2a |
 | QC says "passage edit", and the fix needs new wording or a new fact | Rerun that subject from Phase 1 with every finding on it so far added after the printed prompt. Never write new wording yourself: you have not read the source. |

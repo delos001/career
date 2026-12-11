@@ -21,3 +21,23 @@ _(pending)_
 ## Axis Gaps
 
 _(pending)_
+
+## Research QC
+
+- 2026-12-11 company for role-classify round 1: check 1: 5, check 2: 0, check 3: 0
+- 2026-12-11 industry for role-classify round 1: check 1: 1, check 2: 0, check 3: 0
+- 2026-12-11 position for role-classify round 1: check 1: 4, check 2: 1, check 3: 0
+- 2026-12-11 industry for role-classify round 2: check 1: 1, check 2: 0, check 3: 0
+- 2026-12-11 industry for role-classify round 3: check 1: 1, check 2: 0, check 3: 0
+- 2026-12-11 position for role-classify round 2: check 1: 2, check 2: 0, check 3: 0
+- 2026-12-11 position for role-classify round 3: check 1: 3, check 2: 0, check 3: 0
+- 2026-12-11 company for role-classify round 2: check 1: 2, check 2: 0, check 3: 0
+- 2026-12-11 company for role-classify round 3: check 1: 2, check 2: 0, check 3: 1
+- 2026-12-11 position for preparation-screen: pay round 1: check 1: 2, check 2: 0, check 3: 1
+- 2026-12-11 position for preparation-screen: pay round 2: check 1: 2, check 2: 0, check 3: 0
+- 2026-12-11 position for preparation-screen: pay round 3: check 1: 0, check 2: 0, check 3: 0
+- 2026-12-11 industry for role-classify round 1: check 1: 1, check 2: 0, check 3: 0
+- 2026-12-11 position for role-classify round 1: check 1: 0, check 2: 0, check 3: 0
+- 2026-12-11 industry for role-classify round 2: check 1: 0, check 2: 0, check 3: 0
+- 2026-12-11 company for role-classify round 1: check 1: 1, check 2: 0, check 3: 0
+- 2026-12-11 company for role-classify round 2: check 1: 0, check 2: 0, check 3: 0

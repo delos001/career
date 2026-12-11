@@ -454,7 +454,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### scripts/research_file.py
 
-- **Purpose**: Writes and reads `research.md`, organized by subject (Industry, Company, Position) with one dated, labelled entry per research run. `add` adds a checked draft (an entry for the same skill, topic and label is replaced in place), renumbers each subject's sources by first citation (a listed page keeps its number; uncited sources are dropped) and marks facts listed under Replaces. `status` prints each subject's state for a skill and the approval date; `complete` writes the approval date; `layout` renumbers after a hand edit; `convert` rewrites a 2026-11-17-layout file. `subject_summaries` reads either layout for later steps. Derives every run's scratch file names (`draft_paths`). Replaced `role_research_assemble.py` and `research_ledger.py` 2026-12-10.
+- **Purpose**: Writes and reads `research.md`, organized by subject (Industry, Company, Position) with one dated, labelled entry per research run. `add` adds a checked draft (an entry for the same skill, topic and label is replaced in place), renumbers each subject's sources by first citation (a listed page keeps its number; uncited sources are dropped) and marks facts listed under Replaces. `status` prints each subject's state for a skill and the approval date; `complete` writes the approval date; `layout` renumbers after a hand edit; `convert` rewrites a 2026-11-17-layout file. `subject_summaries` reads either layout for later steps. Derives every run's scratch file names (`draft_paths`). `without_entry` gives `dispatch_prompt.py` a copy of the file without a rerun's own entry, so the rerun's agent and QC do not read the text it replaces. Replaced `role_research_assemble.py` and `research_ledger.py` 2026-12-10.
 - **Status**: Built 2026-12-10.
 - **Inputs**: Args (`add --folder --subject --skill [--topic] [--label] --date`, `status --folder --skill`, `complete --folder --date`, `layout --folder`, `convert --folder`); `templates/research_file.md`; the session log for APP-NNN, company and role.
 - **Outputs**: `research.md`; the session log's `Research Completed Date` (pending after a role-classify add or a layout). Path or status lines to stdout; errors to stderr with exit 1.
@@ -463,7 +463,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### scripts/research_draft_qc.py
 
-- **Purpose**: Deterministic checks on one research draft before `qc-research` (D1 to D4): parts present, citations (subject letter, resolve, all cited, citation order, every fact cites, no URL in text), replaced facts present in the research file as written, no em dash. `log` records each qc-research round's findings per check in the session log's `## Research QC` section (moved from `role_research_assemble.py qc-log`).
+- **Purpose**: Deterministic checks on one research draft before `qc-research` (D1 to D5; D5: each Summary claim names the Key facts it restates and keeps their qualifiers): parts present, citations (subject letter, resolve, all cited, every fact cites, no URL in text; order is left to `research_file.py add`, which renumbers), replaced facts present in the research file as written, no em dash. `log` records each qc-research round's findings per check in the session log's `## Research QC` section (moved from `role_research_assemble.py qc-log`).
 - **Status**: Built 2026-12-10.
 - **Inputs**: Args (`check|log --folder --subject --skill [--topic] [--label]`; `log` also `--round --checks --date`); the draft; `research.md`; `.claude/agents/qc-research.md` for the check count.
 - **Outputs**: Per-check `PASS`/`FAIL` lines and a `RESULT` line; exit 0 when all pass, 1 otherwise. `log` prints the line it wrote.
@@ -472,7 +472,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### scripts/research_evidence.py
 
-- **Purpose**: Confirms a research draft's saved quotes word for word on the pages they cite (case, curly quotes, dashes and whitespace ignored), so `qc-research` opens a page only where a quote is missing, did not match, or its page could not be downloaded (GitHub #103). Ties quotes to sources by URL and to facts by their text, so a fact edited by hand is checked against its page. Checks one draft since 2026-12-10.
+- **Purpose**: Confirms a research draft's saved quotes word for word on the pages they cite (case, curly quotes, dashes and whitespace ignored), so `qc-research` opens a page only where a quote is missing, did not match, or its page could not be downloaded (GitHub #103). Ties quotes to sources by URL and to facts by their text, so a fact edited by hand (cuts or a qualifier only) keeps the quotes of its original wording, labelled as edited. Checks one draft since 2026-12-10.
 - **Status**: Built 2026-12-09; not yet run on agent-written evidence.
 - **Inputs**: Args (`check --folder --subject --skill [--topic] [--label]`). Filesystem: the draft, its `_evidence.md`, jd.md; the cited pages, downloaded with `requests` (HTML via `bs4`, PDF via `pypdf`) and cached in `<scratch>/pages/`.
 - **Outputs**: The draft's `_evidence_report.md` (per Key fact and source: confirmed, not on the page, page not downloaded, or no quote saved) and its counts plus each failed download to stdout; exit 0 unless the draft is missing.

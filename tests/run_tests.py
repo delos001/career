@@ -3631,7 +3631,7 @@ def _research_draft(subject, skill, text, topic=None, label=None):
     return path
 
 
-def _draft(facts, sources, summary='S.', replaces=None):
+def _draft(facts, sources, summary='S (facts 1).', replaces=None):
     """Return a research draft in the format rules/research/shared.md gives."""
     text = f'### Summary\n{summary}\n\n### Key facts\n{facts}\n\n'
     if replaces:
@@ -3648,8 +3648,8 @@ def _add(subject, skill='role-classify', *extra):
 def test_research_draft_check_catches_citation_problems():
     """Built 2026-12-10 (GitHub #105): research drafts are checked before they
     join research.md, so a script checks each draft's citations: every marker
-    carries the subject's letter and resolves, every source is cited and listed
-    in citation order, every fact cites something, no URL sits in the text, a
+    carries the subject's letter and resolves, every source is cited, every
+    fact cites something, no URL sits in the text, a
     replaced fact is in the research file as written, and no em dash.
     """
     import research_draft_qc as rdq
@@ -3659,12 +3659,14 @@ def test_research_draft_check_catches_citation_problems():
 
     good = result('- Fact [c1][c2]\n- Other [c2]\n- From the posting [JD]', '- [c1] https://a.com\n- [c2] https://b.com')
     assert all(ok for ok, _ in good.values()), good
+    # Source order is not checked: research_file.py add renumbers by first citation.
+    out_of_order = result('- Fact [c2]\n- Other [c1]', '- [c1] https://a.com\n- [c2] https://b.com')
+    assert out_of_order['D2'][0], f'an out-of-order draft failed, though add renumbers it: {out_of_order["D2"]}'
     cases = {
         'no Sources line': ('- Fact [c3]', '- [c1] https://a.com'),
         'never cited': ('- Fact [c1]', '- [c1] https://a.com\n- [c2] https://b.com'),
         "another subject's letter": ('- Fact [c1][j1]', '- [c1] https://a.com'),
         'URL in the Summary or Key facts': ('- Fact [c1] https://a.com', '- [c1] https://a.com'),
-        'first-citation order': ('- Fact [c2]\n- Other [c1]', '- [c1] https://a.com\n- [c2] https://b.com'),
         'citing nothing': ('- Fact [c1]\n- Bare claim', '- [c1] https://a.com'),
     }
     for expect, (facts, sources) in cases.items():
@@ -3673,6 +3675,74 @@ def test_research_draft_check_catches_citation_problems():
     ok, detail = result('- F [c1]', '- [c1] https://a.com', replaces='- An old fact [c1]')['D3']
     assert not ok, f'a replaced fact missing from the research file passed: {detail}'
     assert not result('- F — x [c1]', '- [c1] https://a.com')['D4'][0], 'an em dash passed'
+
+
+def test_research_summary_claims_are_held_to_their_facts():
+    """Found 2026-12-11 (Veeva and APP-003 test): in every subject, Summary
+    sentences said more than the Key facts they restate, most often dropping a
+    hedge, and QC caught them only in later rounds. Each claim now ends with the
+    facts it restates, '(facts 2, 5)'; a script fails a claim that names no
+    fact or drops a qualifier its facts carry, and add turns the numbers into
+    the facts' markers so research.md reads as before.
+    """
+    import research_draft_qc as rdq
+    import research_file as rf
+    quals = rf.qualifiers(_config.load()[0])
+    assert 'low confidence' in quals and 'inferred' in quals, quals
+    facts = '- A law firm says X (one source; low confidence) [c1]\n- Y [c2][JD]'
+    sources = '- [c1] https://a.com\n- [c2] https://b.com'
+
+    def d5(summary):
+        return {i: (ok, d) for i, ok, d in rdq.check_draft(_draft(facts, sources, summary=summary),
+                                                           'Company', None, quals)}['D5']
+    assert d5('A law firm says X (single source; low confidence) (facts 1). Y (facts 2).')[0]
+    ok, detail = d5('X holds (facts 1). Y (facts 2).')
+    assert not ok and '"low confidence"' in detail and '"single source"' in detail, detail
+    ok, detail = d5('Y (facts 2). An inference no fact makes.')
+    assert not ok and 'names no Key fact' in detail, detail
+    ok, detail = d5('Y (facts 3).')
+    assert not ok and 'does not exist' in detail, detail
+    converted = rf.summary_with_markers('X, one source, low confidence (facts 1). Y [c2] (facts 2).',
+                                        rf.bullets(facts))
+    assert converted == 'X, one source, low confidence [c1]. Y [c2] [JD].', converted
+
+
+def test_research_rerun_does_not_read_its_own_entry():
+    """Found 2026-12-11 (APP-003 test): a rerun replaces its own entry, but its
+    agent read that entry and, told to skip facts the file already holds, would
+    write a draft missing them; add then dropped them. A rerun's agent and its
+    QC now get a copy of research.md without the run's own entry; other
+    entries stay so facts from other skills are not repeated.
+    """
+    research_path = os.path.join(FIXTURE_APP, 'research.md')
+    if os.path.exists(research_path):
+        os.remove(research_path)
+    _research_draft('company', 'role-classify', _draft('- Own old fact [c1]', '- [c1] https://own.com'))
+    code, out = _add('company')
+    assert code == 0, out
+    _research_draft('company', 'preparation-screen', _draft('- Other skill fact [c1]', '- [c1] https://other.com'),
+                    topic='company-values')
+    code, out = _add('company', 'preparation-screen', '--topic', 'company-values')
+    assert code == 0, out
+
+    def research_line(agent, *extra):
+        code, out = run('dispatch_prompt.py', agent, '--folder', FIXTURE_APP, *extra)
+        assert code == 0, f'{agent}: {out}'
+        return next(ln.split(': ', 1)[1] for ln in out.split('\n') if ln.startswith('Research: '))
+
+    copy = research_line('company-research', '--skill', 'role-classify')
+    assert copy != research_path, 'a rerun was given the research file holding its own entry'
+    text = _util.read(copy)
+    assert 'Own old fact' not in text and 'Other skill fact' in text, text
+    _research_draft('company', 'role-classify', _draft('- New fact [c1]', '- [c1] https://own.com'))
+    # qc-research needs the draft, its rules and an evidence report to exist.
+    _root, cfg = _config.load()
+    import research_file as rf
+    _util.write(rf.draft_paths(FIXTURE_APP, cfg, 'company', 'role-classify')['report'], '# Evidence check\n')
+    assert research_line('qc-research', '--subject', 'company', '--skill', 'role-classify') == copy
+    # A run with no entry yet reads the file itself.
+    assert research_line('company-research', '--skill', 'preparation-interview', '--topic', 'company-phrase') \
+        == research_path
 
 
 def test_research_add_builds_the_file_by_subject():
@@ -3906,6 +3976,27 @@ def test_research_evidence_confirms_quotes_on_the_cited_page():
     assert '[c3] not on the page: a reworded claim' in report, report
     assert summary[0] == '2 confirmed, 1 not on the page, 1 page not downloaded, 1 no quote saved', summary
     assert any('could not download https://t.com' in s for s in summary), summary
+
+    # Found 2026-12-11 (Veeva test): a hand edit that only cut words lost the
+    # fact's quotes, so QC had to re-open a page the script could not download.
+    # The edited fact now takes the quotes saved for its original wording.
+    _research_draft('company', 'role-classify',
+                    _draft('- The widgets are sold here [c1]\n- Unrelated new claim [c1]', '- [c1] https://c.com'))
+    _util.write(paths['evidence'],
+                '- Fact: In 2024 the widgets are sold here [c1]\n'
+                '  - [c1] https://c.com (read 2026-12-09): widgets ... are sold\n')
+    report3, _ = rev.build_report(FIXTURE_APP, cfg, paths, fetcher=lambda url: pages[url])
+    assert ('The widgets are sold here [c1]\n  - edited by hand; quotes saved for its original wording: '
+            'In 2024 the widgets are sold here [c1]\n  - [c1] confirmed: widgets') in report3, report3
+    assert 'Unrelated new claim [c1]\n  - [c1] no quote saved' in report3, report3
+    _research_draft('company', 'role-classify',
+                    _draft('- F [c1]\n- From the posting [JD]\n- Edited by hand [c1]\n- T [c2]\n- I [c3]',
+                           '- [c1] https://c.com\n- [c2] https://t.com\n- [c3] https://i.com'))
+    _util.write(paths['evidence'],
+                '- Fact: F [c7]\n  - [c7] https://c.com (read 2026-12-09): the company’s WIDGETS ... are sold\n'
+                f'- Fact: From the posting [JD]\n  - [JD]: {jd_quote}\n'
+                '- Fact: T [c2]\n  - [c2] https://t.com (read 2026-12-09): anything\n'
+                '- Fact: I [c3]\n  - [c3] https://i.com (read 2026-12-09): a reworded claim\n')
 
     def offline(url):
         raise AssertionError(f'{url} was downloaded again')
