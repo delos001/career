@@ -62,3 +62,27 @@ Fixed for this run by hand, and `SKILL.md` Phase 4 now requires the Appendix pri
 Candidate check, not yet designed:
 
 - A cross-artifact check that reads the round's Appendix block and the matching `interview_notes.md` round section, then asserts the checklist contains exactly the prioritized questions in the Appendix's order, with non-priority questions below them. Needs a decision on ownership first: `prep_interview_qc.py` does not currently read `interview_notes.md`, and `interview-notes` is the sole writer of that file, so the check may belong to that skill instead.
+
+## role-classify APP-003 (fixture, Asahi Kasei Therapeutics) industry research: 2026-12-11
+
+Added provisional after 3 QC rounds. One unresolved finding:
+
+- The first Summary sentence of the Industry entry says Asahi Kasei Therapeutics "brings" the pharmaceutical businesses in Japan, the United States, Sweden and Germany under one brand. Its fact says they "will be brought together", a planned step. Fix: keep the future tense ("Asahi Kasei plans to bring ... under the Asahi Kasei Therapeutics brand").
+
+## role-classify APP-003 (fixture, Asahi Kasei Therapeutics) position research: 2026-12-11
+
+Added provisional after 3 QC rounds. Four unresolved findings in the Position entry:
+
+- The title-variants fact uses stronger verbs than its pages. Program management directors "support the Program Leader with planning, execution, and delivery of multiple projects", not "run cross-functional asset programs". Clinical business operations directors "develop and execute clinical sourcing and outsourcing strategies ... lead vendor selection processes", not "own outsourcing and vendor strategy".
+- Summary sentence 2 says two comparators name a reporting line. Only the Jazz posting does; the Kailera holder supports a program leader, which is not a reporting line.
+- Summary sentence 4 says the Veloxis posting titles "its clinical development department leader" Senior Director. The page says "a leader of the Clinical Development department".
+- The Veloxis posting is called an Asahi Kasei Group sibling posting. The Company entry records that Veloxis was renamed Asahi Kasei Therapeutics in September 2026, so the June 30, 2026 posting is the hiring company's own, made under its former name.
+
+## role-classify APP-002 (fixture, Veeva Systems) position research: 2026-12-11
+
+Added provisional after 3 QC rounds. Four unresolved findings in the Position entry:
+
+- Summary sentence 3 drops the hedges of its facts on overlay quota ("typically", "often", "some ... should") and leaves out Unifyr's "without carrying direct quota for those accounts".
+- Fact 11's closing comparison with Unifyr cites only WorldatWork, is not marked inferred, and overstates Unifyr.
+- Fact 4 and Summary sentence 1 call the Europe posting a segment variant. Its quotes name a region, not a segment, and the Company entry reads the postings as split by segment in North America and by region for Europe.
+- Facts 1 and 2 repeat location details the Company entry already holds from the same postings.

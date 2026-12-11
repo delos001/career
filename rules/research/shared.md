@@ -19,7 +19,8 @@ The dispatching skill's prompt gives you: the company name, the role title, toda
 - Send searches that do not depend on each other together, several in one turn, and open the pages you will read together; one tool call per turn costs a full re-read of everything so far.
 - When you open a page, ask for the sentences that bear on what you need, quoted word for word.
 - Stop once your section's needs are met. Do not chase what the section does not ask for.
-- Plan your searches before the first one. Use at most 6 searches and read at most 10 pages (a page that will not open does not count); a need still unmet then is "no source found".
+- Plan your searches before the first one. Your limits, by subject: company 7 searches and 8 pages read; industry 6 and 11; position 6 and 13. A page that will not open does not count as read. A need still unmet at a limit is "no source found".
+- Keep a count. After each batch of results comes back, note in your thinking how many searches and pages read you have used and how many are left, and plan the next batch from what is left.
 
 ## Citing
 
@@ -32,12 +33,12 @@ The dispatching skill's prompt gives you: the company name, the role title, toda
 
 - Do not fabricate: state nothing your sources do not support, and mark any inference as inferred. If a fact cannot be verified, say so.
 - If you find nothing usable, write "No source found for <topic>" as the Key fact and the Summary; do not pad.
-- Write the Key facts first, then the Summary from them, then place the Summary above the facts in the file. The Summary adds nothing: each claim restates Key facts and ends with their numbers, counting the Key facts from 1: `(facts 2, 5)`. A claim keeps every qualifier its facts carry, and says no more than they do: same scope, same certainty (a hope stays a hope; one of two drivers stays one of two). A script checks the qualifiers and fails a claim that names no fact.
+- Write the Key facts first, then the Summary from them, then place the Summary above the facts in the file. The Summary adds nothing: each claim restates Key facts and ends with their numbers, counting the Key facts from 1: `(facts 2, 5)`. That bracket holds only the numbers; a qualifier goes before it in a bracket of its own: `(single source) (facts 2, 5)`. A claim keeps every qualifier its facts carry, and says no more than they do: same scope, same certainty (a hope stays a hope; one of two drivers stays one of two). A script checks the qualifiers and fails a claim that names no fact.
 - Qualifiers: low confidence, single source, inferred, unverified, secondary source, sources conflict, scope limit.
 - Dates stay as precise as the facts: postings "over the same period" are not "posted at the same time". A fact from a job posting carries the date you read it ("posting read <date>"), since postings expire.
 - Absence is not a fact. Write "no source found for X", never "X does not exist".
 - Do not restate the job description's own content (reporting line, scope, duties); later steps read it directly. Use `[JD]` only to tie a web finding to the role. Keep the job description's verbs: "develop a roadmap" is not "owns the roadmap".
-- No em dashes.
+- No em dashes, even where a page uses one: in the draft, write a page's em dash as a colon. The evidence file's quotes keep the page's exact words.
 
 ## Conflicting facts
 

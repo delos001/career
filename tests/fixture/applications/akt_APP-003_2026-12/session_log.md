@@ -38,3 +38,12 @@ _(pending)_
 - 2026-12-11 position for role-classify round 1: check 1: 0, check 2: 1, check 3: 0
 - 2026-12-11 position for role-classify round 2: check 1: 3, check 2: 0, check 3: 0
 - 2026-12-11 position for role-classify round 3: check 1: 1, check 2: 1, check 3: 0
+- 2026-12-11 company for role-classify round 1: check 1: 1, check 2: 0, check 3: 0
+- 2026-12-11 industry for role-classify round 1: check 1: 1, check 2: 0, check 3: 0
+- 2026-12-11 company for role-classify round 2: check 1: 1, check 2: 0, check 3: 0
+- 2026-12-11 position for role-classify round 1: check 1: 1, check 2: 0, check 3: 0
+- 2026-12-11 position for role-classify round 2: check 1: 0, check 2: 1, check 3: 0
+- 2026-12-11 industry for role-classify round 2: check 1: 1, check 2: 1, check 3: 0
+- 2026-12-11 industry for role-classify round 3: check 1: 1, check 2: 0, check 3: 0
+- 2026-12-11 company for role-classify round 3: check 1: 1, check 2: 0, check 3: 0
+- 2026-12-11 position for role-classify round 3: check 1: 1, check 2: 0, check 3: 1
