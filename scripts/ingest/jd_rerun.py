@@ -9,8 +9,8 @@ time (which lines were not the posting, which lines are headings) can be
 reused instead of done again, at the user's choice, one choice each.
 
   save       Copy jd.md to the scratch saved copy, before ingest rebuilds it,
-             and move role-extract's scratch files for the old jd.md into
-             scratch/before_rerun/, so role-extract starts over instead of
+             and move jd-extract's scratch files for the old jd.md into
+             scratch/before_rerun/, so jd-extract starts over instead of
              resuming on units the rebuilt jd.md no longer gives. A guard
              refuses it while a rerun is under way (the saved copy exists and
              the session log's JD cleaned date is pending), so a half-cleaned
@@ -18,7 +18,7 @@ reused instead of done again, at the user's choice, one choice each.
              stopped rerun without calling save. Records the earlier JD
              cleaned date and the moved files in the scratch state file.
   restore    Cancel a rerun: put the saved copy back as jd.md, move
-             role-extract's files back, and set the JD cleaned date as it was.
+             jd-extract's files back, and set the JD cleaned date as it was.
   deletions  Delete from the rebuilt jd.md each jd_raw.txt line the saved copy
              left out. Run right after ingest, before any layout fix. Prints
              each line the saved copy kept with part of it cut, now back in
@@ -88,8 +88,8 @@ def _words(text):
 # save
 # ---------------------------------------------------------------------------
 
-# Config filenames keys of role-extract's scratch files, each built from one
-# jd.md. role-extract resumes at its apply step when the marks file exists, so
+# Config filenames keys of jd-extract's scratch files, each built from one
+# jd.md. jd-extract resumes at its apply step when the marks file exists, so
 # after a rebuild these must not be found where it looks. They are moved to
 # the before-rerun folder, not deleted, so restore can bring them back.
 _EXTRACT_FILES = ('jd_sentences_file', 'jd_marks_file', 'jd_split_file', 'jd_split_review_file')
@@ -110,7 +110,7 @@ def _scratch_paths(folder, cfg):
 
 
 def save(folder, cfg):
-    """Copy jd.md to the saved copy, record the cleaned date, move role-extract's old files aside.
+    """Copy jd.md to the saved copy, record the cleaned date, move jd-extract's old files aside.
 
     Returns (saved path, moved names). Raises while a rerun is under way.
     """
@@ -145,12 +145,12 @@ def save(folder, cfg):
 # ---------------------------------------------------------------------------
 # restore
 # Undoes a rerun the user cancels: the saved copy goes back over jd.md,
-# role-extract's files move back, and the session log's JD cleaned date reads
+# jd-extract's files move back, and the session log's JD cleaned date reads
 # as it did before the rerun.
 # ---------------------------------------------------------------------------
 
 def restore(folder, cfg):
-    """Put back jd.md, role-extract's files and the cleaned date from before the rerun; return the jd.md path."""
+    """Put back jd.md, jd-extract's files and the cleaned date from before the rerun; return the jd.md path."""
     jd, _, saved, log = _paths(folder, cfg)
     scratch, aside, state = _scratch_paths(folder, cfg)
     if not (os.path.isfile(saved) and os.path.isfile(state) and jd_headings._rebuilding(folder, cfg)):
@@ -347,7 +347,7 @@ def main():
             saved, moved = save(folder, cfg)
             print(f'Saved the cleaned job description to {saved}')
             if moved:
-                print(f'Moved role-extract\'s files for the old job description to '
+                print(f'Moved jd-extract\'s files for the old job description to '
                       f'{_scratch_paths(folder, cfg)[1]}: {", ".join(moved)}')
             return 0
         if args.command == 'restore':

@@ -1,9 +1,9 @@
 ---
-name: role-extract
+name: jd-extract
 description: Pulls the job's requirements out of the job description. Run after jd-clean.
 ---
 
-# role-extract - extract the requirements and rank the needs
+# jd-extract - extract the requirements and rank the needs
 
 ## Operating rules
 
@@ -21,7 +21,7 @@ Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-N
 
 ## Phase 0 - Show the intro
 
-- Run `python scripts/display/introduce.py role-extract` and show the output.
+- Run `python scripts/display/introduce.py jd-extract` and show the output.
 
 ## Phase 1 - Split the job description into sentences (units)
 

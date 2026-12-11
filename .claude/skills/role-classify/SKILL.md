@@ -1,6 +1,6 @@
 ---
 name: role-classify
-description: Researches the industry, company and position, then classifies the job by orientation, industry, specialty, level and work-state. Run after role-extract.
+description: Researches the industry, company and position, then classifies the job by orientation, industry, specialty, level and work-state. Run after jd-extract.
 ---
 
 # role-classify - research and classify the job
@@ -83,6 +83,6 @@ For each drafted subject:
 | QC says "passage edit", and the fix only deletes the claim, deletes the unsupported part, or adds the qualifier the finding names | Edit that passage in the draft directly, showing the before/after first, then re-run from Step 2a |
 | QC says "passage edit", and the fix needs new wording or a new fact | Rerun that subject from Phase 1 with every finding on it so far added after the printed prompt. Never write new wording yourself: you have not read the source. |
 | Classification wrong, or an axis gap got past Phase 4 | Phase 4 |
-| Requirements or ranked needs wrong | Stop; the user reruns `/role-extract`, then this skill from Phase 4 |
+| Requirements or ranked needs wrong | Stop; the user reruns `/jd-extract`, then this skill from Phase 4 |
 | Research wrong after approval | Rerun that subject from Phase 1, then Phases 2 to 4 |
-| Title or company wrong | Stop and tell the user. The correction cannot be made here: role-extract's files carry the old labels too. |
+| Title or company wrong | Stop and tell the user. The correction cannot be made here: jd-extract's files carry the old labels too. |

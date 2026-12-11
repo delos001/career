@@ -1,6 +1,6 @@
 ---
 name: jd-marker
-description: For role-extract, labels each sentence of the job description as keep, employment condition, requirement for all employees, or boilerplate.
+description: For jd-extract, labels each sentence of the job description as keep, employment condition, requirement for all employees, or boilerplate.
 tools: Read, Write
 ---
 

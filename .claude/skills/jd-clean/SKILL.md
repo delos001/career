@@ -16,7 +16,7 @@ Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-N
 
 1. **There is no folder** (the lookup fails): the APP-NNN is probably wrong. Tell the user and ask for it again.
 2. **Any of `jd.md`, `jd_raw.txt` or the session log is missing:** role-intake has not finished. Tell the user to run `/role-intake` and give it this APP-NNN, and stop.
-3. **`JD Cleaned Date` in the session log has a date, or the line is missing (an older application):** the job description was cleaned before. Ask whether to rebuild it from the original text; if `<app_folder>/jd_needs.md` or `<app_folder>/scratch/jd_sentences.md` exists, say in the same question that role-extract and every later step will then have to run again. If so, go to Phase 0 and then Phase 1, else stop.
+3. **`JD Cleaned Date` in the session log has a date, or the line is missing (an older application):** the job description was cleaned before. Ask whether to rebuild it from the original text; if `<app_folder>/jd_needs.md` or `<app_folder>/scratch/jd_sentences.md` exists, say in the same question that jd-extract and every later step will then have to run again. If so, go to Phase 0 and then Phase 1, else stop.
 4. **Otherwise** (the date is pending), pick up where the run stopped:
    - `<app_folder>/scratch/jd_normalize_report.md` starts `# jd_normalize after-headings` and does not list lines `Not yet in form`: go to Phase 8.
    - That report starts `# jd_normalize after-headings`, or it exists and `jd.md` has a line marked `## `: go to Phase 7. If `jd.md` has no line marked `## `, first ask the user to confirm the posting has no headings, with the `jd.md` link; if it has, go to Phase 6 instead.
@@ -114,7 +114,7 @@ Steps:
 
 - Give the user the `jd.md` path as a link, and tell them they can look but don't need to. Do not show the text. Ask: "Is there anything else to address or discuss before moving on? If not, say approved."
 - On a correction, fix it per *Fixes*, re-run Phase 8, and return here.
-- On approval, run `python scripts/role_intake_assemble.py cleaned --folder <app_folder> --date <today>`. Then tell the user to run `/role-extract`.
+- On approval, run `python scripts/role_intake_assemble.py cleaned --folder <app_folder> --date <today>`. Then tell the user to run `/jd-extract`.
 
 ## Fixes
 

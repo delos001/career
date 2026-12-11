@@ -1,6 +1,6 @@
 ---
 name: jd-splitter
-description: For role-extract, rewrites each kept sentence of the job description as one-fact statements, using only the sentence's own words.
+description: For jd-extract, rewrites each kept sentence of the job description as one-fact statements, using only the sentence's own words.
 tools: Read, Write
 ---
 

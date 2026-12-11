@@ -39,7 +39,7 @@ import _util
 
 SHARED_KEY = 'ALL'      # sections every step reads
 STEPS = {
-    'SENTENCES': 'the unit definition (jd_sentences.py, role-extract Phase 1)',
+    'SENTENCES': 'the unit definition (jd_sentences.py, jd-extract Phase 1)',
     'SLOTS': 'the slot definitions (no step reads them yet)',
 }
 

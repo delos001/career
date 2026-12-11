@@ -121,7 +121,7 @@ Failure handling is uniform: on any quality-check failure, load failure, or ambi
 ```mermaid
 flowchart LR
     A[role-intake] --> A0[jd-clean]
-    A0 --> A3[role-extract]
+    A0 --> A3[jd-extract]
     A3 --> A2[role-classify]
     A2 --> B[retrieval]
     B --> C[gap-analysis]
@@ -141,7 +141,7 @@ flowchart LR
 |---|---|---|---|---|
 | 1 | Role intake | `role-intake` | Job description, recruiter messages | application folder, `jd_raw.txt`, `jd.md`, `session_log.md` |
 | 2 | JD cleaning | `jd-clean` | `jd.md`, `jd_raw.txt` | cleaned `jd.md`, `JD Cleaned Date` in `session_log.md` |
-| 3 | Role extract | `role-extract` | `jd.md` | `scratch/jd_sentences.md` (numbered units; conditions and boilerplate set aside). Requirement extraction is being redesigned; nothing writes `jd_needs.md` yet |
+| 3 | Role extract | `jd-extract` | `jd.md` | `scratch/jd_sentences.md` (numbered units; conditions and boilerplate set aside). Requirement extraction is being redesigned; nothing writes `jd_needs.md` yet |
 | 4 | Role classify | `role-classify` | `jd.md`, web research (industry, company, position), `jd_needs.md`, axis registries | `research.md`, axis classification |
 | 5 | Retrieval | `retrieval` | `jd_needs.md`, `jd.md`, profile slices | `retrieval.md` |
 | 6 | Gap analysis | `gap-analysis` | `retrieval.md`, `jd_needs.md`, `research.md` | `gap_analysis.md`, staged items |
@@ -193,7 +193,7 @@ Every skill that produces a durable artifact is gated by a script and, where jud
 
 | Skill | Deterministic gate | Judgment gate |
 |---|---|---|
-| `role-extract` | `jd_marks.py apply` (refuses a malformed mark) | none yet |
+| `jd-extract` | `jd_marks.py apply` (refuses a malformed mark) | none yet |
 | `role-classify` | `research_draft_qc.py` and `research_evidence.py` per research draft; `role_classify_qc.py` | `qc-research` per draft; `qc-role-classify` |
 | `retrieval` | `retrieval_qc.py` | none needed; all checks were mechanical |
 | `gap-analysis` | `gap_qc.py` | `qc-gap-analysis` |
@@ -234,7 +234,7 @@ career/
 ├── .claude/
 │   ├── skills/                          # one folder per skill; SKILL.md is the authoritative spec
 │   │   ├── role-intake/                 # pipeline: JD ingest, application folder, session log
-│   │   ├── role-extract/                # pipeline: JD numbered units and marks
+│   │   ├── jd-extract/                # pipeline: JD numbered units and marks
 │   │   ├── role-classify/               # pipeline: industry, company and position research, five-axis classification
 │   │   ├── retrieval/                   # pipeline: score profile against requirements
 │   │   ├── gap-analysis/                # pipeline: coverage gaps, gap themes, pursue decision
@@ -258,7 +258,7 @@ career/
 │   │   ├── industry-research.md
 │   │   ├── position-research.md
 │   │   ├── qc-research.md               # checks each research draft
-│   │   ├── jd-marker.md                 # marks conditions and boilerplate (role-extract)
+│   │   ├── jd-marker.md                 # marks conditions and boilerplate (jd-extract)
 │   │   ├── axis-classifier.md           # five-axis classification (role-classify)
 │   │   ├── retrieval-scorer.md
 │   │   ├── gap-detector.md
@@ -432,7 +432,7 @@ Optional, Windows only, for measuring the CV's length:
 1. Clone the repo.
 2. Create `personal/profile/` and author four documents against the structure authorities in `templates/`: `inventory.md` (the evidence corpus, and the one that matters), `narratives.md`, `positioning.md`, `user-info.md`. `templates/inventory.md` defines the section roster and field schema that `profile_update_qc.py` enforces, so it is worth following exactly.
 3. Populate the axis registries under `rules/` for your sector, or run the `*-builder` skills to author the value files you need. The shipped values cover life sciences.
-4. Run `/role-intake`, then `/jd-clean`, then `/role-extract`, then `/role-classify`, and follow the gates.
+4. Run `/role-intake`, then `/jd-clean`, then `/jd-extract`, then `/role-classify`, and follow the gates.
 
 Verify a setup by pointing the test suite at the fixture corpus first; if `python tests\run_tests.py` is green, the machinery is wired correctly independent of the profile.
 
@@ -440,7 +440,7 @@ Verify a setup by pointing the test suite at the fixture corpus first; if `pytho
 
 ## Status
 
-**Built and in use:** role-intake, jd-clean, role-extract, role-classify, retrieval, gap-analysis, cv-targeted, cv-render, preparation-screen, preparation-interview, interview-notes, followup, close-application, profile-update, self-assessment, five axis builders.
+**Built and in use:** role-intake, jd-clean, jd-extract, role-classify, retrieval, gap-analysis, cv-targeted, cv-render, preparation-screen, preparation-interview, interview-notes, followup, close-application, profile-update, self-assessment, five axis builders.
 
 **In progress:** LangGraph orchestration to remove the LLM from the control path.
 

@@ -30,7 +30,7 @@ by hand. One subcommand per write point:
   set       Phases 2 and 5 - write the JD source, or the messages' sources
             ('none' when there are none), once the file is saved.
   cleaned   End of jd-clean - write the JD cleaned date once the user
-            approves moving on; role-extract waits for it. Removes a
+            approves moving on; jd-extract waits for it. Removes a
             rerun's saved copy, which marks a rerun as under way.
   relabel   Phase 4 and corrections - write the confirmed company and title
             in place, keeping the APP-NNN, and rename the folder for the slug
@@ -240,7 +240,7 @@ def _save_jd(args, app_folder, cfg):
         stale = os.path.join(scratch, cfg['filenames'][key])
         if os.path.isfile(stale):
             os.remove(stale)
-    # A rebuilt jd.md is not a cleaned one: role-extract waits until jd-clean
+    # A rebuilt jd.md is not a cleaned one: jd-extract waits until jd-clean
     # dates it again. On a first run the session log already reads pending.
     log_path = os.path.join(app_folder, cfg['filenames']['session_log_file'])
     if os.path.isfile(log_path):
@@ -359,7 +359,7 @@ def cmd_set(args, repo_root, cfg):
 
 # ---------------------------------------------------------------------------
 # Subcommand: cleaned  (end of jd-clean)
-# Writes the JD cleaned date once the user approves moving on. role-extract
+# Writes the JD cleaned date once the user approves moving on. jd-extract
 # refuses to start while it is pending: the session log exists from
 # role-intake Phase 1, before jd.md is cleaned, so its presence alone does not
 # mean jd.md is ready. Rebuilding jd.md (ingest) sets it back to pending.
@@ -445,7 +445,7 @@ def cmd_relabel(args, repo_root, cfg):
         raise FileNotFoundError(f'application folder not found: {folder}')
 
     # Only role-intake's files, and a research file from before research
-    # moved after role-extract (2026-12-10), may be present.
+    # moved after jd-extract (2026-12-10), may be present.
     own = {fn['jd_file'], fn['jd_raw_file'], fn['comms_file'], fn['session_log_file'], fn['research_file'],
            fn['scratch_subdir']}
     later = sorted(set(os.listdir(folder)) - own)

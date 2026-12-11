@@ -13,7 +13,7 @@ or composed by hand. Two subcommands:
 
 finalize moved here from assemble.py when role-classify was split out of
 role-intake. The requirements and needs commands moved to
-role_extract_assemble.py (removed 2026-12-01) when role-extract was split out (2026-11-16). Every
+role_extract_assemble.py (removed 2026-12-01) when jd-extract was split out (2026-11-16). Every
 write is section-scoped, so sections other skills own are left in place.
 
 Author    : Jason Delosh

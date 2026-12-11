@@ -2,7 +2,7 @@
 """
 jd_split_check.py - check the jd-splitter's statements against the JD units
 
-role-extract runs this after the jd-splitter agent writes
+jd-extract runs this after the jd-splitter agent writes
 scratch/jd_split.md. The file holds one '## <Unit ID>' block per kept unit:
 an optional 'Label:' line, statements with no head, then 'Head:' lines each
 followed by the statements that start with it. A statement line is

@@ -4,7 +4,7 @@ Rules for each step that works on a job description after role-intake saves it. 
 
 Keys:
 
-- `SENTENCES`: what a unit is. `scripts/jd_sentences.py` copies it into the header of `jd_sentences.md` (role-extract Phase 1).
+- `SENTENCES`: what a unit is. `scripts/jd_sentences.py` copies it into the header of `jd_sentences.md` (jd-extract Phase 1).
 - `SLOTS`: the slot definitions. No step reads them yet.
 
 ## SENTENCES

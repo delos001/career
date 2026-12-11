@@ -3,7 +3,7 @@
 jd_marks.py - mark JD units as employment conditions, organizational
 competencies or boilerplate
 
-role-extract Phases 2 and 3. The jd-marker agent judges each unit of
+jd-extract Phases 2 and 3. The jd-marker agent judges each unit of
 scratch/jd_sentences.md as keep, condition, organizational or boilerplate;
 this script gives
 it the answer file and moves the marked units into the appendix of

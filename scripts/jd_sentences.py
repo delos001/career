@@ -5,7 +5,7 @@ jd_sentences.py - break jd.md into numbered units
 Reads an application's jd.md and writes <app-folder>/scratch/jd_sentences.md:
 the JD as numbered units under their section and subsection headings, so
 every later step works from the same fixed breakdown instead of each agent
-deciding where one requirement ends and the next begins. Used by role-extract
+deciding where one requirement ends and the next begins. Used by jd-extract
 Phase 1; the jd-marker agent reads it in Phase 2.
 
 A unit is one sentence, or one part of a sentence split at a semicolon

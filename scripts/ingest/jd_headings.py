@@ -12,7 +12,7 @@ names the headings (deciding what is a heading is a judgment the user confirms;
 the script does not guess), and the script puts each one on its own line,
 marked '## ' for a section heading or '### ' for a subheading (--subheading).
 jd_sentences.py takes only marked lines as headings, at the marked level, so
-the mark carries the user's confirmation forward to role-extract. It never adds, removes
+the mark carries the user's confirmation forward to jd-extract. It never adds, removes
 or changes a word: before writing, it checks that the text with the marks and
 all whitespace removed is identical to the input, and refuses to write if it
 is not.
@@ -33,7 +33,7 @@ heading of its own, such as pay, would otherwise fall under the heading above
 it), as its own line '## [added] <heading>' before the given line. It is the
 one change that adds words, so the tag keeps it visibly not from the posting
 and the word check skips it. It shifts every later line number, so it is
-refused once role-extract has written its sentence file, or research.md exists
+refused once jd-extract has written its sentence file, or research.md exists
 (the skills from there on cite jd.md lines), unless a jd-clean rerun is
 rebuilding jd.md (the session log's JD cleaned date is pending).
 
@@ -334,7 +334,7 @@ def main():
     if marked_and_unmarked:
         parser.error(f'named to mark and to unmark: {", ".join(sorted(marked_and_unmarked))}')
     # jd.md opens with the '**Role:** / **Company:**' header ingest writes; the
-    # same body-start rule role-extract uses keeps it out of the search.
+    # same body-start rule jd-extract uses keeps it out of the search.
     start = jd_sentences._body_start(lines)
     # Unmarking runs first. Deleting an added heading shifts later lines, so
     # it is refused alongside --add, whose numbers name the file as it stands.
@@ -348,8 +348,8 @@ def main():
                         'numbers; run them separately')
     # An added or deleted line shifts every later line number, and the skills
     # after jd-clean cite jd.md lines, so either is refused once the first of
-    # them has written a file: role-extract's sentence file since research
-    # moved after role-extract (2026-12-10), or research.md in an application
+    # them has written a file: jd-extract's sentence file since research
+    # moved after jd-extract (2026-12-10), or research.md in an application
     # researched before then. A jd.md being rebuilt by a jd-clean rerun is
     # exempt: the rebuild sets the session log's JD cleaned date back to
     # pending, and every later step must run again anyway.

@@ -288,16 +288,16 @@ def ranked_rows(app_folder, cfg):
     """Return the rows later skills read: every row except Not ranked, by number.
 
     Raises when the application has no jd_needs.md or it holds no rows, so a
-    skill run before role-extract halts instead of working from nothing.
+    skill run before jd-extract halts instead of working from nothing.
     """
     path = needs_path(app_folder, cfg)
     if not os.path.isfile(path):
-        raise FileNotFoundError(f'{path} not found; run /role-extract first')
+        raise FileNotFoundError(f'{path} not found; run /jd-extract first')
     parsed = read_needs(_util.read(path))
     skip = {row['num'] for row in parsed['Not ranked']}
     rows = sorted((r for r in all_rows(parsed) if r['num'] not in skip), key=lambda r: r['num'])
     if not rows:
-        raise ValueError(f'{path} holds no requirements; run /role-extract first')
+        raise ValueError(f'{path} holds no requirements; run /jd-extract first')
     return rows
 
 

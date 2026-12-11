@@ -39,8 +39,8 @@ jd-clean: |
 
   If this is a re-run of an application, the working copy is rebuilt from the original text, and you choose whether to reuse your earlier deletions and headings or make them again.
 
-role-extract: |
-  # role-extract - extract the requirements and rank the needs
+jd-extract: |
+  # jd-extract - extract the requirements and rank the needs
 
   Runs after jd-clean, from the application folder, so a fresh session
   works.
@@ -61,7 +61,7 @@ role-extract: |
 role-classify: |
   # role-classify - research and classify the job
 
-  Runs after role-extract, from the application folder, so a fresh session
+  Runs after jd-extract, from the application folder, so a fresh session
   works.
 
   Steps:
@@ -76,13 +76,13 @@ role-classify: |
 
   Next: retrieval finds the profile content that fits the job.
 
-  Have ready: the APP-NNN of a role that has finished role-extract.
+  Have ready: the APP-NNN of a role that has finished jd-extract.
 
 retrieval: |
   # retrieval - surface the relevant profile content for a role
 
   Runs after role-classify. Reads the JD and research artifacts role-intake,
-  role-extract and role-classify produced, then scores every relevant piece of your profile (inventory
+  jd-extract and role-classify produced, then scores every relevant piece of your profile (inventory
   entries, narratives, Signature Themes) against the role's critical
   requirements. Produces one artifact: a retrieval manifest that downstream
   skills (gap analysis, CV creation, interview prep, career brief) read as
@@ -90,7 +90,7 @@ retrieval: |
 
   Steps:
     1. Locate the application folder (new application or resume by APP-NNN).
-    2. Read the role-intake, role-extract and role-classify outputs - session_log.md (axis classification),
+    2. Read the role-intake, jd-extract and role-classify outputs - session_log.md (axis classification),
        jd_needs.md (the requirements), and jd.md.
     3. Build per-corpus payloads from inventory, narratives, and positioning.
     4. Score each corpus against the critical requirements list (inventory
@@ -105,7 +105,7 @@ retrieval: |
   own tier cutoffs (gap analysis: strong/moderate/weak; CV creation:
   primary/supporting/drop), so retrieval does NOT pre-classify entries.
 
-  Have ready: completed role-intake, role-extract and role-classify runs for
+  Have ready: completed role-intake, jd-extract and role-classify runs for
   the role.
 
 gap-analysis: |
