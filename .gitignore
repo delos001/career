@@ -219,3 +219,7 @@ rules/scratch/
 # here, writes to the copy, and removes it; this catches the leftover from a run
 # that crashed. The corpus itself (tests/fixture/) IS committed.
 tests/.run/
+
+# Skill working files in fixture applications (saved pages, drafts, evidence).
+# No test reads them.
+tests/fixture/applications/*/scratch/
