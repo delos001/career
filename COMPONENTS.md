@@ -162,7 +162,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
   - Files: `jd.md`, `comms.md` (optional), `research.md`, `jd_needs.md` (its job section), `session_log.md`.
   - User input: APP-NNN; research approval; classification approval.
 - **Outputs**: `research.md` (role-classify's entry under each subject); the session log's `Research Completed Date`, `## Research QC` lines, `## Axis Classification`, `## Axis Gaps`, and the Role Level and Industry metadata. Hands off to retrieval.
-- **Triggers**: User invocation `/role-classify` after role-extract.
+- **Triggers**: User invocation `/role-classify` after jd-clean. Research runs then; classifying the job waits for role-extract's `jd_needs.md`.
 - **Update Triggers**: When the five-axis rule files or their registries change; when its agents, scripts or `rules/research/` sections change.
 
 #### retrieval

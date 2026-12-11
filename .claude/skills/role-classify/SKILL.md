@@ -16,7 +16,6 @@ description: Researches the industry, company and position, then classifies the 
 Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-NNN>`; use it as `<app_folder>`. Then check the folder against the cases below, in order, and follow the first one that is true:
 
 - **There is no folder or no session log:** role-intake has not finished for this APP-NNN. Tell the user role intake must be completed first and stop.
-- **There is no `jd_needs.md`, or it has no `## Needs` section:** tell the user role extraction must be completed first and stop.
 - **Otherwise:** run `python scripts/research_file.py status --folder <app_folder> --skill role-classify` and follow what it prints:
   - **`old-layout`:** tell the user the research file is in an older layout and will be rewritten into the current one without changing its content, then run `python scripts/research_file.py convert --folder <app_folder>` and run the status again. If convert refuses, stop and tell the user the research file needs converting by hand.
   - **Any subject `missing`:** go to Phase 0, then run Phase 1 for the missing subjects only.
@@ -53,6 +52,7 @@ For each drafted subject:
 
 ## Phase 4 - Classify the job against the five axes
 
+- If there is no `jd_needs.md`, or it has no `## Needs` section, tell the user role extraction must be completed before the job can be classified, and stop. The approved research stays; a later run resumes here.
 - Run `python scripts/dispatch_prompt.py axis-classifier --folder <app_folder>` and dispatch `axis-classifier` with the prompt between `=== PROMPT ===` and `=== END ===` exactly as printed. It classifies all five axes from scratch and is the authority on each.
 - Every axis needs a confirmed value whose rule file exists, or a `Registry-only` value. If the classifier flags an axis gap, stop, explain each gap, and resolve it before going on:
   - **Value confirmed, file `File deferred`:** run the matching builder skill (`orientation-builder`, `industry-builder`, `specialty-builder`, `level-builder` or `work-state-builder`), then rerun this phase.
