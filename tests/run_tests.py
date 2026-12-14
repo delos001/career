@@ -2132,10 +2132,10 @@ def test_role_intake_checks_its_own_handoff():
     # 2026-12-04 in jd-clean. Within the phase, the user confirms before the
     # write ('--write' also appears earlier, in the dry run's 'without --write').
     clean_phases, clean_phase = phases_of('jd-clean')
-    headings = clean_phase('jd_headings.py', '--write', 'Reply with corrections or "confirmed"')
+    headings = clean_phase('jd_headings.py', '--write', 'Are these right? (confirmed / your corrections)')
     assert headings is not None, 'jd-clean has no heading confirmation phase'
     text = clean_phases[headings]
-    assert text.index('Reply with corrections') < text.rindex('`--write`'), \
+    assert text.index('Are these right?') < text.rindex('`--write`'), \
         'jd-clean writes the JD headings before the user confirms them'
     intro = _util.read(os.path.join(SCRIPTS_DIR, 'display', 'introductions.yaml'))
     intro = intro.split('\njd-clean: |', 1)[1].split('\njd-extract: |', 1)[0]
@@ -3166,6 +3166,64 @@ def test_jd_normalize_flags_missing_stops_and_broken_headings():
     assert reps == ['appears 2 times, with the 2 line(s) after it; one copy is enough'], reps
 
 
+def _check_question_blocks(out, count):
+    """Check the question blocks a jd-clean script printed: 'count' blocks, each
+    after a blank line, opening with what is wrong, no line over 24 words (text
+    is cut to the change), no item ids or file line tags, ending in one question
+    with its answers in brackets (jd-clean-question-form-2026-12)."""
+    blocks = [b for b in out.strip().split('\n\n')[1:] if b.strip()]
+    assert len(blocks) == count, f'expected {count} question blocks:\n{out}'
+    for b in blocks:
+        rows = b.split('\n')
+        assert re.match(r'^(\[\d+ of \d+\] )?\S', rows[0]), b
+        assert re.search(r'\? \([^()]+\)$', rows[-1]), f'no closing question with answers:\n{b}'
+        assert all(len(r.split()) <= 24 for r in rows), f'a line is not cut to the change:\n{b}'
+        assert not re.search(r'\bR-\d{3}\b|\bL\d+\b', b), f'an item id or line tag reached the user:\n{b}'
+
+
+def test_jd_clean_questions_are_short_and_in_one_form():
+    """Shipped 2026-12-14 (jd-clean-question-form-2026-12): jd-clean's questions
+    showed whole lines, ids and long explanations. Each script now prints every
+    question in one form: what is wrong, the text cut to the words around the
+    change, one question with its answers.
+    """
+    sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
+    import jd_ask
+    line = 'Serve as lead CDM stakeholder and partner with BSO to ensure technology aligns with CDM roadmap,'
+    assert jd_ask.excerpt(line, line[:-1]) == ('...ensure technology aligns with CDM roadmap,',
+                                               '...ensure technology aligns with CDM roadmap'), \
+        jd_ask.excerpt(line, line[:-1])
+
+    long = ('Our talent network lets you hear about new roles, events and news from the company, '
+            'and you can leave it at any time by writing to the recruiting team.')
+    code, out = run('app_folder.py', '--company', 'Halloway Labs', '--slug', 'halloway')
+    assert code == 0, out
+    folder = out.splitlines()[0]
+    code, out = run('role_intake_assemble.py', 'ingest', '--folder', folder, '--jd-text-file',
+                    write_block('r.txt', f'Lead the data team.\n{long}\nApply now\nManage vendor budgets.\n'),
+                    *JD_IDENT)
+    assert code == 0, out
+    jd_md = os.path.join(folder, 'jd.md')
+    lines = _util.read(jd_md).split('\n')
+    n = lines.index(long) + 1
+    _util.write(os.path.join(folder, 'scratch', 'jd_leftover.md'),
+                f'L{n} | a sign-up note the job site adds\nL{n + 1} | a button\n')
+    code, out = run(os.path.join('ingest', 'jd_leftover.py'), 'show', '--folder', folder)
+    assert code == 0, out
+    _check_question_blocks(out, 2)
+
+    # The deletion check: one question per line that may be needed, then one listing the rest.
+    header = _util.read(jd_md).partition('---\n\n')[0] + '---\n\n'
+    _util.write(jd_md, header + 'Lead the data team.\n')
+    script = os.path.join('ingest', 'jd_removed.py')
+    code, out = run(script, '--folder', folder)
+    raw_n = {text: int(num) for num, text in re.findall(r'L(\d+): (.+)', out)}
+    code, out = run(script, '--folder', folder, '--ask', f'L{raw_n["Manage vendor budgets."]}')
+    assert code == 0 and 'Answer key: 1 = L' in out, out
+    _check_question_blocks(out, 2)
+    assert 'Should any go back? (their numbers / none)' in out, out
+
+
 def test_jd_review_applies_only_approved_fixes_and_never_reviews_twice():
     """Shipped 2026-12-04 (jd-form-review-2026-12): the reviewer agent's verdicts
     are checked before use (a 'delete L<n>' of a line that is no copy is refused),
@@ -3240,8 +3298,9 @@ def test_jd_review_applies_only_approved_fixes_and_never_reviews_twice():
         f'{ids["missing full stops/teaches"][0]} | dismiss | a name',
         f'{ask} | delete L{copies[1]}']) + '\n')
     code, out = run(review, 'show', '--folder', folder)
-    assert code == 0 and 'Proposed fixes (2)' in out and 'Dismissed as false alarms: 1' in out, out
-    assert 'option A:' in out and '(deleted)' in out, out
+    assert code == 0 and 'Proposed fixes (2)' in out and 'dismissed as false alarms: 1' in out, out
+    assert '  A: delete line' in out and 'Which one? (A / leave it / your own edit)' in out, out
+    _check_question_blocks(out, 3)
     code, out = run(review, 'apply', '--folder', folder, '--approve', join_id, '--choose', f'{rep_id}:A')
     assert code != 0 and stop_id in out, f'a proposed fix with no answer was let through:\n{out}'
     code, out = run(review, 'apply', '--folder', folder, '--approve', join_id, '--reject', stop_id)
@@ -3359,7 +3418,7 @@ def test_a_resumed_leftover_check_shows_only_lines_not_yet_deleted():
     assert code == 0, out
     # The run stops here; on resume, show lists only 'Apply now', now one line up.
     code, out = run(leftover, 'show', '--folder', folder)
-    assert code == 0 and '1 line(s)' in out and f'L{n + 1}: Apply now' in out, out
+    assert code == 0 and '1 line(s)' in out and f'Line {n + 1}: A button.' in out and '"Apply now"' in out, out
     code, out = run(leftover, 'delete', '--folder', folder, '--lines', f'L{n + 1}')
     assert code == 0, out
     assert _util.read(os.path.join(folder, 'jd.md')).partition('---\n\n')[2] == 'Lead the data team.\n'

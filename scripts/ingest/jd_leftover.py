@@ -11,7 +11,8 @@ thinks was added by the job site, one per line: 'L<n> | <plain reason>', or
 for each line; --delete removes the chosen lines (jd-leftover-review-2026-12).
 
   show    check the agent's list (each line number names a non-blank line of
-          the JD body, none twice) and print each line with its reason,
+          the JD body, none twice) and print each line with its reason as a
+          question block ready to show the user (ingest/jd_ask.py),
           leaving out any line the user chose to put back earlier
           (ingest/jd_removed.py --restore). Saves each shown line's number,
           text and reason to scratch. Exit 1, listing what is wrong, when the
@@ -31,7 +32,7 @@ Created   : 2026-12-04
 Project   : career
 Usage     : python scripts/ingest/jd_leftover.py show --folder <app_folder>
             python scripts/ingest/jd_leftover.py delete --folder <app_folder> --lines L3 L7
-Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py (body start)
+Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py (body start), scripts/ingest/jd_ask.py
 """
 
 import argparse
@@ -40,8 +41,10 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _config  # noqa: E402
 import _util  # noqa: E402
+import jd_ask  # noqa: E402
 import jd_sentences  # noqa: E402
 
 # Regex: one line of the agent's list, 'L<n> | <reason>'.
@@ -146,8 +149,13 @@ def show(lines, list_text, shown_path, restored_path):
         print('Nothing found.')
         return 0
     print(f'{len(rows)} line(s) that may not be part of the job ad:')
-    for n, reason in rows:
-        print(f'  L{n}: {lines[n - 1].strip()}\n      ({reason})')
+    for k, (n, reason) in enumerate(rows, 1):
+        reason = reason.strip()
+        reason = reason[:1].upper() + reason[1:] + ('' if reason[-1:] in '.?!' else '.')
+        print()
+        print(jd_ask.block(k, len(rows), f'{jd_ask.line_ref([n])}: {reason}',
+                           [('line', f'"{jd_ask.clip(lines[n - 1].strip())}"')],
+                           'Delete it? (yes / no)'))
     return 0
 
 

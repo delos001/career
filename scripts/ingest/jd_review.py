@@ -16,8 +16,9 @@ dismissals are never shown, only recorded (jd-form-review-2026-12).
   show   check the agent's verdicts (one per item, a known verdict, every fix
          and option an edit this script can apply to jd.md as it stands) and
          print the proposed fixes, then the questions with their options, as
-         before/after lines. Exit 1, listing what is wrong, when the verdicts
-         cannot be used.
+         question blocks ready to show the user (ingest/jd_ask.py), after an
+         answer key naming each block's item. Exit 1, listing what is wrong,
+         when the verdicts cannot be used.
   apply  apply the approved fixes and chosen options together, record every
          item as answered, log each fix and the user's answer to the
          cross-application review log, and list the items left for the user's
@@ -37,7 +38,7 @@ Project   : career
 Usage     : python scripts/ingest/jd_review.py items --folder <app_folder>
             python scripts/ingest/jd_review.py show  --folder <app_folder>
             python scripts/ingest/jd_review.py apply --folder <app_folder> [--approve R-001 ...] [--choose R-004:A ...] [--reject R-002 ...] [--own R-003 ...]
-Depends   : scripts/_config.py, scripts/_util.py, scripts/ingest/jd_normalize.py
+Depends   : scripts/_config.py, scripts/_util.py, scripts/ingest/jd_normalize.py, scripts/ingest/jd_ask.py
 """
 
 import argparse
@@ -51,6 +52,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _config  # noqa: E402
 import _util  # noqa: E402
+import jd_ask  # noqa: E402
 import jd_normalize  # noqa: E402
 
 VERDICTS = ('fix', 'dismiss', 'ask')
@@ -441,15 +443,36 @@ def _load_verdicts(p):
     return its, verdicts, problems
 
 
-def _before_after(lines, edit, indent):
-    """The lines an edit touches as they are now and as they would be, one per output line."""
+# ---------------------------------------------------------------------------
+# Show
+# Each fix and question is printed as a question block in jd_ask.py's form,
+# trimmed to the words around the change, ready for the skill to show one per
+# message. An answer key above the blocks maps each block to its item id for
+# apply; the user never sees the ids.
+# ---------------------------------------------------------------------------
+
+def _now_then(lines, edit):
+    """(line numbers, now, then) for one edit, cut to the words it changes."""
     kind, g = _parse_edit(edit)
     nums = _edit_lines(kind, g)
+    if kind == 'delete-line':
+        more = len([n for n in nums if lines[n - 1].strip()]) - 1
+        now = f'"{jd_ask.clip(lines[nums[0] - 1])}"' + (f' and {more} more line(s)' if more > 0 else '')
+        return nums, now, '(deleted)'
     after = _apply_edit(lines, kind, g)
-    out = [f'{indent}now:'] + [f'{indent}  L{n}: {lines[n - 1]}' for n in nums if 1 <= n <= len(lines)]
-    out.append(f'{indent}after:')
-    out.append(f'{indent}  (deleted)' if kind == 'delete-line' else f'{indent}  L{nums[0]}: {after[nums[0] - 1]}')
-    return out
+    if kind == 'join':
+        # The line break is shown as ' / ' so the join reads as one change.
+        before = f'{lines[nums[0] - 1].rstrip()} / {lines[nums[1] - 1].strip()}'
+    else:
+        before = lines[nums[0] - 1]
+    now, then = jd_ask.excerpt(before, after[nums[0] - 1])
+    return nums, now, then
+
+
+def _sentence(text):
+    """The agent's reason or question as one sentence, with its full stop or question mark."""
+    text = text.strip()
+    return text if text[-1:] in '.?!' else text + '.'
 
 
 def show(folder):
@@ -463,17 +486,40 @@ def show(folder):
     fixes = [(r, v) for r, v in verdicts.items() if v[0] == 'fix']
     asks = [(r, v) for r, v in verdicts.items() if v[0] == 'ask']
     dismissed = sum(1 for v in verdicts.values() if v[0] == 'dismiss')
-    print(f'Proposed fixes ({len(fixes)}):')
+    total = len(fixes) + len(asks)
+    print(f'Proposed fixes ({len(fixes)}), questions ({len(asks)}); '
+          f'dismissed as false alarms: {dismissed} (not shown).')
+    if not total:
+        return 0
+    key = [f'{k} = {rid} ({"fix" if v[0] == "fix" else "question"})'
+           for k, (rid, v) in enumerate(fixes + asks, 1)]
+    print('Answer key: ' + ', '.join(key))
+    k = 0
     for rid, (_, edit, reason) in fixes:
-        print(f'  {rid}: {reason}')
-        print('\n'.join(_before_after(lines, edit, '    ')))
-    print(f'Questions ({len(asks)}):')
+        k += 1
+        nums, now, then = _now_then(lines, edit)
+        print()
+        print(jd_ask.block(k, total, f'{jd_ask.line_ref(nums)}: {_sentence(reason)}',
+                           [('now', now), ('then', then)],
+                           'Make this change? (yes / no / your own edit)'))
     for rid, (_, question, options) in asks:
-        print(f'  {rid} (L{its[rid]["line"]}): {question}')
+        k += 1
+        line = its[rid]['line']
+        rows = []
         for letter, edit in zip(_LETTERS, options):
-            print(f'    option {letter}:')
-            print('\n'.join(_before_after(lines, edit, '      ')))
-    print(f'Dismissed as false alarms: {dismissed} (not shown)')
+            nums, now, then = _now_then(lines, edit)
+            if then == '(deleted)':
+                rows.append((letter, f'delete {jd_ask.line_ref(nums).lower()}: {now}'))
+            else:
+                if not rows:
+                    rows.append(('now', now))
+                rows.append((letter, then))
+        if not options:
+            rows.append(('now', f'"{jd_ask.clip(lines[line - 1])}"'))
+        answers = ' / '.join(list(_LETTERS[:len(options)]) + ['leave it', 'your own edit'])
+        print()
+        print(jd_ask.block(k, total, f'{jd_ask.line_ref([line])}: {_sentence(question)}', rows,
+                           f'{"Which one?" if options else "What should change?"} ({answers})'))
     return 0
 
 

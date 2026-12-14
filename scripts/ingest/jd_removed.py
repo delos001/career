@@ -27,6 +27,9 @@ lines still removed to the scratch done file; jd-clean's resume check reads
 its presence, so a stopped run does not ask again. It may be given with
 --restore in one call.
 
+--ask L12 L15 prints the questions for the user (ingest/jd_ask.py form): one
+for each named line, the ones that may be needed, then one listing the rest.
+
 Run it before any layout fix (ingest/jd_normalize.py): a fix changes lines, which
 would then show up here as removals.
 
@@ -34,8 +37,9 @@ Author    : Jason Delosh
 Created   : 2026-12-04
 Project   : career
 Usage     : python scripts/ingest/jd_removed.py --folder <app_folder>
+            python scripts/ingest/jd_removed.py --folder <app_folder> --ask L12 L15
             python scripts/ingest/jd_removed.py --folder <app_folder> --restore L12 L15 --done
-Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py (body start)
+Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py (body start), scripts/ingest/jd_ask.py
 """
 
 import argparse
@@ -45,8 +49,10 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _config  # noqa: E402
 import _util  # noqa: E402
+import jd_ask  # noqa: E402
 import jd_sentences  # noqa: E402
 
 
@@ -201,6 +207,9 @@ def main():
                         help='jd_raw.txt line numbers to put back, as listed (L12 or 12)')
     parser.add_argument('--done', action='store_true',
                         help='the user has answered every removed line: record the check as finished')
+    parser.add_argument('--ask', nargs='*', metavar='LINE',
+                        help='print the questions for the user: one for each line named (those that may be '
+                             'needed), then one listing the rest; give no lines when none may be needed')
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding='utf-8')
     _, cfg = _config.load()
@@ -238,9 +247,46 @@ def main():
     if not lines:
         print('No lines were removed.')
         return 0
+    if args.ask is not None:
+        return ask(lines, args.ask)
     print(f'{len(lines)} line(s) removed:')
     for n, text in lines:
         print(f'  L{n}: {text}')
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Questions
+# --ask prints the questions for the user in jd_ask.py's form: one block for
+# each removed line the skill judged may be needed, then one block listing
+# the rest to scan. Numbers are jd_raw.txt line numbers, as --restore takes.
+# ---------------------------------------------------------------------------
+
+def ask(lines, named):
+    try:
+        wanted = {int(a.upper().removeprefix('L')) for a in named}
+    except ValueError:
+        print('Error: --ask takes line numbers such as L12', file=sys.stderr)
+        return 1
+    listed = {n for n, _ in lines}
+    if wanted - listed:
+        print('Error: not a removed line: ' + ', '.join(f'L{n}' for n in sorted(wanted - listed)), file=sys.stderr)
+        return 1
+    needed = [(n, t) for n, t in lines if n in wanted]
+    rest = [(n, t) for n, t in lines if n not in wanted]
+    total = len(needed) + (1 if rest else 0)
+    blocks = [jd_ask.block(k, total, 'You deleted this line, but it may be part of the job.',
+                           [('line', f'"{jd_ask.clip(t)}"')], 'Put it back? (yes / no)')
+              for k, (n, t) in enumerate(needed, 1)]
+    if rest:
+        what = 'You also deleted these lines.' if needed else 'You deleted these lines.'
+        blocks.append(jd_ask.block(total, total, what, [(str(n), f'"{jd_ask.clip(t)}"') for n, t in rest],
+                                   'Should any go back? (their numbers / none)'))
+    print(f'{len(lines)} line(s) removed; {len(needed)} may be needed.')
+    if needed:
+        print('Answer key: ' + ', '.join(f'{k} = L{n}' for k, (n, _) in enumerate(needed, 1)))
+    print()
+    print('\n\n'.join(blocks))
     return 0
 
 

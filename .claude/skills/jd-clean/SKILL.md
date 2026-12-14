@@ -9,6 +9,7 @@ description: Cleans the job description that role-intake saved, with the user re
 
 - Read `rules/global-rules.md` first; operate under it throughout.
 - Start each phase by saying "The next step is to" followed by the phase title after the dash, in lower case.
+- Every question to the user is one message with nothing else in it, in this form: one line saying what is wrong and where; the text as it is now and as it would be, cut to the words around the change; one question ending with its answers in brackets. Where a script prints questions, show each block word for word, one per message, and never the answer key. Where this skill gives the wording in quotes, use it. Give the `jd.md` link once, before a phase's first question.
 
 ## Resume check - run before Phase 0
 
@@ -16,10 +17,10 @@ Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-N
 
 1. **There is no folder** (the lookup fails): the APP-NNN is probably wrong. Tell the user and ask for it again.
 2. **Any of `jd.md`, `jd_raw.txt` or the session log is missing:** role-intake has not finished. Tell the user to run `/role-intake` and give it this APP-NNN, and stop.
-3. **`JD Cleaned Date` in the session log has a date, or the line is missing (an older application):** the job description was cleaned before. Ask whether to rebuild it from the original text; if `<app_folder>/jd_needs.md` or `<app_folder>/scratch/jd_sentences.md` exists, say in the same question that jd-extract and every later step will then have to run again. If so, go to Phase 0 and then Phase 1, else stop.
+3. **`JD Cleaned Date` in the session log has a date, or the line is missing (an older application):** the job description was cleaned before. Ask: "This job description was already cleaned. Rebuild it from the original text? (yes / no)". If `<app_folder>/jd_needs.md` or `<app_folder>/scratch/jd_sentences.md` exists, put "jd-extract and every later step will then run again." before the question. If yes, go to Phase 0 and then Phase 1, else stop.
 4. **Otherwise** (the date is pending), pick up where the run stopped:
    - `<app_folder>/scratch/jd_normalize_report.md` starts `# jd_normalize after-headings` and does not list lines `Not yet in form`: go to Phase 8.
-   - That report starts `# jd_normalize after-headings`, or it exists and `jd.md` has a line marked `## `: go to Phase 7. If `jd.md` has no line marked `## `, first ask the user to confirm the posting has no headings, with the `jd.md` link; if it has, go to Phase 6 instead.
+   - That report starts `# jd_normalize after-headings`, or it exists and `jd.md` has a line marked `## `: go to Phase 7. If `jd.md` has no line marked `## `, first ask: "No section headings are marked in the job description. Does it have none? (yes / no)", with the `jd.md` link; if no, go to Phase 6 instead.
    - `<app_folder>/scratch/jd_normalize_report.md` exists: go to Phase 5.
    - `<app_folder>/scratch/jd_leftover.md` exists: go to Phase 4, running `show` without dispatching the agent again.
    - `<app_folder>/scratch/jd_removed_done.txt` exists: the deleted lines were already checked; go to Phase 4.
@@ -35,8 +36,8 @@ Only on a rerun (resume case 3). `save` below creates `<app_folder>/scratch/jd_b
 
 - Run `python scripts/ingest/jd_rerun.py save --folder <app_folder>`.
 - Run `python scripts/role_intake_assemble.py ingest --folder <app_folder> --jd-text-file <app_folder>/jd_raw.txt --title "<title>" --company "<company>"`.
-- Ask: "Reuse your earlier deletions, or make them again?"
-  - **Reuse:** run `python scripts/ingest/jd_rerun.py deletions --folder <app_folder>`. If it lists lines back in full that the earlier cleaning cut part of, show each to the user, one at a time, with the `jd.md` link; they shorten it again or leave it. Then go to Phase 3, which shows the replayed deletions. If it reports an error, nothing was deleted: go to Phase 2.
+- Ask: "Reuse your earlier deletions, or make them again? (reuse / again)"
+  - **Reuse:** run `python scripts/ingest/jd_rerun.py deletions --folder <app_folder>`. If it prints questions about lines back in full, show each; on yes, wait until the user has edited the line. Then go to Phase 3, which shows the replayed deletions. If it reports an error, nothing was deleted: go to Phase 2.
   - **Again:** go to Phase 2.
 
 ## Phase 2 - Remove what is not the posting
@@ -45,26 +46,27 @@ Only on a rerun (resume case 3). `save` below creates `<app_folder>/scratch/jd_b
 
 ## Phase 3 - Check the deletions
 
-- Run `python scripts/ingest/jd_removed.py --folder <app_folder>`. A removed line looks needed when it is a kind `templates/jd_edit_instruction.md` says to keep, or a duty, requirement or other fact about the job. Show each such line one at a time and ask whether it should go back; then show the rest in one list to scan, and ask whether any of those should go back. Once every line is answered, run it again with `--done`, adding `--restore` and the line numbers of any that should go back (e.g. `--restore L12 L15 --done`).
+- Run `python scripts/ingest/jd_removed.py --folder <app_folder>`. A removed line looks needed when it is a kind `templates/jd_edit_instruction.md` says to keep, or a duty, requirement or other fact about the job.
+- Run it again with `--ask` and the line numbers of the lines that look needed (`--ask L12 L15`; `--ask` alone when none do), and show the questions it prints.
+- Once every question is answered, run it again with `--done`, adding `--restore` and the line numbers of any that should go back (e.g. `--restore L12 L15 --done`).
 
 ## Phase 4 - Check for lines the job site added
 
 - Run `python scripts/dispatch_prompt.py jd-leftover-reviewer --folder <app_folder>` and dispatch the jd-leftover-reviewer agent with the printed prompt. Run `python scripts/ingest/jd_leftover.py show --folder <app_folder>`. If it says the list cannot be used, write the problems it lists to `<app_folder>/scratch/jd_leftover_problems.md`, run the dispatch command again with `--input-file <app_folder>/scratch/jd_leftover_problems.md`, dispatch the agent with that prompt, and run `show` again; if it still cannot be used, follow Failure Handling.
-- Show the user each line it found, one at a time: the line and the reason, with the `jd.md` link. They answer delete or keep. Then run `python scripts/ingest/jd_leftover.py delete --folder <app_folder> --lines <each line to delete>`. Skip it if they keep every line.
+- Show the questions it prints; the user answers yes (delete) or no (keep). Then run `python scripts/ingest/jd_leftover.py delete --folder <app_folder> --lines <each line to delete>`. Skip it if they keep every line.
 
 ## Phase 5 - Normalize the job description
 
 - Run `python scripts/ingest/jd_normalize.py before-headings --jd <app_folder>/jd.md --write`, then `python scripts/ingest/jd_review.py items --folder <app_folder>`. If it prints "Nothing to review.", go to Phase 6.
-- If `items` warns that a flagged line was not found, show the user that line and ask whether it needs a fix; they fix `jd.md` or leave it.
+- If `items` warns that a flagged line was not found, ask: "This line may have a layout problem: "<the line's first 14 words>...". Fix it? (yes, I will edit it / no, leave it)".
 - Run `python scripts/dispatch_prompt.py jd-form-reviewer --folder <app_folder>` and dispatch the jd-form-reviewer agent with the printed prompt. Run `python scripts/ingest/jd_review.py show --folder <app_folder>`. If it says the verdicts cannot be used, write the problems it lists to `<app_folder>/scratch/jd_review_problems.md`, run the dispatch command again with `--input-file <app_folder>/scratch/jd_review_problems.md`, dispatch the agent with that prompt, and run `show` again; if they still cannot be used, follow Failure Handling.
-- Show the user each proposed fix, one at a time: one plain sentence saying what is wrong, then the line as it is now and as it would be, with the `jd.md` and `jd_raw.txt` links. Nothing else. They approve it, reject it, or say they will make their own change. Never show the items the agent dismissed.
-- Then show each question, one at a time: the question, then each option as the line is now and as it would be, with the `jd.md` link. The user picks an option, leaves the line as it is, or says they will make their own change.
-- Run `python scripts/ingest/jd_review.py apply --folder <app_folder>` naming every proposed fix in `--approve`, `--reject` or `--own`, and every question in `--choose <id>:<letter>` (e.g. `--choose R-004:A`), `--reject` (left as it is) or `--own`. Then the user makes each own change it lists, at the line number it gives.
+- Show the questions `show` prints, proposed fixes first. For a fix the user answers yes, no or their own edit; for a question, an option letter, leave it, or their own edit. The dismissed items are never shown.
+- Run `python scripts/ingest/jd_review.py apply --folder <app_folder>`, using the answer key `show` printed to name every proposed fix in `--approve`, `--reject` or `--own`, and every question in `--choose <id>:<letter>` (e.g. `--choose R-004:A`), `--reject` (left as it is) or `--own`. Then, for each own change it lists, say: "Make your change on line <n>, then tell me when you are done."
 - If `jd.md` changed (an approved fix or the user's own change), run this phase again from the start. Phase 6 uses the "Likely headings" list from that last run.
 
 ## Phase 6 - Confirm the JD headings
 
-On a rerun, first ask: "Reuse your earlier headings, or confirm them again?" On **reuse**, run `python scripts/ingest/jd_rerun.py headings --folder <app_folder>`:
+On a rerun, first ask: "Reuse your earlier headings, or confirm them again? (reuse / again)" On **reuse**, run `python scripts/ingest/jd_rerun.py headings --folder <app_folder>`:
 
 - If it reports an error, nothing was written: confirm the headings again (steps 1 to 9).
 - If it says the earlier cleaning marked no headings, go to Phase 7 with `--no-headings`.
@@ -80,22 +82,22 @@ Definitions:
 Steps:
 
 1. Take the "Likely headings" list that Phase 5 printed. Remove from the list any entry that is not a heading (this changes the list, not `jd.md`). Add to the list any heading it missed, spelled exactly as in the JD.
-2. Where it is unclear whether a line is a heading, or which heading level it belongs to, ask the user, one question at a time.
-3. Find text with no heading of its own that would fall under an unrelated heading (pay, benefits, an equal-opportunity statement, a company description after the last part of a section). For each, suggest a generic heading (such as `Compensation`) and ask the user, one at a time.
-4. If the list is now empty, ask the user to confirm the posting has no headings, with the `jd.md` link. Once confirmed, go to Phase 7, which then runs with `--no-headings`.
+2. Where it is unclear whether a line is a heading, or which heading level it belongs to, ask, one line per message: "Line <n> may be a heading: "<the line's first 14 words>". What is it? (heading / subheading / neither)".
+3. Find text with no heading of its own that would fall under an unrelated heading (pay, benefits, an equal-opportunity statement, a company description after the last part of a section). For each, suggest a generic heading (such as `Compensation`) and ask, one per message: "Line <n> starts <what the text is, such as pay details> under "<the heading above>". Add the heading "<suggested>" above it? (yes / no / another name)".
+4. If the list is now empty, ask: "I found no section headings in the job description. Is that right? (yes / no)", with the `jd.md` link. Once confirmed, go to Phase 7, which then runs with `--no-headings`.
 5. Test the list: run `python scripts/ingest/jd_headings.py <app_folder>/jd.md` with `--heading "<heading>"` for each heading, `--subheading "<subheading>"` for each subheading, and `--add "<heading>" <line>` (or `--add-sub`) for each heading accepted in step 3, `<line>` being the `jd.md` line it goes before. Do not add `--write`.
 6. Fix what the test reports, and read each before/after it prints:
    - "does not appear": correct the heading's spelling;
    - "appears N times": add `--nth "<heading>" <N>` for the one that is the heading;
-   - a before/after where the cut falls inside a sentence: drop that heading from the list and ask the user about it.
+   - a before/after where the cut falls inside a sentence: drop that heading from the list and ask as in step 2.
 7. Show the list for confirmation:
 
    ```
-   Confirm the JD section headings (open jd.md to check or edit: <link to <app_folder>/jd.md>):
+   Section headings (<link to <app_folder>/jd.md>):
      <heading>
        <subheading>
      <heading>  (added)
-   Reply with corrections or "confirmed".
+   Are these right? (confirmed / your corrections)
    ```
 
 8. On corrections, repeat steps 5 to 7.
@@ -104,7 +106,7 @@ Steps:
 ## Phase 7 - Finish the layout
 
 - Run `python scripts/ingest/jd_normalize.py after-headings --jd <app_folder>/jd.md --write`, adding `--no-headings` if the user confirmed the posting has no headings (Phase 6, or the resume check).
-- If it reports lines "Not yet in form", fix each line in `jd.md` yourself as named (layout only, never words) and re-run, at most twice. Log each case in `design/build_issues.md`. If lines are still not in form after the second re-run, follow Failure Handling: tell the user which lines, and offer to go on with them as they are or stop.
+- If it reports lines "Not yet in form", fix each line in `jd.md` yourself as named (layout only, never words) and re-run, at most twice. Log each case in `design/build_issues.md`. If lines are still not in form after the second re-run, follow Failure Handling and ask: "Lines <numbers> are still not laid out right. Go on with them as they are? (yes / no, stop)".
 
 ## Phase 8 - Check the job description
 
@@ -112,7 +114,7 @@ Steps:
 
 ## Phase 9 - Hand off
 
-- Give the user the `jd.md` path as a link, and tell them they can look but don't need to. Do not show the text. Ask: "Is there anything else to address or discuss before moving on? If not, say approved."
+- Ask: "The job description is clean: <link to `jd.md`> (no need to read it). Anything to change? (approved / what to change)". Do not show the text.
 - On a correction, fix it per *Fixes*, re-run Phase 8, and return here.
 - On approval, run `python scripts/role_intake_assemble.py cleaned --folder <app_folder> --date <today>`. Then tell the user to run `/jd-extract`.
 

@@ -71,7 +71,7 @@ Give every item exactly one verdict.
 
 **ask** - It may be an error, but the lines shown cannot settle it, or more than one correction is possible. The user, who can check the posting, decides.
 - Example: a line ending in a comma, followed by a line starting with a capital that could be a new sentence or the rest of a list. Option: `join L8+L9`.
-- Example: a line or block repeated under two different headings. Later steps read it as part of whichever section keeps it, so the user chooses. Name each copy's line and section, say which section loses it if deleted, and recommend one: `"Python" appears under "Required" (L12) and "Preferred" (L30). One copy is enough; later steps will read it as part of the section that keeps it. Delete L12 (keep it Preferred) or L30 (keep it Required)? Recommended: delete L30.` Options: `delete L12`, `delete L30`.
+- Example: a line or block repeated under two different headings. Later steps read it as part of whichever section keeps it, so the user chooses. Name each copy's line and section: `"Python" is under both Required (line 12) and Preferred (line 30). Which copy should go?` Options: `delete L12`, `delete L30`.
 - Test: if you would have to guess what the posting looked like, ask.
 - Give each change the user could choose as an option, written as an edit below, in the order the question names them (at most four). Leaving the lines as they are is always open to the user, so it is never an option. Give no option when no edit below would settle it.
 
@@ -90,7 +90,7 @@ Line numbers are the `L<n>` numbers shown in the item. A mark is one to three pu
 
 ## Output
 
-Reasons and questions are read by someone with no technical background. Say what is wrong in everyday words, in one short sentence (`This sentence is split over two lines.`). No terms like flag, item, unit, block or list item.
+Reasons and questions are read by someone with no technical background. Say what is wrong in everyday words, in one short sentence of at most 20 words (`This sentence is split over two lines.`). The user sees the line itself beside it, so do not quote or describe the line. Write line numbers as `line 12`, never `L12`. No terms like flag, item, unit, block or list item.
 
 Write the output file you are given, one line per item, in item order:
 

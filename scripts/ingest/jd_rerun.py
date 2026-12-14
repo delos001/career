@@ -22,7 +22,8 @@ reused instead of done again, at the user's choice, one choice each.
   deletions  Delete from the rebuilt jd.md each jd_raw.txt line the saved copy
              left out. Run right after ingest, before any layout fix. Prints
              each line the saved copy kept with part of it cut, now back in
-             full, so the user can shorten it again; the deleted lines are
+             full, as a question block ready to show the user
+             (ingest/jd_ask.py), so they can shorten it again; the deleted lines are
              then checked as after the user's own deletions.
   headings   Mark in jd.md the headings and subheadings the saved copy
              marked, and add the ones the user added. Run after the
@@ -49,7 +50,8 @@ Usage     : python scripts/ingest/jd_rerun.py save --folder <app_folder>
             python scripts/ingest/jd_rerun.py headings --folder <app_folder>
             python scripts/ingest/jd_rerun.py restore --folder <app_folder>
 Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py,
-            scripts/ingest/jd_removed.py, scripts/ingest/jd_headings.py
+            scripts/ingest/jd_removed.py, scripts/ingest/jd_headings.py,
+            scripts/ingest/jd_ask.py
 """
 
 import argparse
@@ -63,6 +65,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _config  # noqa: E402
 import _util  # noqa: E402
 import jd_sentences  # noqa: E402
+import jd_ask  # noqa: E402
 import jd_headings  # noqa: E402
 import jd_removed  # noqa: E402
 
@@ -362,9 +365,13 @@ def main():
             _util.write(jd, text)
             print(f'Deleted {len(deleted)} line(s) the earlier cleaning left out.')
             if shortened:
-                print('Back in full, though the earlier cleaning cut part of each (jd.md line number):')
-                for number, line in shortened:
-                    print(f'  L{number}: {line}')
+                print('Back in full, though the earlier cleaning cut part of each; ask the user about each:')
+                for k, (number, line) in enumerate(shortened, 1):
+                    print()
+                    print(jd_ask.block(k, len(shortened),
+                                       f'{jd_ask.line_ref([number])}: you shortened this line last time.',
+                                       [('line', f'"{jd_ask.clip(line)}"')],
+                                       'Shorten it again? (yes, I will edit it / no, leave it)'))
             return 0
         marks, adds = saved_headings(_util.read(saved))
         if not marks and not adds:
