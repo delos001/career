@@ -2468,7 +2468,7 @@ def test_jd_breaks_into_numbered_units():
     """Built 2026-11-17: six extractor runs on APP-028/029 found the same
     requirements but split long sentences differently (72 to 88 rows), because
     the agent chose the units. jd_sentences.py fixes the units: one per
-    sentence or semicolon part, under its heading. 2026-11-20: the From and
+    sentence (semicolon parts until 2026-12-14), under its heading. 2026-11-20: the From and
     Hints columns were removed; nothing read them.
     """
     import jd_sentences
@@ -2489,7 +2489,7 @@ def test_jd_breaks_into_numbered_units():
     got = {u['id']: u for u in jd_sentences.units(jd)}
     # 2026-11-24: only a line marked '## ' is a heading. A short line with no
     # full stop used to be taken as one, so the last two requirements vanished.
-    assert list(got)[:9] == ['S-001', 'S-002', 'S-003a', 'S-003b', 'S-004', 'S-005', 'S-006', 'S-007', 'S-008'], \
+    assert list(got)[:8] == ['S-001', 'S-002', 'S-003', 'S-004', 'S-005', 'S-006', 'S-007', 'S-008'], \
         f'a short unmarked line was not kept as a unit: {list(got)}'
     # 2026-11-24: the level comes from the mark. '## Requirements:' is a section
     # despite its colon (it used to nest under Duties), named without the colon.
@@ -2498,12 +2498,12 @@ def test_jd_breaks_into_numbered_units():
     # 2026-11-24: a dotted abbreviation does not end a sentence ("U.S. Medical"
     # used to split into "Supports the U.S." and "Medical team ...").
     # A listed single-period one (config sentence_abbreviations) does not either.
-    assert [got[i]['text'] for i in list(got)[9:]] == [
+    assert [got[i]['text'] for i in list(got)[8:]] == [
         'Supports the U.S. Medical team, e.g. Field Medical.', 'Holds a Ph.D. Travel is required.',
         'Reports to Dr. Lane at Acme Inc. Holdings.', 'Leads the team.'], \
         f'an abbreviation split a sentence: {[got[i]["text"] for i in list(got)[8:]]}'
-    assert (got['S-003a']['section'], got['S-003a']['subsection']) == ('Duties', 'Measurement'), got['S-003a']
-    assert got['S-003b']['text'] == 'presents results.', 'the semicolon split or glued sentence end failed'
+    assert (got['S-003']['section'], got['S-003']['subsection']) == ('Duties', 'Measurement'), got['S-003']
+    assert got['S-003']['text'] == 'Defines measures; presents results.', 'a semicolon cut the unit or the glued sentence end failed'
     assert got['S-004']['text'] == 'Builds dashboards.', 'a sentence glued to the one before was not split'
     assert got['S-005']['text'].startswith("Bachelor's degree"), 'a bullet marker was kept in the unit text'
     assert [jd_sentences.sentence_id(i) for i in ('S-046b', 'S-046', 'S-1046a')] == ['S-046', 'S-046', 'S-1046'], \
@@ -2519,7 +2519,7 @@ def test_jd_breaks_into_numbered_units():
     # under '## ' section and '### ' subsection headings, and read() gives back
     # every unit as written, which is what assemble joins the parts to.
     on_file = _util.read(os.path.join(folder, 'scratch', 'jd_sentences.md'))
-    assert '\n## Duties\n\n### Measurement\n\n- S-003a (L' in on_file and '| Unit ID |' not in on_file, on_file
+    assert '\n## Duties\n\n### Measurement\n\n- S-003 (L' in on_file and '| Unit ID |' not in on_file, on_file
     back = {u['id']: u for u in jd_sentences.read(on_file)}
     assert list(back) == list(got), list(back)
     assert all((back[i]['text'], back[i]['line']) == (got[i]['text'], got[i]['line']) for i in got), back
@@ -2527,7 +2527,7 @@ def test_jd_breaks_into_numbered_units():
     old = jd_sentences.read('## Duties\n\n| Unit ID | Line | From | Hints | Unit |\n|---|---|---|---|---|\n'
                             '| S-001 | L5 | paragraph |  | Defines measures. |\n')
     assert old[0]['text'] == 'Defines measures.', old
-    assert back['S-003a']['heading'] == 'Duties > Measurement', back['S-003a']
+    assert back['S-003']['heading'] == 'Duties > Measurement', back['S-003']
 
     # 2026-11-19: what a unit is lives in the SENTENCES rules, and the file's header
     # copies it from there, so the definition has one home outside the script.
@@ -2561,7 +2561,7 @@ def test_jd_marks_move_units_to_appendix():
           '## Duties\n'
           'Leads the analytics team.\n'
           '## Benefits\n'
-          'The salary range is $100,000 to $120,000; bonus eligible.\n'
+          'The salary range is $100,000 to $120,000. Bonus eligible.\n'
           '## About Us\n'
           'Halloway Labs is an equal opportunity employer.\n')
     _util.write(jd_path, jd)
@@ -2569,7 +2569,7 @@ def test_jd_marks_move_units_to_appendix():
     assert code != 0 and 'jd_sentences.md' in out, f'prefill ran without jd_sentences.md: {out}'
     assert run('jd_sentences.py', '--folder', folder)[0] == 0
     assert run('jd_marks.py', 'prefill', '--folder', folder)[0] == 0
-    ids = ['S-001', 'S-002a', 'S-002b', 'S-003']
+    ids = ['S-001', 'S-002', 'S-003', 'S-004']
     assert jd_marks.parse(_util.read(marks)) == [(i, '', '') for i in ids], _util.read(marks)
 
     def fill(rows):
@@ -2577,19 +2577,19 @@ def test_jd_marks_move_units_to_appendix():
                     + ''.join(f'| {i} | {a} | {r} |\n' for i, a, r in rows))
 
     good = [('S-001', 'keep', ''),
-            ('S-002a', 'condition', 'N1: "salary range"'),
-            ('S-002b', 'organizational', 'N2: heading "Global Competencies"'),
-            ('S-003', 'boilerplate', 'N5: "equal opportunity"')]
+            ('S-002', 'condition', 'N1: "salary range"'),
+            ('S-003', 'organizational', 'N2: heading "Global Competencies"'),
+            ('S-004', 'boilerplate', 'N5: "equal opportunity"')]
     before = _util.read(sentences)
     for rows, expect in (
-            ([(i, '', '') for i in ids], 'no answer for: S-001, S-002a, S-002b, S-003'),
-            (good[:3] + [('S-003', 'legal', 'x')], 'S-003 (legal)'),
+            ([(i, '', '') for i in ids], 'no answer for: S-001, S-002, S-003, S-004'),
+            (good[:3] + [('S-004', 'legal', 'x')], 'S-004 (legal)'),
             # 2026-11-26: an answer other than keep must say which step decided it.
-            (good[:3] + [('S-003', 'boilerplate', '')], 'no reason for: S-003'),
+            (good[:3] + [('S-004', 'boilerplate', '')], 'no reason for: S-004'),
             # 2026-11-30: the Reason carries the deciding tree question and quoted words.
-            (good[:3] + [('S-003', 'boilerplate', 'equal opportunity')],
-             'S-003 (missing the deciding question (N1 to N7), quoted words)'),
-            (good[:3], 'rows missing for: S-003'),
+            (good[:3] + [('S-004', 'boilerplate', 'equal opportunity')],
+             'S-004 (missing the deciding question (N1 to N7), quoted words)'),
+            (good[:3], 'rows missing for: S-004'),
             (good + [('S-099', 'keep', '')], 'does not have: S-099'),
             ([good[1], good[0]] + good[2:], 'out of order')):
         fill(rows)
@@ -2601,14 +2601,14 @@ def test_jd_marks_move_units_to_appendix():
     code, out = run('jd_marks.py', 'apply', '--folder', folder)
     assert code == 0, out
     text = _util.read(sentences)
-    assert ('## Appendix: marked units\n\n### Employment conditions\n\n- S-002a (L9) The salary range'
-            in text and '### Organizational competencies\n\n- S-002b (L9) bonus eligible' in text
-            and '### Boilerplate\n\n- S-003 (L11) Halloway Labs' in text), text
+    assert ('## Appendix: marked units\n\n### Employment conditions\n\n- S-002 (L9) The salary range'
+            in text and '### Organizational competencies\n\n- S-003 (L9) Bonus eligible' in text
+            and '### Boilerplate\n\n- S-004 (L11) Halloway Labs' in text), text
     # A section with no kept unit left prints no heading in the outline.
     assert '## Benefits' not in text and '## About Us' not in text, text
     back = jd_sentences.read(text)
-    assert {u['id']: u['mark'] for u in back} == {'S-001': '', 'S-002a': 'condition',
-                                                  'S-002b': 'organizational', 'S-003': 'boilerplate'}, back
+    assert {u['id']: u['mark'] for u in back} == {'S-001': '', 'S-002': 'condition',
+                                                  'S-003': 'organizational', 'S-004': 'boilerplate'}, back
     assert back[0]['heading'] == 'Duties', back[0]
     # A rerun on a marked file lists the units in JD order again.
     assert run('jd_marks.py', 'prefill', '--folder', folder)[0] == 0
@@ -3547,15 +3547,50 @@ def test_jd_repeat_differing_only_in_a_look_alike_mark_is_flagged():
     assert jd_review._norm(one) == jd_review._norm(two)
 
 
-def test_jd_units_are_not_cut_at_a_semicolon_inside_brackets():
-    """Shipped 2026-12-04: every semicolon cut a unit, so 'Paid Time Off
-    (Flexible Vacation Policy; Paid Sick ...)' (Faro APP-020) became two
-    half-sentences. A semicolon inside brackets no longer cuts; one outside does.
+def test_jd_units_are_not_cut_at_a_semicolon():
+    """Shipped 2026-12-04: a semicolon inside brackets stopped cutting a unit
+    ('Paid Time Off (Flexible Vacation Policy; Paid Sick ...)', Faro APP-020).
+    2026-12-14: no semicolon cuts. A part lost what it referred to (Faro S-024b
+    'examples include ...'), and the splitter finds several points itself.
+    """
+    import jd_sentences
+    got = jd_sentences.units(
+        '- Paid Time Off (Flexible Vacation Policy; Paid Sick Days)\n'
+        '- Deliver tailored solutions; examples include reporting outputs.\n')
+    assert [(u['id'], u['text']) for u in got] == [
+        ('S-001', 'Paid Time Off (Flexible Vacation Policy; Paid Sick Days)'),
+        ('S-002', 'Deliver tailored solutions; examples include reporting outputs.')], got
+
+
+def test_jd_likely_headings_list_a_heading_glued_into_a_line():
+    """Shipped 2026-12-14: the likely-headings list held whole short lines and
+    labels opening a line, so a heading pasted into a line ('... needs. What
+    You Will Do In this role', Fortrea APP-005) and a label that lost its colon
+    ('Technical Proficiency Proficient with', LexisNexis APP-004) were never
+    listed, and the heading step missed both. Each is now listed as 'glued'.
+    """
+    sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
+    import jd_normalize
+    lines = ['This is a home-based position as needed. What You Will Do In this role, you may lead projects.',
+             '- Job Description Halloway is currently seeking a lead.',
+             '- Technical Proficiency Proficient with Python and R',
+             'Leads the analytics team.']
+    got = [(i, name) for i, name, kind in jd_normalize.likely_headings(lines) if kind == 'glued']
+    assert got == [(0, 'What You Will Do'), (1, 'Job Description'), (2, 'Technical Proficiency')], got
+
+
+def test_jd_units_break_before_a_sentence_opening_with_a_digit():
+    """Shipped 2026-12-14: a sentence end needed a capital after it, so
+    'Senior experience in applied AI. 4+ years of leadership experience'
+    (LexisNexis APP-004) stayed one unit holding two requirements. A digit now
+    opens a sentence too; an abbreviation before it still does not end one.
     """
     import jd_sentences
     texts = [u['text'] for u in jd_sentences.units(
-        '- Paid Time Off (Flexible Vacation Policy; Paid Sick Days)\nLead the team; own the budget.\n')]
-    assert texts == ['Paid Time Off (Flexible Vacation Policy; Paid Sick Days)', 'Lead the team', 'own the budget.'], texts
+        '- Senior experience in applied AI. 4+ years of leadership experience\n'
+        '- Reports to Dr. 5 leads at Acme Inc. 3 sites\n')]
+    assert texts == ['Senior experience in applied AI.', '4+ years of leadership experience',
+                     'Reports to Dr. 5 leads at Acme Inc. 3 sites'], texts
 
 
 def test_jd_review_applies_fixes_together_and_deletes_a_later_copy():

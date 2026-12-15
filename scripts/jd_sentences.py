@@ -8,8 +8,12 @@ every later step works from the same fixed breakdown instead of each agent
 deciding where one requirement ends and the next begins. Used by jd-extract
 Phase 1; the jd-marker agent reads it in Phase 2.
 
-A unit is one sentence, or one part of a sentence split at a semicolon
-(S-046a, S-046b). Each unit carries the jd.md line it came from.
+A unit is one sentence (S-046). Each unit carries the jd.md line it came from.
+Until 2026-12-14 a sentence was also cut at each semicolon outside brackets
+(S-046a, S-046b); a part could lose what it referred to ("examples include
+..." in Faro APP-020), and the splitter finds several points in one sentence
+by itself, so the cut was dropped. Readers still accept a part letter, so files
+written before then still read.
 
 The file is an outline: '## ' section and '### ' subsection headings, then one
 '- <Unit ID> (L<line>) <text>' line per unit (2026-11-26; until then a table
@@ -58,11 +62,14 @@ import jd_extraction_tables
 # Regex: a list item's marker at the start of a line (bullet, dash, star, "1." or "1)").
 _BULLET_RE = re.compile(r'^\s*(?:[•\-\*]|\d+[.)])\s+')
 
-# Regex: a sentence end. Either end punctuation, whitespace, then a capital or
-# '(', or end punctuation glued straight onto a capitalized word, which a
-# pasted JD leaves behind ("permitted by law.Benefits include"). "e.g.," never
-# matches, since a comma or lowercase word follows it.
-_SENTENCE_END_RE = re.compile(r'(?<=[.!?])\s+(?=[A-Z(])|(?<=[a-z][.!?])(?=[A-Z][a-z])')
+# Regex: a sentence end. Either end punctuation, whitespace, then a capital,
+# '(' or a digit, or end punctuation glued straight onto a capitalized word,
+# which a pasted JD leaves behind ("permitted by law.Benefits include"). "e.g.,"
+# never matches, since a comma or lowercase word follows it. The digit was added
+# 2026-12-14: "...or applied AI. 4+ years of leadership experience" (LexisNexis
+# APP-004) stayed one unit holding two requirements; across the 26 live JDs it
+# changes that sentence only.
+_SENTENCE_END_RE = re.compile(r'(?<=[.!?])\s+(?=[A-Z(\d])|(?<=[a-z][.!?])(?=[A-Z][a-z])')
 
 # Regex: a dotted abbreviation, letter groups each closed by a period ("U.S.",
 # "e.g.", "Ph.D."). A sentence end found right after one is not a sentence end,
@@ -126,26 +133,6 @@ def _sentences(text):
     return out
 
 
-def _split_semicolons(sentence):
-    """Return the sentence cut at each semicolon outside brackets.
-
-    A semicolon inside brackets only separates words within them ('Paid Time
-    Off (Flexible Vacation Policy; Paid Sick ...)', Faro APP-020), so cutting
-    there would leave two half-sentences.
-    """
-    parts, start, depth = [], 0, 0
-    for i, ch in enumerate(sentence):
-        if ch in '([':
-            depth += 1
-        elif ch in ')]':
-            depth = max(0, depth - 1)
-        elif ch == ';' and depth == 0:
-            parts.append(sentence[start:i])
-            start = i + 1
-    parts.append(sentence[start:])
-    return parts
-
-
 def _body_start(lines):
     """Return the index of the first JD line after the identity header.
 
@@ -184,11 +171,8 @@ def units(jd_text):
             if not sentence:
                 continue
             n += 1
-            parts = [p.strip() for p in _split_semicolons(sentence) if p.strip()]
-            for k, part in enumerate(parts):
-                out.append({'id': f'S-{n:03d}' + (chr(ord('a') + k) if len(parts) > 1 else ''),
-                            'line': index + 1, 'section': section, 'subsection': subsection,
-                            'text': part})
+            out.append({'id': f'S-{n:03d}', 'line': index + 1, 'section': section,
+                        'subsection': subsection, 'text': sentence})
     return out
 
 
@@ -200,8 +184,9 @@ def units(jd_text):
 def sentence_id(unit_id):
     """Return the sentence a unit belongs to: 'S-046' for 'S-046b' or 'S-046'.
 
-    A unit id is the sentence id plus a part letter when the sentence was split
-    at semicolons, so dropping the letter links the parts back together.
+    A unit id written before 2026-12-14 is the sentence id plus a part letter
+    when the sentence was split at semicolons, so dropping the letter links the
+    parts back together; a newer id has no letter and comes back unchanged.
     """
     return re.match(r'S-\d+', unit_id).group(0)
 

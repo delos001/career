@@ -146,7 +146,7 @@ class Report:
         self.changes = []   # (step, text)
         self.counts = Counter()   # (step, kind) -> n, for changes too small to list one by one
         self.flags = []     # (step, line text, why)
-        self.headings = []  # (jd.md line, heading text, 'line' or 'run-in'), before-headings only
+        self.headings = []  # (jd.md line, heading text, 'line', 'run-in' or 'glued'), before-headings only
 
     def change(self, step, text):
         self.changes.append((step, text))
@@ -374,7 +374,7 @@ def repeated_lines(lines, report):
 # Fix punctuation
 # Fixed: a doubled mark (',,' '..' but not '...'), ',.' to '.', a space before
 # , ; : . ? ! that ends a clause. Shown: brackets left open or closed alone. A
-# semicolon inside brackets is left alone: jd_sentences.py does not cut there.
+# semicolon inside brackets is left alone; jd_sentences.py never cuts at one.
 # ---------------------------------------------------------------------------
 
 _PUNCT_FIXES = (
@@ -557,20 +557,57 @@ def check(lines, need_heading=True):
 # Only a list to check; what is a heading stays the user's confirmation.
 # ---------------------------------------------------------------------------
 
+# Regex: where a sentence may start inside a line: the line start (after any
+# list marker) or a space after end punctuation.
+_SENTENCE_START_RE = re.compile(r'^(?:[-*•]\s+)?|(?<=[.!?])\s+')
+
+
+def _glued_runs(text):
+    """Return title-like runs of 2 or more words glued onto the sentence that follows them.
+
+    A heading pasted into a line ('... needs. What You Will Do In this role,
+    ...', Fortrea APP-005) or a label that lost its colon ('Technical
+    Proficiency Proficient with Python', LexisNexis APP-004) reads as a run of
+    capitalised words, then a capitalised word that opens a sentence, then a
+    lower-case word. The run without that last capitalised word is returned.
+    Added 2026-12-14: neither case was listed, so the heading step had to spot
+    them unaided and missed both. Measured on the 26 saved JDs: 43 runs, 3 real;
+    the rest (mostly a verb before a proper noun) the heading step removes.
+    """
+    found = []
+    for m in _SENTENCE_START_RE.finditer(text):
+        words = text[m.end():].split()
+        if not words or not words[0][:1].isupper():
+            continue
+        run = 0
+        while run < len(words) and run < 9 and _title_like(words[run]) and not re.search(r'[.,;:!?)]$', words[run]):
+            run += 1
+        # The sentence opens at the first capitalised word (third or later)
+        # followed by a lower-case one; small words in the run ('with') count.
+        for k in range(2, min(run, len(words) - 1)):
+            if words[k][:1].isupper() and words[k + 1][:1].islower():
+                found.append(' '.join(words[:k]))
+                break
+    return found
+
+
 def likely_headings(lines):
-    """Return [(line index, heading text, 'line' or 'run-in')] in JD order."""
+    """Return [(line index, heading text, 'line', 'run-in' or 'glued')] in JD order."""
     out = []
     for i, line in enumerate(lines):
         text = line.strip()
-        if not text or _is_heading(text) or _MARKER_RE.match(text):
+        if not text or _is_heading(text):
             continue
-        short = len(text.split()) <= 6 and text[0].isupper() and not re.search(r'[.!?;,]$', text)
-        if _title_like(text, max_words=8) or short or (text.endswith(':') and len(text.split()) <= 8):
-            out.append((i, text.rstrip(':').strip(), 'line'))
-            continue
-        label = _LABEL_RE.match(text)
-        if label and _title_like(label.group(1)):
-            out.append((i, label.group(1).strip(), 'run-in'))
+        if not _MARKER_RE.match(text):
+            short = len(text.split()) <= 6 and text[0].isupper() and not re.search(r'[.!?;,]$', text)
+            if _title_like(text, max_words=8) or short or (text.endswith(':') and len(text.split()) <= 8):
+                out.append((i, text.rstrip(':').strip(), 'line'))
+                continue
+            label = _LABEL_RE.match(text)
+            if label and _title_like(label.group(1)):
+                out.append((i, label.group(1).strip(), 'run-in'))
+                continue
+        out += [(i, run, 'glued') for run in _glued_runs(text)]
     return out
 
 
@@ -682,8 +719,8 @@ def _next_step_sections(report, findings):
         out.append('Not yet in form:')
         out += [f'  L{n}: {why}' for n, why in findings]
     if report.headings:
-        out.append('Likely headings (line, then run-in labels opening a line):')
-        out += [f'  L{n}: {name}' + ('  (run-in)' if kind == 'run-in' else '') for n, name, kind in report.headings]
+        out.append('Likely headings (line; run-in: a label opening a line; glued: capitalised words run into a sentence):')
+        out += [f'  L{n}: {name}' + (f'  ({kind})' if kind != 'line' else '') for n, name, kind in report.headings]
     return out
 
 

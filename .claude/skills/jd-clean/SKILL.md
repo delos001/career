@@ -69,9 +69,10 @@ Only on a rerun (resume case 3). `save` below creates `<app_folder>/scratch/jd_b
 On a rerun, first ask: "Reuse your earlier headings, or confirm them again? (reuse / again)" On **reuse**, run `python scripts/ingest/jd_rerun.py headings --folder <app_folder>`:
 
 - If it reports an error, nothing was written: confirm the headings again (steps 1 to 9).
-- If it says the earlier cleaning marked no headings, go to Phase 7 with `--no-headings`.
+- If it says the earlier cleaning marked no headings, judge the `(glued)` entries as below; if none is kept, go to Phase 7 with `--no-headings`, otherwise run steps 2 and 5 to 9 on the kept ones.
 - Otherwise run step 3 over the whole JD. An added heading it could not place goes through step 3 too.
-- Make a list of the headings it could not place and those accepted in step 3, then run steps 2 and 5 to 9 on it (skip steps 1 and 4). If the list is empty, go to Phase 7.
+- Judge the entries marked `(glued)` in the "Likely headings" list that Phase 5 printed as step 1 says, skipping any it already placed: a reused heading cannot catch a heading or label glued into a line that the earlier cleaning missed.
+- Make a list of the headings it could not place, those accepted in step 3 and the glued ones kept, then run steps 2 and 5 to 9 on it (skip steps 1 and 4). If the list is empty, go to Phase 7.
 
 Definitions:
 
@@ -81,7 +82,7 @@ Definitions:
 
 Steps:
 
-1. Take the "Likely headings" list that Phase 5 printed. Remove from the list any entry that is not a heading (this changes the list, not `jd.md`). Add to the list any heading it missed, spelled exactly as in the JD.
+1. Take the "Likely headings" list that Phase 5 printed. Remove from the list any entry that is not a heading (this changes the list, not `jd.md`). Add to the list any heading it missed, spelled exactly as in the JD. An entry marked `(glued)` is a run of capitalised words that runs into a sentence; most are a sentence's own opening words ("The Associate", "Partner with Clinical") and come off the list. Keep one that names a section ("What You Will Do"). One that labels its own line but lost its colon ("Technical Proficiency Proficient with ...") is not a heading: ask "Line <n> opens with a label missing its colon: "<the label>". Add the colon? (yes / no)", and on yes add the colon after the label in `jd.md`.
 2. Where it is unclear whether a line is a heading, or which heading level it belongs to, ask, one line per message: "Line <n> may be a heading: "<the line's first 14 words>". What is it? (heading / subheading / neither)".
 3. Find text with no heading of its own that would fall under an unrelated heading (pay, benefits, an equal-opportunity statement, a company description after the last part of a section). For each, suggest a generic heading (such as `Compensation`) and ask, one per message: "Line <n> starts <what the text is, such as pay details> under "<the heading above>". Add the heading "<suggested>" above it? (yes / no / another name)".
 4. If the list is now empty, ask: "I found no section headings in the job description. Is that right? (yes / no)", with the `jd.md` link. Once confirmed, go to Phase 7, which then runs with `--no-headings`.
