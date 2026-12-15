@@ -442,7 +442,16 @@ def missing_stops(lines, report):
 # ---------------------------------------------------------------------------
 
 def _is_paragraph(line):
-    return len([s for s in jd_sentences._sentences(line) if s.strip()]) >= 2
+    """True when the line holds two or more sentences.
+
+    A sentence that opens with a digit is not counted: jd_sentences.py splits
+    there so each requirement is its own unit, but for layout a list item such
+    as 'Senior experience in applied AI. 4+ years of leadership experience'
+    (LexisNexis APP-004) is still one item, and counting it as a paragraph
+    pulled it out of its list.
+    """
+    parts = [s for s in jd_sentences._sentences(line) if s.strip()]
+    return len([s for k, s in enumerate(parts) if k == 0 or not s.strip()[:1].isdigit()]) >= 2
 
 def _is_lead_in(line):
     return line.rstrip().endswith(':')

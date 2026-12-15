@@ -3593,6 +3593,25 @@ def test_jd_units_break_before_a_sentence_opening_with_a_digit():
                      'Reports to Dr. 5 leads at Acme Inc. 3 sites'], texts
 
 
+def test_jd_list_item_split_before_a_digit_stays_in_its_list():
+    """Shipped 2026-12-15: once a digit opened a sentence, the layout step read
+    'Senior experience in applied AI. 4+ years of leadership experience'
+    (LexisNexis APP-004) as a two-sentence paragraph and pulled the first
+    requirement out of its list. A break before a digit no longer makes a
+    paragraph; two ordinary sentences still do.
+    """
+    sys.path.insert(0, os.path.join(SCRIPTS_DIR, 'ingest'))
+    import jd_normalize
+    report = jd_normalize.Report()
+    lines = ['## Requirements', '',
+             'Senior experience in applied AI. 4+ years of leadership experience',
+             'Familiarity with vector databases',
+             'Ability to design data pipelines']
+    out = jd_normalize.mark_lists(lines, report)
+    assert out[2].startswith('- ') and out[3].startswith('- ') and out[4].startswith('- '), out
+    assert jd_normalize._is_paragraph('The team is growing. You will lead it.')
+
+
 def test_jd_review_applies_fixes_together_and_deletes_a_later_copy():
     """Shipped 2026-12-04: deleting the later copy of a repeated line was always
     refused, since the word check took the deleted words from their first
