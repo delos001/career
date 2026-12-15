@@ -47,6 +47,7 @@ N3a Does it assign work without saying what the work is?
     no  -> N4
 
 N4  Is it a term the person must accept to hold the job, or their legal right to work in the country, rather than work they do or a qualification they have?
+    A physical demand of the job (standing, sitting, lifting, staying in one place) is a term, even when worded as an ability ("Able to ...").
     yes -> condition
     no  -> N4b
 
@@ -67,6 +68,7 @@ N6  Could a candidate use it to judge whether they fit this role?
     no  -> boilerplate
 
 N7  Is it a term the person must accept to hold the job, or their legal right to work in the country, rather than work they do or a qualification they have?
+    A physical demand of the job (standing, sitting, lifting, staying in one place) is a term, even when worded as an ability ("Able to ...").
     yes -> condition
     no  -> keep
 ```
