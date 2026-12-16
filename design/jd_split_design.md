@@ -1,0 +1,156 @@
+# Job description split: design and reasoning
+
+Written 2026-12-16 so a new session can continue without the user explaining it again. Methods and tests: `design/linguistic_methods.md`. Where an item is not marked as the user's decision, it is a proposal and can change.
+
+## Goal
+
+Write a persuasive CV that gets the candidate an interview. The split serves that goal by giving every later step the same accurate, linked pieces of the job description.
+
+If agents parse the job description differently each time, or miss a key piece, the CV suffers. That is why the split must be accurate, consistent and cheap.
+
+## Words used here
+
+- **Sentence:** one unit of `scratch/jd_sentences.md`.
+- **Piece:** a word or phrase from the sentence that a later step can use by itself.
+- **Link:** which other piece a piece belongs to, named by the question it answers.
+- **Rough cut:** splitting a sentence into its separate main actions, before finding pieces.
+- **Node:** one question with a fixed set of answers. **Terminal node:** an end point that gives a result instead of a question.
+- **Branch:** what follows from one answer, through every node below it. A question with two answers has two branches.
+- **Add a branch:** give an existing question another answer, so the tree gets wider. **Add a level:** put a new question under an existing answer, so that branch gets deeper. These are different fixes; say which one is meant.
+- **Raw or original job description:** when the user says this, they mean the original text before any cleaning or splitting. They do not mean the file `jd_raw.txt`.
+
+## What the user has decided
+
+- **Linguistic methods drive the split, not prose.** Weeks of prose rules for scenarios never reached the needed accuracy, and token use grew with every patch. Do not go back to it. More than one method may be combined.
+- **The agent must be able to reason through any sentence, including ones never tested.** Do not fit the tree to the 26 saved job descriptions.
+- **A failed case is fixed by weighing the options in "When the split gets something wrong" below,** never by automatically rewording a question, and never by a rule, word list or example written for that one sentence. Examples normally live in test sets, not in the instructions.
+- **Questions from the linguistic methods keep their own form.** Never turn them into yes/no, or replace them, for the sake of simpler answers.
+- **When adding a level to a branch, consider a yes/no or two-answer question first, if it suits that step.** This is a suggestion, not a requirement: the best question for the decision wins, whatever its form. The user's reason: an LLM answers a simple yes/no more consistently than a question asking it to interpret or categorize. In any form, answers must not overlap; keep to fewer than 6 or 7.
+  - Evidence is mixed. In version 1 nearly all differences between runs came from the questions with several answers (Q4, Q5, Q6, Q8), though those are also the harder decisions. Against it: one paper found trees with several specific answers generally beat yes/no trees (`design/linguistic_methods.md`, section 6, low confidence for this task).
+  - Consistent is not the same as right: the yes/no list question (Q7) gave nearly the same answer in every run and caused the largest error.
+- **The split is done once, here, and later steps use it.** Gap analysis's own split is removed once this works (GitHub issue named under Status).
+- **Existing downstream steps are adjustable.** Never reject a split design because today's gap analysis, retrieval or cv-targeted handles it badly.
+- **Meaning must survive the split.** Pieces stay linked, and examples such as tools are kept.
+- **Pass line:** 1% wrong (`jd-split-meaning-rules-2026-12` in `design/design_decisions.md`).
+- **Test agents run on Opus,** the model real runs use. Set it explicitly; agents otherwise inherit the session's model.
+
+## Ideas the user raised, still open
+
+- **Different trees for different sentence types.** In a random 130 of the 891 kept sentences: 56 start with the work, 48 are candidate phrases ("Experience with..."), 19 have the role as subject, 7 are other (one reader, not checked). Proposal: sort by grammatical form, since headings vary.
+- **A rough cut first.** Only 9 of 102 sentences in the split depth test needed one.
+- **Some sentences may not need splitting** if the split adds nothing later.
+- **Pull out key duties, skills and impact, and tag them on the sentence.** Concern: repeating the sentence's words bloats what every later step reads.
+
+## Target shape (proposal, user called the approach reasonable)
+
+Sentence: "Oversee the technical strategy, design standards, and lifecycle management for enterprise visual analytics environments (e.g., Spotfire, R/Shiny, Tableau, Power BI)."
+
+| # | Piece | Belongs to | Question it answers |
+|---|---|---|---|
+| 1 | Oversee | (main action) | |
+| 2 | the technical strategy | 1 | oversee what? |
+| 3 | design standards | 1 | oversee what? |
+| 4 | lifecycle management | 1 | oversee what? |
+| 5 | enterprise visual analytics environments | 2, 3, 4 | for what? |
+| 6 | Spotfire, R/Shiny, Tableau, Power BI | 5 | such as? |
+
+- **How it works:** ask a short question of a piece already found; the words that answer it are the next piece, already linked. Repeat until no question has an answer left in the sentence. This is the part the user agreed could make it consistent.
+- **A phrase that could belong to several pieces:** try it with each one ("strategy for these environments", "standards for these environments"). Link it to every piece where it makes sense. This is one question for any sentence, not a scenario rule. Not yet agreed or tested.
+- **Other readings can be valid.** The user read the same sentence with "oversee enterprise visual analytics environments" as the main piece and the rest as its parts. What matters is that every run picks the same reading and no meaning is lost.
+- **Exact words:** start with the sentence's own words, because a script can check them. The user left this to be worked out in testing.
+
+## How the later steps use it
+
+| Step | Reads today | What it needs from the split |
+|---|---|---|
+| **Retrieval** (`retrieval-scorer`) | Requirement rows from `jd_needs.md`, plus the full `jd.md` for context. Scores every profile entry 0 to 1 against the rows. | Pieces that name the work, setting and tools, so it finds experience that matches or is equivalent under another name. |
+| **Gap analysis** (`gap-detector`) | Requirement rows from `jd_needs.md`. Splits each into parts with a paragraph of prose, then proves each part from the profile. | The pieces themselves, so it stops splitting and only judges. |
+| **CV writing** (`cv-targeted`, `cv-architect`) | `jd_needs.md`, `retrieval.md`, `gap_analysis.md`, profile, level and tier. It does not read `jd.md`; its hiring-manager reviewer does. | The job's own phrases to ground a bullet in, and pieces at different levels to choose from. |
+
+- **Choosing by level (user):** for a senior director the bullet can use "oversee", "technical strategy", "enterprise environments". For an individual contributor it can use "design standards", "lifecycle management" and the tools, backed by work creating them. The job's level comes from role-classify. cv-targeted will need an instruction to choose this way.
+- **Equivalents (user):** retrieval should find equivalent experience, not only the same words, so cv-targeted has it when drafting.
+- **History:** every real application started from the original job description. In role-intake an agent pulled a requirement list from it, and gap analysis judged that list. No real run has used a job description split into sentences. Nothing writes `jd_needs.md` since 2026-12-01.
+
+## Evidence so far
+
+Split depth test, 3 applications, 14 gap-detector runs, 3 reviewers, Opus (`temp/jd_split_review/split_depth_test/results.md`):
+
+- Feeding gap analysis whole sentences or fully split ones gave similar results: 21 errors (average of two runs) against 27. The requirement lists from the real applications gave 31, mostly by dropping content.
+- **What it does not show:** that a split is not needed. Gap analysis split every version again itself, so a shared split that replaces its own was never tested.
+- Gap analysis's own split varies: 95 and 103 parts from identical sentences.
+- Full splitting by the old prose splitter invented pairings the sentence never made.
+- Cost: one old splitter run billed about 68,000 tokens; a gap-detector run averaged about 640,000. The test billed 12.8 million. Measure one run before estimating a batch.
+- Retrieval and CV writing have not been tested with any version.
+
+## Status and next step
+
+- **Not built.** The live Phase 4 of `.claude/skills/jd-extract/SKILL.md` still uses the old prose splitter. The v27 tree (`temp/jd_split_review/tree_test/v27/tree.md`) was rejected as prose; do not extend it.
+- **Version 1 written and tested (2026-12-16):** `temp/jd_split_review/linguistic_split/v1/split.md`, 598 words, questions only, each naming its source. Three Opus runs on 30 unseen sentences: same pieces in 28, same pieces and links in 24, same question names too in 13. Results and causes: `v1/results.md` in that folder.
+- **Main fault:** lists in front of a shared noun are cut apart ("statistical" as a piece of "scientific, statistical, clinical, and technology stakeholders"), in 8 of 30 sentences and the same way in every run. Agreement alone does not show accuracy; read the splits too.
+- **Version 2 tested (2026-12-16)** (`v2/split.md`, 694 words; `v2/results.md`). Blind reviewer: 1 of 60 sentences with a major error, none in the 30 new ones. Agreement is the weaker side: same pieces and links in all three runs for 39 of 60. Its fixes:
+  1. Lists cut apart from a shared noun: a new level under "yes, it is a list", asking of each item "Alone, does this item answer the question?" (QA-SRL; user approved 2026-12-16). Rejected: QA-Noun's "What kind of [last noun]?", which would join degree lists ("engineering, or a related field"). Accepted cost: "scientific, statistical, clinical, and technology stakeholders" stays one piece. Doubtful case to check: noun pairs such as "scalable data and analytics capabilities".
+  2. `of what` against `where/when` for a phrase after a noun ("across regions"): merged, `of what` covers place and scope after a noun (Claude's choice; names only, no later step reads them yet). Undo if a later step needs places by name.
+  3. A phrase that fits both the action and its object ("Realise enhanced CRA productivity through optimised automation"): link it to the action (user approved 2026-12-16). Version 1 said the object. Check that phrases the runs already agreed on ("across regions") stay consistent.
+  4. Names only (Claude's choice): `into what` added for what something is turned into; one question per piece.
+  5. An amount became the main piece ("Minimum of 5 years of Contract Research Organization (CRO) and Life Sciences experience"): new level Q1a, "Is that noun an amount of something else?", and QA-Noun's amount question as a new branch, `how much` (user approved 2026-12-16). Wanted result: "of ... (CRO) and Life Sciences experience" is main, "Minimum of 5 years" belongs to it. **If this fails or breaks something else, consider a separate tree for this type of sentence (user):** it states what the candidate must have, not what the role does.
+- **Show the user the real sentence and each run's pieces** when an error needs their decision. Bring only errors that change the pieces or links; settle naming alone.
+- **Version 3 tested (2026-12-16)** (`v3/split.md`, 802 words; `v3/results.md`). Not clearly better than version 2. Same pieces and links in all three runs for 40 of the shared 60, against 39. Blind reviewer on those sentences: no major errors in either version, minor errors in 14 against 5. On 30 new sentences: 4 with a major error, 3 of them list items that lost words from the first item ("external data strategy / execution"). Fix 1 kept its target list whole but joined six lists version 2 cut correctly; fixes 2 and 3 worked or mostly worked. Its fixes:
+  1. The list question is now the swap test, "Put this item in place of the whole list. Does the sentence still hold?", with a new level under "no" asking whether a word from a later item is missing (user approved 2026-12-16). It replaces version 2's question, under which two of three runs cut "at the intersection of clinical operations, process transformation, analytics, and emerging technologies"; the user wants that list whole. Check that the shared-noun lists version 2 fixed still come out right.
+  2. Joined verbs are equals: new level Q3a. A verb joined to an earlier one by a comma, "and" or "or", in the same form, gets that verb's link ("aims to uncover ..., rigorously validate ..., and spearhead ..."; user approved 2026-12-16). It also applies the shared-object test inside clauses, where version 2's runs disagreed.
+  3. A phrase that fits a piece and the piece above it goes to the one above ("12 years of experience in strategy execution, ... or a similar role within a large-scale EPMO": the EPMO belongs to "experience"; user approved 2026-12-16). This widens version 2's choice of the action over its object. Must still hold: in "Oversee the technical strategy, design standards, and lifecycle management for enterprise visual analytics environments", the environments belong to the three items, because "oversee for environments" does not work.
+  4. Name only (Claude's choice): the thing acted on is `what` even when it comes first ("may be considered").
+  5. Left alone for now: lists where both readings are fair ("within biotech, pharmaceutical, or CRO environments"), 5 sentences. Trained annotators disagree on these too.
+- **Versions 4 to 7 tested (2026-12-16)**, results, causes and limits in `v7/results.md`. The user asked for the finished split, not a step-by-step review, and capped the work at three rounds after version 4; all three are used.
+- **Version 7 is at the pass line on sentences never used for tuning:** 158 sentences, 1,043 pieces; 0.8% wrong counting errors both blind reviewers found, 1.2% counting every error either found. All three runs gave the same pieces and links for 114 of 158 (72%); any two runs share 92% to 96% of pieces with the same links. Not built into jd-extract.
+- **What versions 4 to 7 settled (Claude's choices, open to change):**
+  - Four steps in order: main pieces, other verbs, objects, leftover phrases.
+  - Words in braces repeat words from the same sentence that a piece needs: `{external data} execution`. A script checks they come from the sentence. This ends the choice between a broken item and a merged list, so "scientific, statistical, clinical, and technology stakeholders" is now cut, each with `{stakeholders}`.
+  - Joined verbs are separate pieces linked to the object they share. This replaces the shared-object test (RST 2.5).
+  - "Required" and "preferred" are `how firm`, linked to the thing asked for, when that thing is a noun.
+  - `tidy.py` fixes where introducing words sit, after the agent's run and before any check.
+- **Next:**
+  1. "Including ... and ..." names parts and should be listed (already decided in `jd-split-meaning-rules-2026-12`); the tree keeps them in one piece. It is 5 of version 7's 12 errors. Untested.
+  2. Build it into jd-extract Phase 4: a dedicated agent in place of `jd-splitter`, with `tidy.py` and `check_v4.py` made into repo scripts. Measure its cost: about 209,000 billed tokens for 80 sentences with a general-purpose agent.
+  3. Try the output on retrieval, gap analysis and CV writing.
+- **After it works:** remove gap analysis's split, GitHub #107.
+
+## When the split gets something wrong: options to weigh
+
+**Changing the question's wording is one option, not the default (user, 2026-12-16).** It is easy to overdo, and repeated rewording ends in a tree that no longer reflects the linguistic methods. Version 1 did well because it followed them. "Source" below says who raised the option.
+
+| Option | Fits when | Watch for | Source |
+|---|---|---|---|
+| **Leave it** | The difference changes nothing a later step does, or trained people also disagree on it | Calling a real error harmless | Claude |
+| **Add a branch (wider)**: a new answer to an existing question | A case fits none of the question's answers | Answers that overlap; more than 6 or 7 answers | User |
+| **Add a level (deeper)**: a new question under an existing answer | One answer covers two cases that need different handling | More steps, so more places to go wrong | User |
+| **Use another linguistic method's question** | The method in use has no test for this, or a weak one | Two methods answering the same question differently | User |
+| **Use a separate tree for a sentence type** | Errors cluster in one grammatical form | The first sort must be very easy; a wrong sort spoils everything after it | User |
+| **Reword the question** | The test is right but its words are read two ways | Rewording again and again; fitting it to the failed sentence | Claude |
+| **Merge or remove answers** | Two answers overlap and no later step needs them apart | Losing a distinction that is needed | Claude |
+| **Reorder the questions** | The right question exists but is asked too late | New errors in sentences that were fine | Claude |
+| **Let a script do it** | The decision can be made from the text alone, or an output can be checked | Word lists that only fit known sentences | Claude |
+| **Run twice and settle only the differences** | Runs disagree, and no better test exists | Cost; does nothing for errors every run makes | Claude |
+| **Fix the input** | The sentence itself is broken | Belongs in jd-clean, not in the tree | Claude |
+| **Add a definition** | A grammar term is applied differently by different runs | Definitions growing into prose | User |
+| **Add an example** | Nothing above works | Agents copy the example; examples otherwise stay in the test sets. Ask the user first | User |
+| **Add a rule at the end of a branch** | Accuracy is already very good and a few odd cases remain | Never before that point; a list of rules is the method that failed | User |
+
+There may be others. Add them here.
+
+**Before choosing**
+1. Name the question that failed and why: no question covers it, answers overlap, right question read wrongly, or wrong order.
+2. Say how many sentences it affects. One sentence is not a reason to change the tree.
+3. Compare at least two options from the table and say why one wins.
+
+**Guarding the method**
+- Version 1 is the baseline. Keep every version; compare each new one with version 1 and the one before.
+- Make one change at a time, or keep changes separate enough to see which one helped.
+- Drop a change that breaks sentences that were right, or does not help on sentences not seen before.
+- Every question still names its source in `design/linguistic_methods.md`. One with no source needs the user's agreement and is marked as a project decision.
+- **No word limit (user dropped it 2026-12-16):** it measured length, not drift into prose. Report each version's word count as a warning sign: if it keeps growing while accuracy does not, the tree is being patched; stop and say so.
+
+## Asking the user
+
+- The user decides goals, scope and trade-offs. Do not ask them to choose technical details they have no basis to judge; decide, say why, and test.
+- Put one concrete sentence from a job description in any question, and say what the answer changes.
+- An example the user gives is an illustration, not a specification.

@@ -5,6 +5,8 @@ Items blocking specific work that need answers now. When answered, move resolved
 ## Active
 
 ### Role extraction (raised 2026-11-24, testing)
+**The split step is now designed in `design/jd_split_design.md` (2026-12-16), with its methods in `design/linguistic_methods.md`.** It replaces the one-fact-statement splitting described below; the O*NET matching questions are unchanged.
+
 Two steps: split each kept JD line into requirements, then give each a category that retrieval, gap analysis and CV writing can use.
 
 **Current direction (user, 2026-12-01).** Claude splits each kept line into one-fact statements; a search pulls O*NET candidates; Claude picks one or none; the "none" statements (who the work is for, where, why, how big) go to a small set of our own categories. O*NET is evaluated as one layer, not the whole answer. spaCy and the DenseX model are dropped (`design_decisions.md` `role-extract-splitter-2026-12`).
