@@ -40,6 +40,8 @@ If agents parse the job description differently each time, or miss a key piece, 
 - **A rough cut first.** Only 9 of 102 sentences in the split depth test needed one.
 - **Some sentences may not need splitting** if the split adds nothing later.
 - **Pull out key duties, skills and impact, and tag them on the sentence.** Concern: repeating the sentence's words bloats what every later step reads.
+- **Can the split's question column replace the old categories** (function, means, working style, qualification; `requirement-kinds-2026-11`)? Only partly (Claude, 2026-12-16, from version 8 output): a main verb is usually a duty, but "Bachelor's degree", "Deep proficiency" and "Strong communication skills" all come out as `main`, so telling them apart still needs a judgment.
+- **Total cost of jd-extract (user's concern, 2026-12-16).** Median tokens per run from past transcripts: marking 53,000, split 82,000, gap-detector 639,000. The split does not make gap analysis cheaper, since most of what the detector holds is the files it reads. Proposals, not decided: one agent for both categories and ranking, not two; give the detector less of the profile to read.
 
 ## Target shape (proposal, user called the approach reasonable)
 
@@ -120,10 +122,15 @@ Split depth test, 3 applications, 14 gap-detector runs, 3 reviewers, Opus (`temp
   - **Correction:** Q4 in versions 1 to 8 was recorded as the user's decision but was wider than it. The user decided it for "work closely with ... to evaluate solutions, support adoption" (2026-12-15) and had left "Serve as a strategic partner by translating ..." open. Version 9's Q4 does not cover "by".
   - **Main is a position, not importance (user, 2026-12-16):** when a sentence can be read two ways ("negotiate" or "reduce costs"), either may be main, because retrieval and cv-targeted choose the angle that fits the role and the experience available. Later steps must therefore treat every action as something to match, not only the main one.
 - **Next:**
-  1. Run the final round on version 10, now in the agent file, by `v10/test_plan.md`. It fixes causes 1 to 3 in `v9/results.md`. The user approved one round, then tuning stops (2026-12-16).
+  1. Run the final round on version 10, now in the agent file, by `v10/test_plan.md`. It fixes causes 1 to 3 in `v9/results.md`. The user decides after seeing its results whether tuning stops or continues (2026-12-16; replaces "one round, then tuning stops").
   2. Build it into jd-extract Phase 4, as a call to the agent, with `tidy.py` and `check_v4.py` made into repo scripts. The user removed `jd-splitter` 2026-12-16, so Phase 4 cannot run until then; `scripts/jd_split_check.py`, `scripts/jd_split_review.py` and the references to them go in the same change.
-  3. Settle ranking before trying retrieval: retrieval reads `jd_needs.md`, which nothing writes, and its script takes priority from the ranking.
-  4. Try the output on retrieval, gap analysis and CV writing.
+  3. Put the pieces back together by script, following the links (user, 2026-12-16): one line per main piece with its parts under it, so ranking, retrieval and gap analysis read whole lines, not about 300 loose pieces. **Full plan: `design/jd_split_rewrite_plan.md`.** Known limits: some lines will read awkwardly, and a wrong link becomes a wrong requirement.
+     - Build nothing until split testing is finished (user, 2026-12-16).
+     - Repeat shared words for each main action (user, 2026-12-16). Risk: too many lines if every shared piece is repeated.
+     - Count the wrong lines before adding an agent to correct them against the full sentence (user's idea; still open).
+     - If that agent is added, it writes corrections only, and a script applies them.
+  4. Settle ranking before trying retrieval: retrieval reads `jd_needs.md`, which nothing writes, and its script takes priority from the ranking.
+  5. Try the output on retrieval, gap analysis and CV writing.
 - **After it works:** remove gap analysis's split, GitHub #107.
 
 ## When the split gets something wrong: options to weigh
