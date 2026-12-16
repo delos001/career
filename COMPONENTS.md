@@ -142,9 +142,9 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Purpose**: Break the JD into numbered units, set aside employment conditions, organizational competencies and boilerplate, and split each kept unit into single statements. Requirement extraction is being redesigned (2026-12); until it is wired in, nothing writes `jd_needs.md`. Split out of role-classify 2026-11-16 (`role-extract-split-2026-11`).
 - **Status**: Designed; Phases 0 to 4 only.
 - **Inputs**:
-  - Rules: `rules/global-rules.md`; the SENTENCES section of `rules/jd-processing.md` (the unit definition, via `jd_rules_slice.py`).
+  - Rules: `rules/global-rules.md`.
   - Agents: `jd-marker`, `jd-splitter`.
-  - Scripts: `scripts/display/introduce.py`, `scripts/jd_sentences.py`, `scripts/jd_marks.py`, `scripts/jd_split_check.py`, `scripts/dispatch_prompt.py`, `scripts/jd_rules_slice.py`.
+  - Scripts: `scripts/display/introduce.py`, `scripts/jd_sentences.py`, `scripts/jd_marks.py`, `scripts/jd_split_check.py`, `scripts/dispatch_prompt.py`.
   - Files: `jd.md`, `session_log.md` (its JD cleaned date, checked before Phase 0).
   - User input: APP-NNN.
 - **Outputs**: `<scratch>/jd_sentences.md`, the JD as numbered units, with marked units in its appendix; `<scratch>/jd_split.md`, each kept unit as single statements.
@@ -804,7 +804,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 - **Purpose**: Shared parsing for the rules slicers. Splits a rules file into its opening and `## <KEY>: <name>` sections, and slices by key. Knows no key meanings: each slicer passes its valid keys and its shared key. A heading with no key or an unknown key is an error.
 - **Status**: Designed
-- **Inputs**: Called by `profile_rules_slice.py`, `cv_rules_slice.py` and `jd_rules_slice.py`.
+- **Inputs**: Called by `profile_rules_slice.py` and `cv_rules_slice.py`.
 - **Outputs**: Section text; `ValueError` naming each unroutable heading.
 
 #### scripts/cv_rules_slice.py
@@ -812,13 +812,6 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Purpose**: Print the part of a `rules/cv/` rules file a CV drafting step needs: the opening, every `ALL` section, and the requested steps' sections. Keys are the drafting steps listed in the script (`PLAN`, `SUM`, `COMP`, `EXP`, `EPR`, `PROJ`, `CRED`, `TECH`, `CUT`). Without `--key`, the whole file.
 - **Status**: Designed; not yet called by cv-targeted (wired with the CV rebuild's key-assignment pass).
 - **Inputs**: Args (`<name>`, repeatable `--key`). Config: `config.yaml` (`paths.cv_rules`).
-- **Outputs**: Rules text on stdout. Errors to stderr with exit 1.
-
-#### scripts/jd_rules_slice.py
-
-- **Purpose**: Print the part of `rules/jd-processing.md` a JD-processing step needs: the opening, every `ALL` section, and the requested steps' sections (`## <KEY>` or `## <KEY>: <name>`). Keys are the steps listed in the script (`SENTENCES`, `SLOTS`). A requested key with no section is an error.
-- **Status**: Designed
-- **Inputs**: Args (repeatable `--key`). Config: `config.yaml` (`paths.rules`, `filenames.jd_rules_file`). Also imported by `jd_sentences.py` for the unit definition.
 - **Outputs**: Rules text on stdout. Errors to stderr with exit 1.
 
 #### scripts/profile_rules_slice.py

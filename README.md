@@ -272,7 +272,6 @@ career/
 │   └── settings.local.json
 ├── rules/
 │   ├── global-rules.md                  # cross-skill rules; deliberately minimal
-│   ├── jd-processing.md                 # rules per JD-processing step, read through jd_rules_slice.py
 │   ├── orientations/                    # AXIS 1: registry.md + one file per value
 │   │   ├── registry.md
 │   │   ├── transformation-strategy.md
@@ -331,7 +330,6 @@ career/
 │   ├── _shared_slicer.py                # splits a keyed rules file; fails on a missing or unknown key
 │   ├── profile_rules_slice.py           # ALL rules plus one entry type's section
 │   ├── cv_rules_slice.py                # ALL rules plus one CV drafting step's sections
-│   ├── jd_rules_slice.py                # ALL rules plus one JD-processing step's sections
 │   ├── app_id.py, company_slug.py       # ID and slug allocation
 │   ├── app_folder.py                    # new application folder (slug, ID, folder)
 │   ├── role_intake_assemble.py, session_log.py  # artifact assembly from templates

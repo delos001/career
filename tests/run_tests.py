@@ -2529,19 +2529,10 @@ def test_jd_breaks_into_numbered_units():
     assert old[0]['text'] == 'Defines measures.', old
     assert back['S-003']['heading'] == 'Duties > Measurement', back['S-003']
 
-    # 2026-11-19: what a unit is lives in the SENTENCES rules, and the file's header
-    # copies it from there, so the definition has one home outside the script.
-    import jd_rules_slice
-    repo_root, _ = _config.load()
-    sentence_rules = jd_rules_slice.slice_steps(jd_rules_slice.load(repo_root, cfg), ['SENTENCES'])
-    rule_line = next(line for line in sentence_rules.split('\n') if line.startswith('**Unit:** '))
+    # The file's header tells the agents that read it what a unit is (2026-11-19;
+    # the definition lives in the script since 2026-12-15).
     written = _util.read(os.path.join(folder, 'scratch', 'jd_sentences.md'))
-    assert f"- **Unit:** {rule_line[len('**Unit:** '):]}" in written, 'the header does not carry the rules file\'s unit definition'
-    try:
-        jd_sentences.unit_definition(sentence_rules.replace('**Unit:** ', '**Units:** '))
-        raise AssertionError('rules with no unit definition did not stop the script')
-    except ValueError:
-        pass
+    assert f'- **Unit:** {jd_sentences.UNIT_DEFINITION}' in written, 'the header does not carry the unit definition'
 
 
 def test_jd_marks_move_units_to_appendix():
@@ -2725,35 +2716,6 @@ def test_jd_split_check_fails_a_lossy_split():
     fixture_scratch = os.path.join(FIXTURE_APP, 'scratch')
     assert code == 0 and f'JD sentences: {os.path.join(fixture_scratch, "jd_sentences.md")}' in out \
         and f'Output file: {os.path.join(fixture_scratch, "jd_split.md")}' in out, out
-
-
-def test_jd_rules_slice_by_step():
-    """Built 2026-11-18: rules for each step that works on the JD live in
-    rules/jd-processing.md, one keyed section per step. A step gets only its
-    own sections; an unkeyed heading or an unknown key fails rather than
-    routing rules to the wrong step.
-    """
-    import jd_rules_slice
-    repo_root, cfg = _config.load()
-    text = jd_rules_slice.load(repo_root, cfg)
-    heads = lambda s: [ln for ln in s.splitlines() if ln.startswith('## ')]
-    sentences = jd_rules_slice.slice_steps(text, ['SENTENCES'])
-    assert sentences.startswith('# JD processing rules') and heads(sentences) == ['## SENTENCES'], heads(sentences)
-    slots = jd_rules_slice.slice_steps(text, ['SLOTS'])
-    assert heads(slots) == ['## SLOTS'], 'the slots slice carried another step\'s rules'
-    planted = text + '\n## RANKX: Ranking\n\nA rank rule.\n'
-    for bad, why in ((planted, 'an unknown section key'), (text + '\n## Kinds\n', 'a heading with no key')):
-        try:
-            jd_rules_slice.slice_steps(bad, ['SENTENCES'])
-        except ValueError:
-            continue
-        raise AssertionError(f'{why} was accepted')
-    try:
-        jd_rules_slice.slice_steps(text, ['BOGUS'])
-    except ValueError:
-        pass
-    else:
-        raise AssertionError('an unknown step key was accepted')
 
 
 def test_bar_is_set_by_rule():

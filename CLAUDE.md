@@ -22,6 +22,7 @@
 - Scripts: one concern per file; derive vocabularies (such as ID prefixes) from the source documents; no entry counts in schemas.- A structural QC finding is fixed in the script or template that produced it, not in the artifact. Re-read a shared script first; a parallel session may have fixed it.
 - Artifact skills fix QC findings inside a capped build loop; on failure they ship marked provisional and log to `design/build_issues.md`. The user never votes on QC checks.
 - Test a pipeline change on several applications, never one. A rerun batch probes the process: lead each finding with its root cause, checked across applications. After an agent fails test cases twice, lay out its steps before patching rules. Define categories (definition, examples, tests) before an agent labels anything.
+- An agent that splits or classifies follows a decision tree: every step is a node with discrete, non-overlapping answers. A failed case is fixed by a node, never by prose, scenario wording or word lists; examples live in the test sets, not the instructions.
 - Every addition must show yield; add one, cut one. A temporary fix gets no documentation. Do not widen a decided fix with edge cases.
 - One observed case is evidence of need. Do not argue against an addition because nothing downstream consumes it yet, or because few applications show it.
 - After any change, grep for references to what moved and sync `COMPONENTS.md`.

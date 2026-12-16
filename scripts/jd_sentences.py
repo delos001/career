@@ -49,7 +49,6 @@ import sys
 
 import _config
 import _util
-import jd_rules_slice
 import jd_extraction_tables
 
 
@@ -191,18 +190,11 @@ def sentence_id(unit_id):
     return re.match(r'S-\d+', unit_id).group(0)
 
 
-# What a unit is lives in the SENTENCES section of the JD rules file, on a line
-# opening '**Unit:** '. The header copies it from there, so the definition is
-# never typed into this script and has one home.
-_UNIT_LABEL = '**Unit:** '
-
-
-def unit_definition(sentence_rules):
-    """Return the unit definition from the SENTENCES rules text; raise when it is missing."""
-    for line in sentence_rules.split('\n'):
-        if line.startswith(_UNIT_LABEL):
-            return line[len(_UNIT_LABEL):].strip()
-    raise ValueError(f'the SENTENCES rules have no line opening "{_UNIT_LABEL.strip()}"; nothing written')
+# What a unit is, printed in the file's header for the agents that read it.
+# This script is the one place that cuts units, so the definition lives here.
+# (Until 2026-12-15 it was read from the SENTENCES section of
+# rules/jd-processing.md, which was removed.)
+UNIT_DEFINITION = 'one sentence of the job description, semicolons included (S-046).'
 
 
 # The appendix heading, and each mark's group heading in the order printed.
@@ -219,10 +211,10 @@ def _unit_line(u):
     return f"- {u['id']} (L{u['line']}) {u['text']}"
 
 
-def render(unit_list, jd_path, definition, marks=None):
+def render(unit_list, jd_path, marks=None):
     """Return the jd_sentences.md text for the units.
 
-    definition is unit_definition()'s text. marks maps a Unit ID to a
+    marks maps a Unit ID to a
     MARK_GROUPS key (jd_marks.py apply); those units go to the
     appendix instead of the outline, in JD order within their group.
     """
@@ -231,7 +223,7 @@ def render(unit_list, jd_path, definition, marks=None):
     out = ['# JD sentences', '',
            f'From `{jd_path}`: {sentences} sentences, {len(unit_list)} units.', '',
            'How to read this file:', '',
-           f'- **Unit:** {definition}',
+           f'- **Unit:** {UNIT_DEFINITION}',
            '- **Unit ID:** every unit has its own line and Unit ID; drop the letter to get the sentence. '
            'Units are listed in job-description order, under their section heading.',
            '- **Line:** the `jd.md` line the unit came from, in parentheses.',
@@ -262,8 +254,7 @@ def build(folder, repo_root, cfg, marks=None):
 
     The units always come from jd.md, so a rewrite with marks re-derives the
     outline instead of editing the old file. Raises FileNotFoundError or
-    ValueError, writing nothing, when jd.md is missing or empty or the SENTENCES
-    rules have no unit definition.
+    ValueError, writing nothing, when jd.md is missing or empty.
     """
     fn = cfg['filenames']
     jd_path = os.path.join(folder, fn['jd_file'])
@@ -272,10 +263,8 @@ def build(folder, repo_root, cfg, marks=None):
     unit_list = units(_util.read(jd_path))
     if not unit_list:
         raise ValueError(f'{jd_path} holds no JD text after its headings; nothing written')
-    sentence_rules = jd_rules_slice.slice_steps(jd_rules_slice.load(repo_root, cfg), ['SENTENCES'])
-    definition = unit_definition(sentence_rules)
     dest = os.path.join(folder, fn['scratch_subdir'], fn['jd_sentences_file'])
-    return dest, render(unit_list, jd_path, definition, marks), unit_list
+    return dest, render(unit_list, jd_path, marks), unit_list
 
 
 # ---------------------------------------------------------------------------

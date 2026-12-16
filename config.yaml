@@ -30,7 +30,6 @@ filenames:
   research_file_template: research_file.md      # in the templates/ folder
   introductions: introductions.yaml            # next to scripts/display/introduce.py
   axis_registry: registry.md                   # in each rules/<axis>/ folder
-  jd_rules_file: jd-processing.md              # in the rules folder; rules for each step that works on the JD, read by section through jd_rules_slice.py
   jd_needs_file: jd_needs.md                  # in each application folder; the requirements and ranked needs. Nothing writes it since 2026-12-01; retrieval, gap analysis and role-classify read it
   jd_sentences_file: jd_sentences.md           # written into <app-folder>/scratch/ by scripts/jd_sentences.py; the JD as numbered units in outline form, marked units in an appendix
   jd_marks_file: jd_marks.md                   # in <app-folder>/scratch/; scripts/jd_marks.py prefill lists every unit, the jd-marker agent fills each Answer, jd_marks.py apply reads it
