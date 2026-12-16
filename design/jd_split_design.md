@@ -108,10 +108,22 @@ Split depth test, 3 applications, 14 gap-detector runs, 3 reviewers, Opus (`temp
   - Joined verbs are separate pieces linked to the object they share. This replaces the shared-object test (RST 2.5).
   - "Required" and "preferred" are `how firm`, linked to the thing asked for, when that thing is a noun.
   - `tidy.py` fixes where introducing words sit, after the agent's run and before any check.
+- **Version 8 tested (2026-12-16) and is the current split**, held in `.claude/agents/jd-piece-splitter.md`; results in `v8/results.md`. One change from version 7: "including ... and ..." names parts and is listed, and no reviewer flagged one.
+  - **Cost:** 63,000 to 106,000 billed tokens for 26 to 65 sentences; 82,000 for an average job description.
+  - **Accuracy on 146 unused sentences (1,098 pieces):** 0.6% wrong counting errors both reviewers found, 1.2% counting every error either found. This leaves out example lists kept whole (decided in `jd-split-meaning-rules-2026-12`) and three errors made by `tidy.py`, since fixed; the corrected splits were not reviewed again.
+  - **Watch:** Q4 took "guiding project teams to implement" as a role that implements (WCT 022 S-006). One sentence so far, so the tree is unchanged.
+- **Version 8 on four postings no version had seen, with an audit of the tree (2026-12-16):** `v8/results_unseen_and_audit.md`. Wrong pieces 0.4% to 0.8% (both reviewers) and 1.1% to 1.5% (either). All three runs agree on 61% of 277 sentences; in 11% the main pieces differ. No wording from particular job descriptions was found in the tree; Q3 and Q4 have no linguistic source and cause 10 of the 24 real differences in main pieces.
+- **What the user wants on agreement (2026-12-16):** differences on truly ambiguous sentences are acceptable; where a sentence could fairly go two ways, a rule should make every run choose the same way; differences on clear sentences are a fault to fix.
+- **Version 9 written and tested for agreement (2026-12-16)** (`v9/split.md`, `v9/results.md`): all three runs agree on 69% of 124 sentences from four fresh postings, against version 8's 62% on four others. Accuracy not reviewed; not in the agent file. Two of its own changes cause new differences (joined adjectives after a verb; contractions). Decisions behind it:
+  - **Q3 (user: "try it", 2026-12-16):** "Whose is it?" (QA-Noun). "Skills, with the ability to communicate": the ability is the candidate's, so it is its own requirement.
+  - **Q4 (user, 2026-12-16):** "partner", "work with" and "collaborate" say who the work is done with, so the work verb is the main action ("Partner with CROs to align data transfers": align). A verb that is its own specific action stays main ("Negotiate with vendors to reduce costs": negotiate; "guiding project teams to implement new technology": guiding). If unclear, the first verb is main (Claude's choice, for consistency).
+  - **Correction:** Q4 in versions 1 to 8 was recorded as the user's decision but was wider than it. The user decided it for "work closely with ... to evaluate solutions, support adoption" (2026-12-15) and had left "Serve as a strategic partner by translating ..." open. Version 9's Q4 does not cover "by".
+  - **Main is a position, not importance (user, 2026-12-16):** when a sentence can be read two ways ("negotiate" or "reduce costs"), either may be main, because retrieval and cv-targeted choose the angle that fits the role and the experience available. Later steps must therefore treat every action as something to match, not only the main one.
 - **Next:**
-  1. "Including ... and ..." names parts and should be listed (already decided in `jd-split-meaning-rules-2026-12`); the tree keeps them in one piece. It is 5 of version 7's 12 errors. Untested.
-  2. Build it into jd-extract Phase 4: a dedicated agent in place of `jd-splitter`, with `tidy.py` and `check_v4.py` made into repo scripts. Measure its cost: about 209,000 billed tokens for 80 sentences with a general-purpose agent.
-  3. Try the output on retrieval, gap analysis and CV writing.
+  1. Run the final round on version 10, now in the agent file, by `v10/test_plan.md`. It fixes causes 1 to 3 in `v9/results.md`. The user approved one round, then tuning stops (2026-12-16).
+  2. Build it into jd-extract Phase 4, as a call to the agent, with `tidy.py` and `check_v4.py` made into repo scripts. The user removed `jd-splitter` 2026-12-16, so Phase 4 cannot run until then; `scripts/jd_split_check.py`, `scripts/jd_split_review.py` and the references to them go in the same change.
+  3. Settle ranking before trying retrieval: retrieval reads `jd_needs.md`, which nothing writes, and its script takes priority from the ranking.
+  4. Try the output on retrieval, gap analysis and CV writing.
 - **After it works:** remove gap analysis's split, GitHub #107.
 
 ## When the split gets something wrong: options to weigh

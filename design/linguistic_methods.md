@@ -113,26 +113,36 @@ Bies, Ferguson, Katz and MacIntyre, "Bracketing Guidelines for Treebank II Style
 
 Baker et al. 2010, "A Modality Lexicon and its use in Automatic Tagging", arxiv.org/abs/1410.4868. Local: `modality_lexicon_2010.txt`. Only the scheme (section 3) was read. A trigger word ("should", "want") is marked apart from its target, the thing it applies to. Requirement, permission and wanting are separate kinds. We take the trigger and target; `how firm` is our name.
 
+## 6c. FrameNet: verbs that only say work is shared
+
+FrameNet 1.7, frames "Collaboration" and "Discussion", framenet.icsi.berkeley.edu (read from the copy NLTK distributes). Local: `framenet_collaboration_discussion.txt`. Only these two definitions, their elements and their word lists were used.
+
+- **Collaboration** (partner, collaborate, cooperate, team up, work together): people "work together in some Undertaking". The Undertaking is a core element, so the verb does not name the work; something else in the sentence does.
+- **Discussion** (negotiate, discuss, confer): the talking is the action. Its Purpose is a peripheral element.
+- **What is ours:** the check "put 'together with' in place of the verb; is any work lost?", built on the Collaboration definition. FrameNet does not supply it.
+- "Coordinate", "liaise" and "consult" are not listed as verbs in FrameNet 1.7, so expect runs to differ most there.
+
 ## 7. Known limit
 
 No test, or set of tests, reliably separates a required phrase from an optional one for prepositional phrases (arxiv.org/abs/1809.07889, passages on diagnostic tests only). Expect the most errors there and on "-ing" phrases.
 
 ## Which split question comes from which source
 
-Version 7 (`temp/jd_split_review/linguistic_split/v7/split.md`), the current one. The split itself sits in a folder that is not in git.
+Version 10 (`.claude/agents/jd-piece-splitter.md`), in its final test. Q7's answer `including` (from version 8) is a project decision, `jd-split-meaning-rules-2026-12`.
 
 | Question | What it decides | Source |
 |---|---|---|
-| Q1 | Main action, main thing, or words that only say how firm | QA-SRL; modality (6b) |
+| Link rule | Something that could belong to several joined items is linked to all of them | Treebank 8 |
+| Q1 | Main action, main thing, or words that only say how firm | QA-SRL; modality (6b); FrameNet, Possession ("have", "possess": an Owner has a Possession), so the verb names no work. Adding "shown to be held" ("demonstrate") is ours |
 | Q2 | An amount is not the main thing | QA-Noun |
-| Q3 | A second thing the candidate must have is its own main thing | Project decision (`jd-split-meaning-rules-2026-12`) |
-| Q4 | "Partner with X to do Y": Y is the main action | Project decision (user) |
+| Q3 | A second thing the candidate must have is its own main thing | That it is separate: project decision (`jd-split-meaning-rules-2026-12`). The question "Whose is it?": QA-Noun, possession |
+| Q4 | "Partner with X to do Y": Y is the main action | FrameNet, Collaboration (6c); the line between "partner" and "negotiate" is the user's |
 | Q5 | Joined verbs are equals | DisSim |
-| Q6 | What any other verb is | RST 2.2, 2.3, 2.9; DisSim; Treebank 8.1 for a clause after a list |
+| Q6 | What any other verb is | RST 2.2, 2.3, 2.9; DisSim. The answer `not` is ours |
 | Q7 | Doer, object, examples, amount | QA-SRL; QA-Noun |
-| Q8 | Where a leftover phrase belongs | Treebank 5.2; shared modifiers |
+| Q8 | Where a leftover phrase belongs | Treebank 5.2.1: when the meaning is the same either way, the highest place. Trying the next piece down otherwise is ours |
 | Q9 | Which question it answers | QA-SRL; QA-Noun |
-| Q10 | Is it a list of different things | DisSim |
+| Q10 | Is it a list of different things | DisSim; Treebank 8.4.1: joined adjectives before a noun are one phrase |
 | Q11 | May the list be cut | Swap test: CALM, OpenIE6, Shaw |
 | Q12 | Does an item need a word from another item | Swap test: Shaw, OpenIE6; shared modifiers |
 
