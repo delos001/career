@@ -2380,7 +2380,7 @@ def test_jd_headings_go_on_their_own_lines_with_words_unchanged():
     assert code == 0, printed
     lines = _util.read(jd).splitlines()
     # 2026-11-24: each confirmed heading is also marked '## ', the only thing
-    # jd_sentences.py takes as a heading, including one already on its own line.
+    # jd_splitter.py takes as a heading, including one already on its own line.
     for heading in ('Description', 'Duties & Responsibilities', 'Additional Duties & Responsibilities', 'Compensation'):
         assert f'## {heading}' in lines, f'"{heading}" is not on its own line, marked:\n{lines}'
     assert 'Runs the cadence.' in lines, f'the nested heading was split twice:\n{lines}'
@@ -2424,7 +2424,7 @@ def test_jd_headings_go_on_their_own_lines_with_words_unchanged():
     # moved after jd-extract (2026-12-10), or research.md in an application
     # researched before then; unless a jd-clean rerun is rebuilding jd.md (JD
     # cleaned date pending). Before either, it needs no more than the session log.
-    import jd_sentences
+    import jd_splitter
     add_dir = os.path.join(RUN_DIR, 'add_heading')
     paid = os.path.join(add_dir, 'jd.md')
     _util.write(paid, '## Requirements\nA degree is required.\nThe salary range is $1 to $2.\n')
@@ -2432,7 +2432,7 @@ def test_jd_headings_go_on_their_own_lines_with_words_unchanged():
     assert code == 0, printed
     assert _util.read(paid).splitlines() == ['## Requirements', 'A degree is required.',
                                              '## [added] Compensation', 'The salary range is $1 to $2.'], _util.read(paid)
-    pay = jd_sentences.units(_util.read(paid))[-1]
+    pay = jd_splitter.units(_util.read(paid))[-1]
     assert (pay['section'], pay['text']) == ('Compensation', 'The salary range is $1 to $2.'), pay
     code, printed = run(script, paid, '--add', 'Compensation', '4')
     assert code != 0 and 'already added' in printed, f'a heading was added twice:\n{printed}'
@@ -2467,11 +2467,11 @@ def test_jd_headings_go_on_their_own_lines_with_words_unchanged():
 def test_jd_breaks_into_numbered_units():
     """Built 2026-11-17: six extractor runs on APP-028/029 found the same
     requirements but split long sentences differently (72 to 88 rows), because
-    the agent chose the units. jd_sentences.py fixes the units: one per
+    the agent chose the units. jd_splitter.py fixes the units: one per
     sentence (semicolon parts until 2026-12-14), under its heading. 2026-11-20: the From and
     Hints columns were removed; nothing read them.
     """
-    import jd_sentences
+    import jd_splitter
     _, cfg = _config.load()
     jd = ('**Role:** Lead\n**Company:** Halloway Labs\n\n---\n\n'
           '## Description\n'
@@ -2486,7 +2486,7 @@ def test_jd_breaks_into_numbered_units():
           'Experience with SAS and R\n'
           'Supports the U.S. Medical team, e.g. Field Medical. Holds a Ph.D. Travel is required.\n'
           'Reports to Dr. Lane at Acme Inc. Holdings. Leads the team.\n')
-    got = {u['id']: u for u in jd_sentences.units(jd)}
+    got = {u['id']: u for u in jd_splitter.units(jd)}
     # 2026-11-24: only a line marked '## ' is a heading. A short line with no
     # full stop used to be taken as one, so the last two requirements vanished.
     assert list(got)[:8] == ['S-001', 'S-002', 'S-003', 'S-004', 'S-005', 'S-006', 'S-007', 'S-008'], \
@@ -2506,25 +2506,25 @@ def test_jd_breaks_into_numbered_units():
     assert got['S-003']['text'] == 'Defines measures; presents results.', 'a semicolon cut the unit or the glued sentence end failed'
     assert got['S-004']['text'] == 'Builds dashboards.', 'a sentence glued to the one before was not split'
     assert got['S-005']['text'].startswith("Bachelor's degree"), 'a bullet marker was kept in the unit text'
-    assert [jd_sentences.sentence_id(i) for i in ('S-046b', 'S-046', 'S-1046a')] == ['S-046', 'S-046', 'S-1046'], \
+    assert [jd_splitter.sentence_id(i) for i in ('S-046b', 'S-046', 'S-1046a')] == ['S-046', 'S-046', 'S-1046'], \
         'a unit id did not link back to its sentence'
 
     folder = os.path.join(RUN_DIR, 'apps', 'x_APP-900')
-    code, printed = run('jd_sentences.py', '--folder', folder)
+    code, printed = run('jd_splitter.py', '--folder', folder)
     assert code != 0, f'a missing jd.md did not fail:\n{printed}'
     _util.write(os.path.join(folder, 'jd.md'), jd)
-    code, printed = run('jd_sentences.py', '--folder', folder)
+    code, printed = run('jd_splitter.py', '--folder', folder)
     assert code == 0 and os.path.isfile(os.path.join(folder, 'scratch', 'jd_sentences.md')), printed
     # 2026-11-26: an outline, one '- <Unit ID> (L<line>) <text>' line per unit
     # under '## ' section and '### ' subsection headings, and read() gives back
     # every unit as written, which is what assemble joins the parts to.
     on_file = _util.read(os.path.join(folder, 'scratch', 'jd_sentences.md'))
     assert '\n## Duties\n\n### Measurement\n\n- S-003 (L' in on_file and '| Unit ID |' not in on_file, on_file
-    back = {u['id']: u for u in jd_sentences.read(on_file)}
+    back = {u['id']: u for u in jd_splitter.read(on_file)}
     assert list(back) == list(got), list(back)
     assert all((back[i]['text'], back[i]['line']) == (got[i]['text'], got[i]['line']) for i in got), back
     # A file written before 2026-11-20 has From and Hints columns; read() still gives the unit text.
-    old = jd_sentences.read('## Duties\n\n| Unit ID | Line | From | Hints | Unit |\n|---|---|---|---|---|\n'
+    old = jd_splitter.read('## Duties\n\n| Unit ID | Line | From | Hints | Unit |\n|---|---|---|---|---|\n'
                             '| S-001 | L5 | paragraph |  | Defines measures. |\n')
     assert old[0]['text'] == 'Defines measures.', old
     assert back['S-003']['heading'] == 'Duties > Measurement', back['S-003']
@@ -2532,7 +2532,7 @@ def test_jd_breaks_into_numbered_units():
     # The file's header tells the agents that read it what a unit is (2026-11-19;
     # the definition lives in the script since 2026-12-15).
     written = _util.read(os.path.join(folder, 'scratch', 'jd_sentences.md'))
-    assert f'- **Unit:** {jd_sentences.UNIT_DEFINITION}' in written, 'the header does not carry the unit definition'
+    assert f'- **Unit:** {jd_splitter.UNIT_DEFINITION}' in written, 'the header does not carry the unit definition'
 
 
 def test_jd_marks_move_units_to_appendix():
@@ -2542,7 +2542,7 @@ def test_jd_marks_move_units_to_appendix():
     unknown, missing, extra or reordered answer, and moves marked units into
     the appendix of jd_sentences.md without deleting any.
     """
-    import jd_sentences
+    import jd_splitter
     import jd_marks
     folder = os.path.join(RUN_DIR, 'apps', 'x_APP-901')
     jd_path = os.path.join(folder, 'jd.md')
@@ -2558,7 +2558,7 @@ def test_jd_marks_move_units_to_appendix():
     _util.write(jd_path, jd)
     code, out = run('jd_marks.py', 'prefill', '--folder', folder)
     assert code != 0 and 'jd_sentences.md' in out, f'prefill ran without jd_sentences.md: {out}'
-    assert run('jd_sentences.py', '--folder', folder)[0] == 0
+    assert run('jd_splitter.py', '--folder', folder)[0] == 0
     assert run('jd_marks.py', 'prefill', '--folder', folder)[0] == 0
     ids = ['S-001', 'S-002', 'S-003', 'S-004']
     assert jd_marks.parse(_util.read(marks)) == [(i, '', '') for i in ids], _util.read(marks)
@@ -2597,7 +2597,7 @@ def test_jd_marks_move_units_to_appendix():
             and '### Boilerplate\n\n- S-004 (L11) Halloway Labs' in text), text
     # A section with no kept unit left prints no heading in the outline.
     assert '## Benefits' not in text and '## About Us' not in text, text
-    back = jd_sentences.read(text)
+    back = jd_splitter.read(text)
     assert {u['id']: u['mark'] for u in back} == {'S-001': '', 'S-002': 'condition',
                                                   'S-003': 'organizational', 'S-004': 'boilerplate'}, back
     assert back[0]['heading'] == 'Duties', back[0]
@@ -2613,7 +2613,7 @@ def test_jd_marks_move_units_to_appendix():
     # The marker's prompt names its two files and stops when prefill never ran.
     def prompt():
         return run('dispatch_prompt.py', 'jd-marker', '--folder', FIXTURE_APP)
-    assert run('jd_sentences.py', '--folder', FIXTURE_APP)[0] == 0
+    assert run('jd_splitter.py', '--folder', FIXTURE_APP)[0] == 0
     fixture_marks = os.path.join(FIXTURE_APP, 'scratch', 'jd_marks.md')
     if os.path.exists(fixture_marks):
         os.remove(fixture_marks)
@@ -2627,28 +2627,35 @@ def test_jd_marks_move_units_to_appendix():
     assert 'Company research' not in out, f'the marker was given the company research: {out}'
 
 
-def test_jd_split_check_fails_a_lossy_split():
-    """Built 2026-12-01: the jd-splitter rewrites each kept unit as single
-    statements in the unit's own words, with a leading label on its own line
-    and a shared beginning written once as a head. jd_split_check.py fails a
-    split that skips a unit, splits an appendix unit, adds a word, drops a
-    word (a label left out included), puts a label that is not the start of
-    its unit, misnumbers a statement, or breaks the file's form.
+def test_sentence_pieces_are_checked_tidied_and_saved():
+    """Built 2026-12-16: the sentence-pieces agent writes each kept unit as
+    linked pieces in scratch/sentence_pieces.md. sentence_pieces_validate.py fails a run that
+    skips a unit, splits an appendix unit, loses or adds a word, names an
+    unknown question, links a main piece, links to no piece, never reaches a
+    main piece, or puts a word in braces the sentence lacks. A run that holds
+    is tidied (an introducing word moves to the piece it introduces), its
+    front pieces are linked to every joined item, and it is saved as
+    sentence_pieces_validated.md. jd_splitter.py writes contractions out; jd.md keeps them.
     """
-    import jd_split_check
+    import jd_splitter
     folder = os.path.join(RUN_DIR, 'apps', 'x_APP-902')
     scratch = os.path.join(folder, 'scratch')
-    statements = os.path.join(scratch, 'jd_split.md')
-    problems_file = os.path.join(scratch, 'jd_split_problems.md')
-    _util.write(os.path.join(folder, 'jd.md'),
-                '**Role:** Lead\n**Company:** Halloway Labs\n\n---\n\n'
-                '## Duties\n'
-                'AI and ML Models: Develop and train AI models.\n'
-                'Oversees the analytics team.\n'
-                'The team includes analysts and engineers.\n'
-                '## About Us\n'
-                'Halloway Labs is an equal opportunity employer.\n')
-    assert run('jd_sentences.py', '--folder', folder)[0] == 0
+    run_file = os.path.join(scratch, 'sentence_pieces.md')
+    saved = os.path.join(scratch, 'sentence_pieces_validated.md')
+    jd_path = os.path.join(folder, 'jd.md')
+    jd = ('**Role:** Lead\n**Company:** Halloway Labs\n\n---\n\n'
+          '## Duties\n'
+          "You'll lead the analytics team.\n"
+          'Twelve years of experience in analytics.\n'
+          'This role is temporary and is based onsite.\n'
+          '## About Us\n'
+          'Halloway Labs is an equal opportunity employer.\n')
+    _util.write(jd_path, jd)
+    assert run('jd_splitter.py', '--folder', folder)[0] == 0
+    sentences = _util.read(os.path.join(scratch, 'jd_sentences.md'))
+    assert '(L7) You will lead the analytics team.' in sentences, sentences
+    assert _util.read(jd_path) == jd, 'jd.md lost the posting wording'
+    assert jd_splitter.expand("It's ready; we’re here and they'd go") == "It's ready; we are here and they'd go"
     _util.write(os.path.join(scratch, 'jd_marks.md'),
                 '| Unit ID | Answer | Reason |\n|---------|--------|--------|\n'
                 '| S-001 | keep |  |\n| S-002 | keep |  |\n| S-003 | keep |  |\n'
@@ -2656,66 +2663,56 @@ def test_jd_split_check_fails_a_lossy_split():
     code, out = run('jd_marks.py', 'apply', '--folder', folder)
     assert code == 0, out
 
-    # 2026-12-01: a shared beginning is written once as a Head, and a line
-    # with no subject stays without one (no added "The role").
-    good = ('# JD split\n\n'
-            '## S-001\n\nLabel: AI and ML Models\n- 01 develop AI models\n- 02 train AI models\n\n'
-            '## S-002\n\n- 01 oversee the analytics team\n\n'
-            '## S-003\n\nHead: The team includes\n- 01 analysts\n- 02 engineers\n')
+    good = ('## S-001\n1. [2 who] You\n2. [main] will lead\n3. [2 what] the analytics team\n\n'
+            '## S-002\n1. [2 how much] Twelve years of\n2. [main] experience\n3. [2 where/when] in analytics\n\n'
+            '## S-003\n1. [2 who] This role\n2. [main] is temporary\n3. [main] is based onsite\n')
 
     def split(text):
-        _util.write(statements, text)
-        return run('jd_split_check.py', '--folder', folder)
+        if os.path.exists(saved):
+            os.remove(saved)
+        _util.write(run_file, text)
+        return run('sentence_pieces_validate.py', '--folder', folder)
 
     code, out = split(good)
-    assert code == 0, f'a faithful split failed (oversee/oversees must match): {out}'
+    assert code == 0, f'a sound run failed: {out}'
+    result = _util.read(saved)
+    assert '1. [2 how much] Twelve years\n2. [main] of experience\n' in result, f'tidy did not move "of": {result}'
+    assert '1. [2, 3 who] This role\n' in result, f'front did not link the doer to both actions: {result}'
+    assert '1. [2 who] You\n' in result, result
+    # A slash list split into its items keeps every word (Fortrea APP-005).
+    import sentence_pieces_validate as spv
+    assert not spv.unit_problems({1: ('IRT', ['main'], 'main', ''), 2: ('eCOA', ['main'], 'main', '')}, 'IRT/eCOA'), \
+        'a split slash list was read as a lost word'
+    # A list piece may leave out the words its question says (Novartis APP-017).
+    assert not spv.unit_problems({1: ('environments', ['main'], 'main', ''), 2: ('devices, diagnostics', ['1'], 'such as', '')},
+                                 'environments such as devices, diagnostics'), '"such as" in the question was read as lost'
+    # Braces may borrow part of a hyphenated word (WCT APP-022).
+    assert not spv.unit_problems({1: ('for executive-', ['main'], 'main', 'level meetings'),
+                                  2: ('board-level meetings', ['main'], 'main', '')},
+                                 'for executive- and board-level meetings'), 'a borrowed hyphen part was read as invented'
     for text, expect in (
-            (good.replace('## S-002\n\n- 01 oversee the analytics team\n\n', ''), 'no statement for: S-002'),
-            (good + '\n## S-004\n\n- 01 equal opportunity employer\n', 'not kept: S-004'),
-            (good + '\n## S-099\n\n- 01 leads\n', 'not kept: S-099'),
-            (good.replace('- 02 train', '- 02 quickly train'), 'S-001: words not in the unit: quickly'),
-            (good.replace('- 01 oversee', '- 01 The role oversee'), 'S-002: words not in the unit: role'),
-            (good.replace('Label: AI and ML Models\n', ''), 'S-001: unit words in no statement or label: ml'),
-            (good.replace('Label: AI and ML', 'Label: AI'), 'S-001: label is not the start of the unit'),
-            (good.replace('- 01 oversee the analytics team', '- 01'), 'S-002: a blank statement'),
-            (good.replace('- 02 train', '- 03 train'), 'S-001: statements are not numbered 01 to 02'),
-            (good.replace('- 01 develop', '- 1 develop'), 'S-001: statements are not numbered 01 to 02'),
-            (good.replace('- 01 develop', '- S-001-01 develop'), 'a line the form does not allow'),
-            (good + 'Head: The team has\n', 'S-003: a head with no statement'),
-            (good.replace('Head: The team includes', 'Note: The team includes'), 'a line the form does not allow')):
+            (good.replace('the analytics team', 'the team'), 'S-001: words lost: analytics'),
+            (good.replace('will lead', 'will quickly lead'), 'S-001: words added: quickly'),
+            (good[:good.index('## S-003')], 'S-003: not split'),
+            (good + '\n## S-004\n1. [main] Halloway Labs is an equal opportunity employer\n',
+             'S-004: split, but not a kept unit'),
+            (good.replace('[2 what]', '[2 whatever]'), 'S-001: piece 3: unknown question "whatever"'),
+            (good.replace('2. [main] will lead', '2. [3 main] will lead'), 'S-001: piece 2: link 3 with question "main"'),
+            (good.replace('[2 what]', '[9 what]'), 'S-001: piece 3: links to a piece that does not exist'),
+            (good.replace('analytics team\n', 'analytics team {sales}\n'),
+             'S-001: piece 3: braces hold words not in the sentence: sales'),
+            (good.replace('1. [2 who] You', '1. [3 who] You').replace('[2 what]', '[1 what]'),
+             'S-001: piece 1: never leads to a main piece')):
         code, out = split(text)
         assert code != 0 and expect in out, f'not refused with "{expect}": {out}'
-        # The rerun gets the problems from a file the check writes.
-        assert expect in _util.read(problems_file), f'problems file lacks "{expect}"'
-    code, out = split(good)
-    assert code == 0 and not os.path.exists(problems_file), f'a pass left the problems file: {out}'
+        assert not os.path.exists(saved), f'a failed run was saved: {expect}'
 
-    # The review file quotes each kept unit with its block beneath, and leaves the appendix out.
-    code, out = run('jd_split_review.py', '--folder', folder)
-    review = _util.read(os.path.join(scratch, 'jd_split_review.md'))
-    assert code == 0 and ('### S-003 (L9)\n\n> The team includes analysts and engineers.\n\n'
-                          'Head: The team includes\n- 01 analysts\n- 02 engineers\n') in review, review
-    assert '## Duties' in review and 'S-004' not in review and 'equal opportunity' not in review, review
-
-    # 2026-12-01: negation and modal words must survive the split.
-    for unit, dropped in (('Must not share patient data.', 'must, not'), ('This may include travel.', 'may')):
-        units, _ = jd_split_check.parse('## S-001\n\n- 01 shares patient data\n- 02 This includes travel\n')
-        found = jd_split_check.problems({'S-001': unit}, units)
-        assert any(f'in no statement or label: {dropped}' in p for p in found), f'{unit}: {found}'
-    assert jd_split_check.stem('oversees') == jd_split_check.stem('oversee')
-    assert jd_split_check.stem('goes') == jd_split_check.stem('go')
-    assert jd_split_check.stem('using') == jd_split_check.stem('uses') == jd_split_check.stem('use')
-    assert jd_split_check.stem('defines') == jd_split_check.stem('defined') == jd_split_check.stem('define')
-    assert jd_split_check.stem('focus') == jd_split_check.stem('focusing')
-    assert jd_split_check.stem('process') == jd_split_check.stem('processing')
-    assert jd_split_check.stem('bring') == jd_split_check.stem('bringing')
-
-    # The splitter's prompt names the sentences file and the statements file.
-    assert run('jd_sentences.py', '--folder', FIXTURE_APP)[0] == 0
-    code, out = run('dispatch_prompt.py', 'jd-splitter', '--folder', FIXTURE_APP)
+    # The splitter's prompt names the sentences file and its run file.
+    assert run('jd_splitter.py', '--folder', FIXTURE_APP)[0] == 0
+    code, out = run('dispatch_prompt.py', 'sentence-pieces', '--folder', FIXTURE_APP)
     fixture_scratch = os.path.join(FIXTURE_APP, 'scratch')
     assert code == 0 and f'JD sentences: {os.path.join(fixture_scratch, "jd_sentences.md")}' in out \
-        and f'Output file: {os.path.join(fixture_scratch, "jd_split.md")}' in out, out
+        and f'Output file: {os.path.join(fixture_scratch, "sentence_pieces.md")}' in out, out
 
 
 def test_bar_is_set_by_rule():
@@ -3515,8 +3512,8 @@ def test_jd_units_are_not_cut_at_a_semicolon():
     2026-12-14: no semicolon cuts. A part lost what it referred to (Faro S-024b
     'examples include ...'), and the splitter finds several points itself.
     """
-    import jd_sentences
-    got = jd_sentences.units(
+    import jd_splitter
+    got = jd_splitter.units(
         '- Paid Time Off (Flexible Vacation Policy; Paid Sick Days)\n'
         '- Deliver tailored solutions; examples include reporting outputs.\n')
     assert [(u['id'], u['text']) for u in got] == [
@@ -3547,8 +3544,8 @@ def test_jd_units_break_before_a_sentence_opening_with_a_digit():
     (LexisNexis APP-004) stayed one unit holding two requirements. A digit now
     opens a sentence too; an abbreviation before it still does not end one.
     """
-    import jd_sentences
-    texts = [u['text'] for u in jd_sentences.units(
+    import jd_splitter
+    texts = [u['text'] for u in jd_splitter.units(
         '- Senior experience in applied AI. 4+ years of leadership experience\n'
         '- Reports to Dr. 5 leads at Acme Inc. 3 sites\n')]
     assert texts == ['Senior experience in applied AI.', '4+ years of leadership experience',

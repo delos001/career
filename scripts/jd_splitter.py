@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-jd_sentences.py - break jd.md into numbered units
+jd_splitter.py - break jd.md into numbered units
 
 Reads an application's jd.md and writes <app-folder>/scratch/jd_sentences.md:
 the JD as numbered units under their section and subsection headings, so
@@ -32,12 +32,18 @@ requirement lines such as "PMP certification preferred", and a heading ending
 in ':' was always a subheading, which nested top-level "Requirements:" under
 an unrelated section.)
 
+Contractions with one meaning are written out ("You'll" becomes "You will";
+'ll, 're, 've and 'm after a pronoun), so the sentence-pieces can make the
+doer and the verb separate pieces (2026-12-16). "It's" and "you'd" have two
+meanings and stay. jd.md keeps the posting's words: jd-clean fixes errors, and
+a contraction is not one.
+
 Fails loudly, writing nothing, when jd.md is missing or holds no JD text.
 
 Author  : Jason Delosh
 Created : 2026-11-17
 Project : career
-Usage   : python scripts/jd_sentences.py --folder <app_folder>
+Usage   : python scripts/jd_splitter.py --folder <app_folder>
 Depends : pyyaml (via _config)
 """
 
@@ -76,6 +82,11 @@ _SENTENCE_END_RE = re.compile(r'(?<=[.!?])\s+(?=[A-Z(\d])|(?<=[a-z][.!?])(?=[A-Z
 # Cost: a sentence that really ends on one ("based in the U.S. We offer")
 # stays joined to the next, which keeps every word in one unit.
 _DOTTED_ABBREV_RE = re.compile(r'\(?(?:[A-Za-z]{1,2}\.){2,}')
+
+# Contractions written out, and the regex that finds them: a pronoun, an
+# apostrophe (straight or curly), then one of the endings with one meaning.
+_CONTRACTION_FULL = {'ll': 'will', 're': 'are', 've': 'have', 'm': 'am'}
+_CONTRACTION_RE = re.compile(r"\b(I|you|we|they|he|she|it|that|who|there)['’](ll|re|ve|m)\b", re.I)
 
 # The marks jd_headings.py puts in front of a confirmed section heading and a
 # confirmed subheading.
@@ -132,6 +143,11 @@ def _sentences(text):
     return out
 
 
+def expand(text):
+    """Return text with its one-meaning contractions written out ("You'll" -> "You will")."""
+    return _CONTRACTION_RE.sub(lambda m: f'{m[1]} {_CONTRACTION_FULL[m[2].lower()]}', text)
+
+
 def _body_start(lines):
     """Return the index of the first JD line after the identity header.
 
@@ -171,7 +187,7 @@ def units(jd_text):
                 continue
             n += 1
             out.append({'id': f'S-{n:03d}', 'line': index + 1, 'section': section,
-                        'subsection': subsection, 'text': sentence})
+                        'subsection': subsection, 'text': expand(sentence)})
     return out
 
 

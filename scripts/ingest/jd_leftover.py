@@ -32,7 +32,7 @@ Created   : 2026-12-04
 Project   : career
 Usage     : python scripts/ingest/jd_leftover.py show --folder <app_folder>
             python scripts/ingest/jd_leftover.py delete --folder <app_folder> --lines L3 L7
-Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py (body start), scripts/ingest/jd_ask.py
+Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_splitter.py (body start), scripts/ingest/jd_ask.py
 """
 
 import argparse
@@ -45,7 +45,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _config  # noqa: E402
 import _util  # noqa: E402
 import jd_ask  # noqa: E402
-import jd_sentences  # noqa: E402
+import jd_splitter  # noqa: E402
 
 # Regex: one line of the agent's list, 'L<n> | <reason>'.
 _ROW_RE = re.compile(r'^L(\d+)\s*\|\s*(.+)$')
@@ -61,7 +61,7 @@ def found(list_text, jd_lines):
     body = [l.strip() for l in list_text.split('\n') if l.strip() and not l.strip().startswith('```')]
     if len(body) == 1 and body[0].rstrip('.').casefold() == 'none':
         return [], []
-    start = jd_sentences._body_start(jd_lines)
+    start = jd_splitter._body_start(jd_lines)
     seen = set()
     for line in body:
         m = _ROW_RE.match(line)
@@ -131,7 +131,7 @@ def show(lines, list_text, shown_path, restored_path):
     if os.path.isfile(shown_path):
         # A resumed run: the list was already shown and some lines may be
         # deleted. Show what is still in jd.md, at its current line number.
-        start = jd_sentences._body_start(lines)
+        start = jd_splitter._body_start(lines)
         rows = []
         for n, text, reason in _read_shown(shown_path):
             now = _locate(lines, start, n, text)
@@ -178,7 +178,7 @@ def delete(lines, jd_path, shown_path, args_lines):
         return 1
     # Find each line by the text shown: at its number if still there, else the
     # one body line with that text. Anything else is refused, never guessed.
-    start = jd_sentences._body_start(lines)
+    start = jd_splitter._body_start(lines)
     drop, problems = set(), []
     for n in sorted(chosen):
         text = shown[n]

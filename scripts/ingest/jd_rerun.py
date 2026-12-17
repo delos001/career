@@ -49,7 +49,7 @@ Usage     : python scripts/ingest/jd_rerun.py save --folder <app_folder>
             python scripts/ingest/jd_rerun.py deletions --folder <app_folder>
             python scripts/ingest/jd_rerun.py headings --folder <app_folder>
             python scripts/ingest/jd_rerun.py restore --folder <app_folder>
-Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py,
+Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_splitter.py,
             scripts/ingest/jd_removed.py, scripts/ingest/jd_headings.py,
             scripts/ingest/jd_ask.py
 """
@@ -64,7 +64,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _config  # noqa: E402
 import _util  # noqa: E402
-import jd_sentences  # noqa: E402
+import jd_splitter  # noqa: E402
 import jd_ask  # noqa: E402
 import jd_headings  # noqa: E402
 import jd_removed  # noqa: E402
@@ -95,7 +95,7 @@ def _words(text):
 # jd.md. jd-extract resumes at its apply step when the marks file exists, so
 # after a rebuild these must not be found where it looks. They are moved to
 # the before-rerun folder, not deleted, so restore can bring them back.
-_EXTRACT_FILES = ('jd_sentences_file', 'jd_marks_file', 'jd_split_file', 'jd_split_review_file')
+_EXTRACT_FILES = ('jd_sentences_file', 'jd_marks_file', 'sentence_pieces_file', 'sentence_pieces_validated_file')
 
 # Regex: the session log's JD cleaned date line and its value.
 _CLEANED_RE = re.compile(r'(?m)^- JD Cleaned Date: *(.*?)\s*$')
@@ -188,7 +188,7 @@ def saved_deletions(raw_text, saved_text):
     left out, and those it kept with some of their words cut (the user
     shortened the line; a rerun brings it back in full)."""
     lines = saved_text.split('\n')
-    start = jd_sentences._body_start(lines)
+    start = jd_splitter._body_start(lines)
     kept = [w for line in lines[start:] if not jd_headings._is_added(line) for w in _words(line)]
     raw_words, owner = [], []
     for n, line in enumerate(raw_text.split('\n'), start=1):
@@ -260,19 +260,19 @@ def saved_headings(saved_text):
     adds:  [(heading, is_sub, words of the next text line)].
     """
     lines = saved_text.split('\n')
-    start = jd_sentences._body_start(lines)
+    start = jd_splitter._body_start(lines)
     own, adds = [], []
     for i in range(start, len(lines)):
-        mark = jd_sentences.heading_mark(lines[i])
+        mark = jd_splitter.heading_mark(lines[i])
         if not mark:
             continue
-        is_sub = mark == jd_sentences.SUBHEADING_MARK
+        is_sub = mark == jd_splitter.SUBHEADING_MARK
         if jd_headings._is_added(lines[i]):
-            text = jd_sentences.heading_text(lines[i])[len(jd_sentences.ADDED_TAG):].strip()
-            after = next((l for l in lines[i + 1:] if l.strip() and not jd_sentences.heading_mark(l)), '')
+            text = jd_splitter.heading_text(lines[i])[len(jd_splitter.ADDED_TAG):].strip()
+            after = next((l for l in lines[i + 1:] if l.strip() and not jd_splitter.heading_mark(l)), '')
             adds.append((text, is_sub, _words(after)))
         else:
-            own.append((i, jd_sentences.heading_text(lines[i]).rstrip(':').strip(), is_sub))
+            own.append((i, jd_splitter.heading_text(lines[i]).rstrip(':').strip(), is_sub))
     # All names are matched together, as place_headings matches them, so a
     # name inside a longer one ('Responsibilities' in 'Duties &
     # Responsibilities') is counted the same way in both files.
@@ -290,7 +290,7 @@ def place_headings(jd_text, saved_text):
     marks, adds = saved_headings(saved_text)
     trailing = jd_text.endswith('\n')
     lines = jd_text.split('\n')[:-1] if trailing else jd_text.split('\n')
-    start = jd_sentences._body_start(lines)
+    start = jd_splitter._body_start(lines)
     unplaced, placed = [], 0
 
     # Added headings first: each goes before the one line that starts with
@@ -300,7 +300,7 @@ def place_headings(jd_text, saved_text):
         key = after[:8]
         at = [i for i in range(start, len(lines)) if key and _words(lines[i])[:len(key)] == key]
         if len(at) == 1:
-            to_add.append((text, at[0] + 1, jd_sentences.SUBHEADING_MARK if is_sub else jd_sentences.HEADING_MARK))
+            to_add.append((text, at[0] + 1, jd_splitter.SUBHEADING_MARK if is_sub else jd_splitter.HEADING_MARK))
         else:
             unplaced.append(f'{text} (added {"subheading" if is_sub else "heading"})')
     if to_add:

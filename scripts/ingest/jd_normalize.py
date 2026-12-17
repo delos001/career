@@ -44,7 +44,7 @@ Created   : 2026-12-04
 Project   : career
 Usage     : python scripts/ingest/jd_normalize.py before-headings --jd <app_folder>/jd.md [--write]
             python scripts/ingest/jd_normalize.py after-headings  --jd <app_folder>/jd.md [--write]
-Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py
+Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_splitter.py
 """
 
 import argparse
@@ -58,7 +58,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _config  # noqa: E402
 import _util  # noqa: E402
-import jd_sentences  # noqa: E402
+import jd_splitter  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -120,7 +120,7 @@ def _words(text):
 
 
 def _is_heading(line):
-    return jd_sentences.heading_mark(line.strip()) is not None
+    return jd_splitter.heading_mark(line.strip()) is not None
 
 
 def _title_like(text, max_words=7):
@@ -294,7 +294,7 @@ def _split_line(line):
         # A gap right after an abbreviation ('e.g.', 'Sr.', 'U.S.') is no sentence end.
         segs = []
         for seg in _SENTENCE_GAP_RE.split(piece):
-            if segs and jd_sentences._is_abbreviation(segs[-1].split()[-1]):
+            if segs and jd_splitter._is_abbreviation(segs[-1].split()[-1]):
                 segs[-1] = f'{segs[-1]} {seg}'
             else:
                 segs.append(seg)
@@ -374,7 +374,7 @@ def repeated_lines(lines, report):
 # Fix punctuation
 # Fixed: a doubled mark (',,' '..' but not '...'), ',.' to '.', a space before
 # , ; : . ? ! that ends a clause. Shown: brackets left open or closed alone. A
-# semicolon inside brackets is left alone; jd_sentences.py never cuts at one.
+# semicolon inside brackets is left alone; jd_splitter.py never cuts at one.
 # ---------------------------------------------------------------------------
 
 _PUNCT_FIXES = (
@@ -444,13 +444,13 @@ def missing_stops(lines, report):
 def _is_paragraph(line):
     """True when the line holds two or more sentences.
 
-    A sentence that opens with a digit is not counted: jd_sentences.py splits
+    A sentence that opens with a digit is not counted: jd_splitter.py splits
     there so each requirement is its own unit, but for layout a list item such
     as 'Senior experience in applied AI. 4+ years of leadership experience'
     (LexisNexis APP-004) is still one item, and counting it as a paragraph
     pulled it out of its list.
     """
-    parts = [s for s in jd_sentences._sentences(line) if s.strip()]
+    parts = [s for s in jd_splitter._sentences(line) if s.strip()]
     return len([s for k, s in enumerate(parts) if k == 0 or not s.strip()[:1].isdigit()]) >= 2
 
 def _is_lead_in(line):
@@ -650,7 +650,7 @@ AFTER = (clean_characters, mark_lists, space_blocks)
 def run(text, stage, need_heading=True):
     """Return (new jd.md text, Report, check findings). Raises ValueError if a step changed words."""
     lines = text.split('\n')
-    start = jd_sentences._body_start(lines)
+    start = jd_splitter._body_start(lines)
     head, body = lines[:start], lines[start:]
     while body and not body[-1].strip():
         body.pop()
@@ -685,7 +685,7 @@ def locate(lines, step, text, near=None):
     first = _squash(first_line(step, text))
     if not first:
         return None
-    start = jd_sentences._body_start(lines)
+    start = jd_splitter._body_start(lines)
     if near and start < near <= len(lines) and first in _squash(lines[near - 1]):
         return near
     return next((k for k, line in enumerate(lines[start:], start + 1) if first in _squash(line)), None)
@@ -705,7 +705,7 @@ def _place(text, step, snippet):
     first = first_line(step, snippet)
     probe = _squash(first)[:60]
     lines = text.split('\n')
-    start = jd_sentences._body_start(lines)
+    start = jd_splitter._body_start(lines)
     body = list(enumerate(lines[start:], start=start + 1))
     n = locate(lines, step, snippet) or next((k for k, line in body if probe and probe in _squash(line)), None)
     if n is None:

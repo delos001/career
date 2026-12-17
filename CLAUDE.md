@@ -18,6 +18,7 @@
 ## Building
 
 - A skill phase does one activity. Script behavior lives in the script; rationale in `design_decisions.md`.
+- Rerunning a step or set of steps overwrites those steps' own earlier output files without asking (user, 2026-12-16).
 - Follow a skill exactly: dispatch agents with the printed prompt, pass every listed input, never substitute or reuse a prior run's output. SKILL.md names exact CLI flags. If calling a script takes more than a line or two of prose, fix the script's interface.
 - Scripts: one concern per file; derive vocabularies (such as ID prefixes) from the source documents; no entry counts in schemas.- A structural QC finding is fixed in the script or template that produced it, not in the artifact. Re-read a shared script first; a parallel session may have fixed it.
 - Artifact skills fix QC findings inside a capped build loop; on failure they ship marked provisional and log to `design/build_issues.md`. The user never votes on QC checks.

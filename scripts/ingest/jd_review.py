@@ -251,7 +251,7 @@ def _edit_lines(kind, g):
 
 def _body_start(lines):
     """0-based index of the first JD line below the identity header."""
-    return jd_normalize.jd_sentences._body_start(lines)
+    return jd_normalize.jd_splitter._body_start(lines)
 
 
 def _apply_edit(lines, kind, g):

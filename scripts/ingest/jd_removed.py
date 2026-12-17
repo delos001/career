@@ -39,7 +39,7 @@ Project   : career
 Usage     : python scripts/ingest/jd_removed.py --folder <app_folder>
             python scripts/ingest/jd_removed.py --folder <app_folder> --ask L12 L15
             python scripts/ingest/jd_removed.py --folder <app_folder> --restore L12 L15 --done
-Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_sentences.py (body start), scripts/ingest/jd_ask.py
+Depends   : scripts/_config.py, scripts/_util.py, scripts/jd_splitter.py (body start), scripts/ingest/jd_ask.py
 """
 
 import argparse
@@ -53,7 +53,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _config  # noqa: E402
 import _util  # noqa: E402
 import jd_ask  # noqa: E402
-import jd_sentences  # noqa: E402
+import jd_splitter  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -91,7 +91,7 @@ def _align(raw_text, jd_text):
     """
     raw = [(n, line.strip()) for n, line in enumerate(raw_text.split('\n'), start=1) if line.strip()]
     jd_lines = jd_text.split('\n')
-    start = jd_sentences._body_start(jd_lines)
+    start = jd_splitter._body_start(jd_lines)
     kept = [i for i in range(start, len(jd_lines)) if jd_lines[i].strip()]
     matcher = difflib.SequenceMatcher(None, [t for _, t in raw], [jd_lines[i].strip() for i in kept],
                                       autojunk=False)

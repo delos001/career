@@ -35,7 +35,7 @@ import sys
 
 import _config
 import _util
-import jd_sentences
+import jd_splitter
 
 
 # ---------------------------------------------------------------------------
@@ -128,7 +128,7 @@ def _paths(folder, cfg):
 def _jd_order(unit):
     """Sort key putting units back in JD order: 'S-046b' -> (46, 'b')."""
     uid = unit['id']
-    sid = jd_sentences.sentence_id(uid)
+    sid = jd_splitter.sentence_id(uid)
     return int(sid[2:]), uid[len(sid):]
 
 
@@ -139,10 +139,10 @@ def _units_on_file(sentences):
     back into JD order by Unit ID.
     """
     if not os.path.isfile(sentences):
-        raise FileNotFoundError(f'{sentences} not found; run jd_sentences.py first')
-    unit_list = jd_sentences.read(_util.read(sentences))
+        raise FileNotFoundError(f'{sentences} not found; run jd_splitter.py first')
+    unit_list = jd_splitter.read(_util.read(sentences))
     if not unit_list:
-        raise ValueError(f'{sentences} holds no units; rerun jd_sentences.py')
+        raise ValueError(f'{sentences} holds no units; rerun jd_splitter.py')
     return sorted(unit_list, key=_jd_order)
 
 
@@ -164,12 +164,12 @@ def cmd_apply(folder, repo_root, cfg):
     found = problems(rows, on_file)
     if found:
         raise ValueError('; '.join(found) + '; nothing written')
-    dest, text, unit_list = jd_sentences.build(folder, repo_root, cfg,
+    dest, text, unit_list = jd_splitter.build(folder, repo_root, cfg,
                                                {uid: a for uid, a, _ in rows if a != 'keep'})
     # The agent judged the units on file; jd.md must still give the same ones.
     if [(u['id'], u['text']) for u in unit_list] != [(u['id'], u['text']) for u in on_file]:
         raise ValueError(f'jd.md no longer gives the units in {sentences}; '
-                         'rerun jd_sentences.py, prefill and the jd-marker agent; nothing written')
+                         'rerun jd_splitter.py, prefill and the jd-marker agent; nothing written')
     _util.write(dest, text)
     counts = {a: sum(1 for _, x, _ in rows if x == a) for a in ANSWERS}
     print(f"{dest} (" + ', '.join(f'{a} {n}' for a, n in counts.items()) + ')')

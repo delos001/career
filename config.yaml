@@ -31,10 +31,10 @@ filenames:
   introductions: introductions.yaml            # next to scripts/display/introduce.py
   axis_registry: registry.md                   # in each rules/<axis>/ folder
   jd_needs_file: jd_needs.md                  # in each application folder; the requirements and ranked needs. Nothing writes it since 2026-12-01; retrieval, gap analysis and role-classify read it
-  jd_sentences_file: jd_sentences.md           # written into <app-folder>/scratch/ by scripts/jd_sentences.py; the JD as numbered units in outline form, marked units in an appendix
+  jd_sentences_file: jd_sentences.md           # written into <app-folder>/scratch/ by scripts/jd_splitter.py; the JD as numbered units in outline form, marked units in an appendix
   jd_marks_file: jd_marks.md                   # in <app-folder>/scratch/; scripts/jd_marks.py prefill lists every unit, the jd-marker agent fills each Answer, jd_marks.py apply reads it
-  jd_split_file: jd_split.md                   # in <app-folder>/scratch/; the jd-splitter agent writes each kept unit as single statements, scripts/jd_split_check.py checks them
-  jd_split_review_file: jd_split_review.md     # in <app-folder>/scratch/; scripts/jd_split_review.py pairs each kept unit with its split block, for a person to read
+  sentence_pieces_file: sentence_pieces.md     # in <app-folder>/scratch/; the sentence-pieces agent's draft, each kept sentence as linked pieces; scripts/sentence_pieces_validate.py reads it
+  sentence_pieces_validated_file: sentence_pieces_validated.md  # in <app-folder>/scratch/; scripts/sentence_pieces_validate.py writes the draft checked and tidied; later steps read this one
   jd_normalize_report_file: jd_normalize_report.md  # in <app-folder>/scratch/; scripts/ingest/jd_normalize.py --write saves its last report there; jd-clean's resume check reads its presence
   jd_leftover_file: jd_leftover.md             # in <app-folder>/scratch/; the jd-leftover-reviewer agent lists the jd.md lines it thinks the job site added, for scripts/ingest/jd_leftover.py
   jd_restored_file: jd_restored.txt            # in <app-folder>/scratch/; scripts/ingest/jd_removed.py --restore adds each line the user put back, so jd_leftover.py show never offers it for deletion
@@ -113,7 +113,7 @@ retrieval_calibration:
   max_post_residual: 0.08   # QC fails when anchors still disagree by more than this on average after correction; provisional
 
 # Abbreviations closed by one period that never end a JD sentence
-# (scripts/jd_sentences.py), matched case-sensitively without the period, so
+# (scripts/jd_splitter.py), matched case-sensitively without the period, so
 # "Dr. Smith" or "Acme Inc. Holdings" stays one unit. Dotted ones ("U.S.",
 # "e.g.") are found by shape and need no entry. 'etc' is left out: in a JD it
 # usually ends the sentence it closes.

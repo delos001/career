@@ -79,8 +79,8 @@ AGENTS = {
     # The marker fills the answer file jd_marks.py prefill wrote, so it is a
     # required input, not an Output file: the prompt fails when prefill never ran.
     'jd-marker': {'files': ['jd_sentences', 'jd_marks']},
-    # The splitter's output name is a config filenames key, shared with jd_split_check.py.
-    'jd-splitter': {'files': ['jd_sentences'], 'output': 'jd_split_file'},
+    # The splitter's output name is a config filenames key, shared with sentence_pieces_validate.py.
+    'sentence-pieces': {'files': ['jd_sentences'], 'output': 'sentence_pieces_file'},
     # jd-clean's two agents (Phases 4 and 5) take no facts from the session log.
     'jd-leftover-reviewer': {'files': ['jd'], 'output': 'jd_leftover_file'},
     'jd-form-reviewer': {'files': ['jd_review_items'], 'output': 'jd_review_verdicts_file'},

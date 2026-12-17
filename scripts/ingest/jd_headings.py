@@ -11,7 +11,7 @@ This script moves line breaks and marks headings, nothing else. The caller
 names the headings (deciding what is a heading is a judgment the user confirms;
 the script does not guess), and the script puts each one on its own line,
 marked '## ' for a section heading or '### ' for a subheading (--subheading).
-jd_sentences.py takes only marked lines as headings, at the marked level, so
+jd_splitter.py takes only marked lines as headings, at the marked level, so
 the mark carries the user's confirmation forward to jd-extract. It never adds, removes
 or changes a word: before writing, it checks that the text with the marks and
 all whitespace removed is identical to the input, and refuses to write if it
@@ -57,7 +57,7 @@ Usage     : python scripts/ingest/jd_headings.py <file> --heading "<text>" [--he
             [--subheading "<text>" ...] [--nth "<text>" <N> ...]
             [--add "<heading>" <LINE> ...] [--add-sub "<heading>" <LINE> ...]
             [--unmark "<heading>" ...] [--write]
-Depends   : scripts/_util.py; scripts/jd_sentences.py (where jd.md's body starts)
+Depends   : scripts/_util.py; scripts/jd_splitter.py (where jd.md's body starts)
 """
 
 import os
@@ -67,7 +67,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import _config  # noqa: E402
 import _util  # noqa: E402
-import jd_sentences  # noqa: E402
+import jd_splitter  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -107,13 +107,13 @@ def find_headings(lines, headings, start=0):
 
 def _is_added(line):
     """True for a heading line the user added ('## [added] Compensation')."""
-    text = jd_sentences.heading_text(line)
-    return text is not None and text.startswith(jd_sentences.ADDED_TAG)
+    text = jd_splitter.heading_text(line)
+    return text is not None and text.startswith(jd_splitter.ADDED_TAG)
 
 
 def _mark_end(line):
     """Return where a line's text starts: after its heading mark, or 0 when unmarked."""
-    mark = jd_sentences.heading_mark(line)
+    mark = jd_splitter.heading_mark(line)
     return len(mark) if mark else 0
 
 
@@ -133,7 +133,7 @@ def split_lines(lines, found, subheadings=()):
     """
     cuts = {}       # line_index -> sorted list of (start, end, mark)
     for heading, matches in found.items():
-        mark = jd_sentences.SUBHEADING_MARK if heading in subheadings else jd_sentences.HEADING_MARK
+        mark = jd_splitter.SUBHEADING_MARK if heading in subheadings else jd_splitter.HEADING_MARK
         for i, s, e in matches:
             cuts.setdefault(i, []).append((s, e, mark))
 
@@ -160,7 +160,7 @@ def same_words(a, b):
     """True when a and b are identical once added headings, marks and whitespace are removed."""
     def bare(text):
         kept = '\n'.join(l for l in text.split('\n') if not _is_added(l))
-        return re.sub(r'\s+', '', re.sub(r'(?m)' + jd_sentences.MARK_RE.pattern, '', kept))
+        return re.sub(r'\s+', '', re.sub(r'(?m)' + jd_splitter.MARK_RE.pattern, '', kept))
     return bare(a) == bare(b)
 
 
@@ -177,16 +177,16 @@ def add_headings(lines, adds, start):
     for heading, n, _ in adds:
         if not (start < n <= len(lines)) or not lines[n - 1].strip():
             problems.append(f'--add "{heading}" {n}: line {n} is not a JD text line')
-        elif jd_sentences.heading_mark(lines[n - 1].strip()):
+        elif jd_splitter.heading_mark(lines[n - 1].strip()):
             problems.append(f'--add "{heading}" {n}: line {n} is already a heading')
-        elif any(_is_added(l) and jd_sentences.heading_text(l) == jd_sentences.ADDED_TAG + heading
+        elif any(_is_added(l) and jd_splitter.heading_text(l) == jd_splitter.ADDED_TAG + heading
                  for l in lines):
             problems.append(f'--add "{heading}": already added')
     if problems:
         return lines, problems
     new_lines = list(lines)
     for heading, n, mark in sorted(adds, key=lambda a: a[1], reverse=True):
-        new_lines.insert(n - 1, mark + jd_sentences.ADDED_TAG + heading)
+        new_lines.insert(n - 1, mark + jd_splitter.ADDED_TAG + heading)
     return new_lines, []
 
 
@@ -201,11 +201,11 @@ def add_headings(lines, adds, start):
 
 def _plain_heading(line):
     """A marked line's heading as the caller names it: no mark, added tag or closing colon."""
-    text = jd_sentences.heading_text(line)
+    text = jd_splitter.heading_text(line)
     if text is None:
         return None
-    if text.startswith(jd_sentences.ADDED_TAG):
-        text = text[len(jd_sentences.ADDED_TAG):]
+    if text.startswith(jd_splitter.ADDED_TAG):
+        text = text[len(jd_splitter.ADDED_TAG):]
     return text.rstrip(':').strip()
 
 
@@ -318,8 +318,8 @@ def main():
             nth[heading] = int(n)
     headings = list(dict.fromkeys(args.heading + args.subheading + list(nth)))
     adds = []
-    for flag, pairs, mark in (('--add', args.add, jd_sentences.HEADING_MARK),
-                              ('--add-sub', args.add_sub, jd_sentences.SUBHEADING_MARK)):
+    for flag, pairs, mark in (('--add', args.add, jd_splitter.HEADING_MARK),
+                              ('--add-sub', args.add_sub, jd_splitter.SUBHEADING_MARK)):
         for heading, n in pairs:
             if not n.isdigit():
                 problems.append(f'{flag} "{heading}" {n}: LINE must be a line number')
@@ -335,7 +335,7 @@ def main():
         parser.error(f'named to mark and to unmark: {", ".join(sorted(marked_and_unmarked))}')
     # jd.md opens with the '**Role:** / **Company:**' header ingest writes; the
     # same body-start rule jd-extract uses keeps it out of the search.
-    start = jd_sentences._body_start(lines)
+    start = jd_splitter._body_start(lines)
     # Unmarking runs first. Deleting an added heading shifts later lines, so
     # it is refused alongside --add, whose numbers name the file as it stands.
     unmark_changes = []
@@ -402,7 +402,7 @@ def main():
         print(report(unmark_changes))
     print(report(changes))
     for heading, n, mark in adds:
-        print(f'added before line {n}: {mark}{jd_sentences.ADDED_TAG}{heading}')
+        print(f'added before line {n}: {mark}{jd_splitter.ADDED_TAG}{heading}')
     counts = f'{len(changes)} line(s) split, {len(adds)} heading(s) added, {len(unmark_changes)} unmarked'
     if args.write:
         _util.write(os.path.abspath(args.file), new_text)
