@@ -1,6 +1,6 @@
 # Plan: put the split pieces back into whole lines, then count the errors
 
-Written 2026-12-16. **Do not start until split testing is finished (user).** Background and order of work: `design/jd_split_design.md`, "Next", item 3.
+Written 2026-12-16. **Split testing is finished, but this plan needs changing before it is used (user, 2026-12-16):** later steps get parts (main action, impact, means, or whatever tags are set), not whole sentences. Background and order of work: `design/jd_split_design.md`, "Next", item 3.
 
 **Goal:** a script turns linked pieces into lines that can be read alone. The count of wrong lines decides whether an agent review is needed.
 

@@ -128,7 +128,7 @@ No test, or set of tests, reliably separates a required phrase from an optional 
 
 ## Which split question comes from which source
 
-Version 10 (`.claude/agents/jd-piece-splitter.md`), in its final test. Q7's answer `including` (from version 8) is a project decision, `jd-split-meaning-rules-2026-12`.
+The final version (`.claude/agents/jd-piece-splitter.md`): version 10 plus "never a noun" in Q6. Tuning is finished; see `design/jd_split_design.md`. Q7's answer `including` (from version 8) is a project decision, `jd-split-meaning-rules-2026-12`.
 
 | Question | What it decides | Source |
 |---|---|---|

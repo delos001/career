@@ -86,7 +86,7 @@ Split depth test, 3 applications, 14 gap-detector runs, 3 reviewers, Opus (`temp
 
 ## Status and next step
 
-- **Not built.** The live Phase 4 of `.claude/skills/jd-extract/SKILL.md` still uses the old prose splitter. The v27 tree (`temp/jd_split_review/tree_test/v27/tree.md`) was rejected as prose; do not extend it.
+- **Splitter finished, not wired in (2026-12-16).** Phase 4 of `.claude/skills/jd-extract/SKILL.md` still calls the removed `jd-splitter`, so jd-extract stops there. The plan to wire it in is under "Next", item 2. The v27 tree (`temp/jd_split_review/tree_test/v27/tree.md`) was rejected as prose; do not extend it.
 - **Version 1 written and tested (2026-12-16):** `temp/jd_split_review/linguistic_split/v1/split.md`, 598 words, questions only, each naming its source. Three Opus runs on 30 unseen sentences: same pieces in 28, same pieces and links in 24, same question names too in 13. Results and causes: `v1/results.md` in that folder.
 - **Main fault:** lists in front of a shared noun are cut apart ("statistical" as a piece of "scientific, statistical, clinical, and technology stakeholders"), in 8 of 30 sentences and the same way in every run. Agreement alone does not show accuracy; read the splits too.
 - **Version 2 tested (2026-12-16)** (`v2/split.md`, 694 words; `v2/results.md`). Blind reviewer: 1 of 60 sentences with a major error, none in the 30 new ones. Agreement is the weaker side: same pieces and links in all three runs for 39 of 60. Its fixes:
@@ -110,7 +110,7 @@ Split depth test, 3 applications, 14 gap-detector runs, 3 reviewers, Opus (`temp
   - Joined verbs are separate pieces linked to the object they share. This replaces the shared-object test (RST 2.5).
   - "Required" and "preferred" are `how firm`, linked to the thing asked for, when that thing is a noun.
   - `tidy.py` fixes where introducing words sit, after the agent's run and before any check.
-- **Version 8 tested (2026-12-16) and is the current split**, held in `.claude/agents/jd-piece-splitter.md`; results in `v8/results.md`. One change from version 7: "including ... and ..." names parts and is listed, and no reviewer flagged one.
+- **Version 8 tested (2026-12-16)**; results in `v8/results.md`. One change from version 7: "including ... and ..." names parts and is listed, and no reviewer flagged one.
   - **Cost:** 63,000 to 106,000 billed tokens for 26 to 65 sentences; 82,000 for an average job description.
   - **Accuracy on 146 unused sentences (1,098 pieces):** 0.6% wrong counting errors both reviewers found, 1.2% counting every error either found. This leaves out example lists kept whole (decided in `jd-split-meaning-rules-2026-12`) and three errors made by `tidy.py`, since fixed; the corrected splits were not reviewed again.
   - **Watch:** Q4 took "guiding project teams to implement" as a role that implements (WCT 022 S-006). One sentence so far, so the tree is unchanged.
@@ -121,10 +121,39 @@ Split depth test, 3 applications, 14 gap-detector runs, 3 reviewers, Opus (`temp
   - **Q4 (user, 2026-12-16):** "partner", "work with" and "collaborate" say who the work is done with, so the work verb is the main action ("Partner with CROs to align data transfers": align). A verb that is its own specific action stays main ("Negotiate with vendors to reduce costs": negotiate; "guiding project teams to implement new technology": guiding). If unclear, the first verb is main (Claude's choice, for consistency).
   - **Correction:** Q4 in versions 1 to 8 was recorded as the user's decision but was wider than it. The user decided it for "work closely with ... to evaluate solutions, support adoption" (2026-12-15) and had left "Serve as a strategic partner by translating ..." open. Version 9's Q4 does not cover "by".
   - **Main is a position, not importance (user, 2026-12-16):** when a sentence can be read two ways ("negotiate" or "reduce costs"), either may be main, because retrieval and cv-targeted choose the angle that fits the role and the experience available. Later steps must therefore treat every action as something to match, not only the main one.
+- **Tuning is finished (user, 2026-12-16).** The live agent is version 10 plus "never a noun" in Q6, so "Ability to think critically, connect ..." keeps every verb linked to "Ability".
+- **Final measure (2026-12-16), five unseen life-science postings, 164 sentences, three runs** (`final/results.md`): 0.3% of pieces wrong by both reviewers, 1.1% by either. All three runs give the same pieces and links for 76%, and the same words in each part (action, impact, means; provisional grouping) for 94%.
+- **Kept with it:** `tidy.py`; contractions written out before the split (`build_input_v10.py`); `front.py`, which links words before joined actions to all of them ("This role is temporary and is based onsite"; Treebank 8.1). It never changed a sentence the runs agreed on.
+- **Tried after version 10 and dropped, each against the current splitter on the same sentences:**
+
+  | Tried | Result |
+  |---|---|
+  | "Is/are" branch | 49% to 64% agreement on 61 chosen sentences, then 66% to 59% on a broader 114 |
+  | Where a phrase belongs: count how many pieces fit | No gain beyond chance |
+  | Work, or only how firmly it is asked for | No gain beyond chance |
+  | One-action sentences kept whole, with their items listed | 68% to 51% |
+  | Scripts: bracketed and slash lists always one piece; later words given to every joined action | 3 of 315 sentences fixed; the last one broke correct links |
+  | Majority of three runs | 72% to 74% at three times the cost |
+  | Second agent settles where two runs differ (QANom) | 72% to 77% at 2.7 times the cost |
+  | Short phrases kept with the words before them (RST 2.10) | 65% to 69% on saved runs, but 36% of those phrases joined to the wrong piece |
+  | Pair test in Q8 (user): each candidate alone with the phrase | 73% to 72% overall; better on the sentences it targets |
+  | Pair test written out in the tree | Stopped by Anthropic's safety system (reasoning extraction); no result. Do not retry by rewording |
+  | Pair checker: script writes the pairs, an agent answers yes or no | 77% to 71%; its "yes" answers repeat only 83% of the time |
+
+- **What that showed:** much of the disagreement is random. Rerun unchanged, the splitter disagreed on 11 of 51 sentences it had agreed on. Differences of a few points between versions, including 62%, 69% and 63% for versions 8 to 10, mean nothing. Compare versions on the same sentences and check the gap against chance.
+- **Where it matters:** the runs still differ on which tag a phrase gets (means, or part of the action). The tags need a clear line between the two.
+- **Reviewers must be told the intended choices,** including Q4 (FrameNet, Collaboration). They are in `review_brief.md`.
 - **Next:**
-  1. Run the final round on version 10, now in the agent file, by `v10/test_plan.md`. It fixes causes 1 to 3 in `v9/results.md`. The user decides after seeing its results whether tuning stops or continues (2026-12-16; replaces "one round, then tuning stops").
-  2. Build it into jd-extract Phase 4, as a call to the agent, with `tidy.py` and `check_v4.py` made into repo scripts. The user removed `jd-splitter` 2026-12-16, so Phase 4 cannot run until then; `scripts/jd_split_check.py`, `scripts/jd_split_review.py` and the references to them go in the same change.
-  3. Put the pieces back together by script, following the links (user, 2026-12-16): one line per main piece with its parts under it, so ranking, retrieval and gap analysis read whole lines, not about 300 loose pieces. **Full plan: `design/jd_split_rewrite_plan.md`.** Known limits: some lines will read awkwardly, and a wrong link becomes a wrong requirement.
+  1. Done: tuning, above.
+  2. **Wire it into jd-extract Phase 4 (plan below; the user has not yet approved the build or the two deletions).**
+     - **Prepare (script):** copy the kept sentences of `jd_sentences.md` to a scratch file with contractions written out ("You'll" becomes "You will"). `jd_sentences.md` stays as the posting wrote it. From `expand` in `build_input_v10.py`.
+     - **Split (agent):** `jd-piece-splitter`, one run, through `dispatch_prompt.py`.
+     - **Finish (script):** check that no word was lost or added and every link is good (`check_v4.py`), tidy (`tidy.py`), link words before joined actions to all of them (`front.py`), write `jd_split.md`.
+     - **On a failed check:** run the splitter once more; if it fails again, stop and name the sentences.
+     - **Files:** new `scripts/jd_split.py`, built from the four tested scripts in `temp/jd_split_review/linguistic_split/` (not in git); `SKILL.md` Phase 4; `scripts/dispatch_prompt.py`, `config.yaml`, `COMPONENTS.md`; `tests/run_tests.py`, where a test of the new script replaces `test_jd_split_check_fails_a_lossy_split`.
+     - **Delete, with the user's approval:** `scripts/jd_split_check.py` and `scripts/jd_split_review.py`, which read only the old format. `scripts/ingest/jd_rerun.py` and `config.yaml` name their files.
+     - **Test in a new session,** since agent files load at session start. Cost: 55,000 to 77,000 billed input tokens for 32 to 66 sentences.
+  3. **What later steps get is parts, not whole sentences (user, 2026-12-16):** the main action or function, the impact and the means, or whatever tags are set, each as its own part. Design the tags first, starting with the line between means and part of the action. The rewrite plan named next was written before this and must be changed to fit. Put the pieces back together by script, following the links (user, 2026-12-16): one line per main piece with its parts under it, so ranking, retrieval and gap analysis read whole lines, not about 300 loose pieces. **Full plan: `design/jd_split_rewrite_plan.md`.** Known limits: some lines will read awkwardly, and a wrong link becomes a wrong requirement.
      - Build nothing until split testing is finished (user, 2026-12-16).
      - Repeat shared words for each main action (user, 2026-12-16). Risk: too many lines if every shared piece is repeated.
      - Count the wrong lines before adding an agent to correct them against the full sentence (user's idea; still open).

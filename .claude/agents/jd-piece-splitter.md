@@ -54,7 +54,7 @@ Take each remaining verb in sentence order.
 - No: go to Q6.
 
 **Q6. Which is true?** Take the first that fits. [RST 2.2, 2.3, 2.9; DisSim]
-- It completes the verb or adjective before it, and has no doer of its own: same piece as that word.
+- It completes the verb or adjective before it, never a noun, and has no doer of its own: same piece as that word.
 - It completes the verb or adjective before it, and has its own doer: link it to that word, `what`.
 - The sentence says it is not done: link it to the action, `not`.
 - It describes only the noun before it, not the action: link it to that noun, `does what`.
