@@ -40,7 +40,7 @@ Ask for the APP-NNN and find its folder with `python scripts/paths.py app <APP-N
 ## Phase 4 - Split the kept sentences into linked pieces
 
 - Run `python scripts/dispatch_prompt.py sentence-pieces --folder <app_folder>` and dispatch the sentence-pieces agent with the printed prompt. It writes `<scratch>/sentence_pieces.md`.
-- Run `python scripts/sentence_pieces_validate.py --folder <app_folder>`. It checks that no sentence was skipped, no word was lost or added and every link is sound, then tidies the pieces and writes `<scratch>/sentence_pieces_validated.md`.
+- Run `python scripts/sentence_pieces_validate.py --folder <app_folder>`. It checks that no sentence was skipped, no word was lost or added and every link is sound, then tidies the pieces, marks the ones joined by "or" as alternatives, and writes `<scratch>/sentence_pieces_validated.md`.
 - On a failure, run both steps above once more. If the script fails a second time, stop and tell the user which sentences could not be split.
 
 

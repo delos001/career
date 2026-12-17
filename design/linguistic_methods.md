@@ -93,6 +93,14 @@ Ficler and Goldberg 2016, arxiv.org/abs/1606.02529. Local: `coordination_shared_
 
 Only the passages on this distinction were read in these three papers.
 
+**Lists joined by "or" (added 2026-12-17).** Splitting one turns "any one of these" into "all of these".
+
+- **CALM** (section 3.2) does not split at "or" or "nor": splitting "Adam's nationality is French or German" is "inaccurate". We took its swap test and had left this rule out.
+- **Ficler and Goldberg** (sections 4 and 5) mark the list as one group, keep its joining word as a labeled part, and mark the words the group shares. **This is the one used:** each item stays its own piece for matching, and the group records that any one is enough.
+- **RST** relation 19, Disjunction, and **DisSim** ("or" is the cue for Disjunction, Table 25) name the same relation between clauses. DisSim calls a noun list a List whether "and" or "or" joins it.
+- **CALM again, for what the "or" joins:** it finds the head of each joined phrase first, then the words that go with it, and lists are apart or wholly nested (section 3.1). The agent names the heads (Q13); the script checks them and completes nested ones. A first version worked the groups out by script from punctuation and failed when each option had its own years ("BA/BS with 5+ years or a master's with 4+ years").
+- **Ours:** a "/" counts as a choice only when either one would do. No source covers it.
+
 ## 6. Decision trees for LLM annotators
 
 Petukhova and Kochmar 2025, arxiv.org/abs/2504.08961. Local: `llm_decision_trees_2025.txt`.
@@ -128,23 +136,27 @@ No test, or set of tests, reliably separates a required phrase from an optional 
 
 ## Which split question comes from which source
 
-The final version (`.claude/agents/jd-piece-splitter.md`): version 10 plus "never a noun" in Q6. Tuning is finished; see `design/jd_split_design.md`. Q7's answer `including` (from version 8) is a project decision, `jd-split-meaning-rules-2026-12`.
+The live version (`.claude/agents/sentence-pieces.md`): version 21 (2026-12-17); see `design/jd_split_design.md`. Q7's answer `including` (from version 8) is a project decision, `jd-split-meaning-rules-2026-12`.
 
 | Question | What it decides | Source |
 |---|---|---|
 | Link rule | Something that could belong to several joined items is linked to all of them | Treebank 8 |
+| Step 1, semicolons | Parts that each ask for something are handled one by one | DisSim: coordinate clauses come first |
 | Q1 | Main action, main thing, or words that only say how firm | QA-SRL; modality (6b); FrameNet, Possession ("have", "possess": an Owner has a Possession), so the verb names no work. Adding "shown to be held" ("demonstrate") is ours |
+| Q1a | Whether the noun is asked of the candidate, or belongs to someone else or is not needed | FrameNet, Possession (Owner); QA-Noun "Whose?" |
 | Q2 | An amount is not the main thing | QA-Noun |
-| Q3 | A second thing the candidate must have is its own main thing | That it is separate: project decision (`jd-split-meaning-rules-2026-12`). The question "Whose is it?": QA-Noun, possession |
+| Q3 | A second thing the candidate must have is its own main thing; a part of the main thing, or what comes with only one of several, is not | That it is separate: project decision (`jd-split-meaning-rules-2026-12`). QA-Noun, possession and part; shared modifiers |
 | Q4 | "Partner with X to do Y": Y is the main action | FrameNet, Collaboration (6c); the line between "partner" and "negotiate" is the user's |
 | Q5 | Joined verbs are equals | DisSim |
-| Q6 | What any other verb is | RST 2.2, 2.3, 2.9; DisSim. The answer `not` is ours |
+| Q6 | What any other verb is | RST 2.2, 2.3, 2.9; DisSim. `aside` (someone else's action): RST Concession. The answer `not` is ours |
 | Q7 | Doer, object, examples, amount | QA-SRL; QA-Noun |
 | Q8 | Where a leftover phrase belongs | Treebank 5.2.1: when the meaning is the same either way, the highest place. Trying the next piece down otherwise is ours |
-| Q9 | Which question it answers | QA-SRL; QA-Noun |
-| Q10 | Is it a list of different things | DisSim; Treebank 8.4.1: joined adjectives before a noun are one phrase |
-| Q11 | May the list be cut | Swap test: CALM, OpenIE6, Shaw |
+| Q9 | Which question it answers | QA-SRL; QA-Noun; `how firm`: modality; `connects`: DisSim cue phrases, Ficler and Goldberg connectives; `not` ("rather than"): Treebank 7.5, RST Antithesis. `which` was `of what` |
+| Q9a | Whether a verb was left with nothing to act on ("Attend and help prepare material for medical conferences") | Shaw, section 6, right-node raising. Repeating the words in braces is ours |
+| Q10 | Is it a list of different things | DisSim; Treebank 8.4.1. Joined words before a noun are tried one at a time (Shaw); unclear counts as different, so every run reads it the same way (ours) |
+| Q11, Q11a | May the list be cut | Swap test: CALM, OpenIE6, Shaw. It stays whole only when the items fix a place, span or figure between them ("between", "average"): CALM 3.2 |
 | Q12 | Does an item need a word from another item | Swap test: Shaw, OpenIE6; shared modifiers |
+| Q13 | Where the sentence offers a choice ("or", "/", or one thing accepted in place of another), and between what | RST 19, Disjunction: elements that can be listed as alternatives, with or without "or"; CALM, conjunct heads and nesting; Ficler and Goldberg, coordination groups |
 
 Version 3, for comparison:
 

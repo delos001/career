@@ -160,6 +160,28 @@ Split depth test, 3 applications, 14 gap-detector runs, 3 reviewers, Opus (`temp
      - If that agent is added, it writes corrections only, and a script applies them.
   4. Settle ranking before trying retrieval: retrieval reads `jd_needs.md`, which nothing writes, and its script takes priority from the ranking.
   5. Try the output on retrieval, gap analysis and CV writing.
+- **Tuning reopened (user, 2026-12-17):** two blind reviewers flagged 26 errors in five saved applications (1,623 pieces), 7 of them major.
+- **Version 19 went live (2026-12-17), then 20:** `.claude/agents/sentence-pieces.md` and `scripts/sentence_pieces_validate.py`. Every change and its source: `build_v15.py` to `build_v19.py` in `temp/jd_split_review/linguistic_split/v15` to `v19`, and the question table in `design/linguistic_methods.md`. User's target: under 1% wrong, no major errors, holding on new applications.
+
+  | Unseen postings | Version | Wrong, both reviewers | Wrong, either | Sentences with a major error |
+  |---|---|---|---|---|
+  | 10 | previous / 15 | 1.0% / 0.9% | 1.6% / 1.8% | 6 / 4 |
+  | 5 | previous / 16, two runs | 2.4% / 1.0%, 0.6% | 3.1% / 1.4%, 0.8% | 3 / 3, 3 |
+  | 10 | 17 | 1.7% | 2.4% | 9 of 256 |
+  | 10 | previous / 18 | 1.4% / 0.7% | 2.5% / 1.2% | 5 / 5 of 262 |
+  | 9 | **19** | **0.4%** | **1.3%** | **1 of 254** |
+
+  - **By posting, version 19:** 0% to 1.2% (both), 0% to 3.4% (either).
+  - **Version 20, live the same day, adds Q9a** for the one major error left: "Attend and help prepare material for medical conferences" left "Attend" with nothing to act on, because objects are found in Step 3 and "for ..." phrases placed in Step 4. Right in both runs on 10 sentences of this form (8 invented; only 2 exist in the postings on file), and 12 sentences that already worked still do. No new blind review.
+  - **Alternatives (user approved, 2026-12-17).** The pieces used to drop "or", so "seven years of pharmaceutical, healthcare or consulting experience" read as seven requirements. The agent names the options and the script marks them: `[main, group A: any one]`, or `group A: option 1` when an option has several pieces. A script alone was tried first and failed on options with their own years.
+  - **Version 21, same day: the papers checked against the tree before anything broke (user's idea).** 13 constructions in the Treebank, RST and DisSim lists had no question in the tree. Tested with 39 sentences, two Opus runs: `tests/splitter_constructions.md`. 10 of 13 already came out right.
+    - **Added:** substitutions ("accepted in lieu of a degree"), in Q13. Retested on 5 real and 6 invented sentences and 8 that already worked.
+    - **Left failing, too rare to add:** words left out of a second half ("The director sets the strategy and the manager the timelines", 1 match in 2,543 sentences) and "respectively" (none).
+    - **Rerun that file after any change to the tree.** Pieces are judged by reading them; there is no answer key.
+  - **Renamed:** `of what` is `which`, `who` is `who or what`; reviewers kept calling the old names false for settings and things. New: `connects`, `aside`.
+  - **Checked by script, with one rerun on a failure:** every "or" between pieces has its options named.
+  - **Example lists stay whole** (decided earlier), but reviewers still count them as errors, so the rates above include them.
+  - **The 26 saved applications** still hold pieces from the previous version.
 - **After it works:** remove gap analysis's split, GitHub #107.
 
 ## When the split gets something wrong: options to weigh
@@ -186,6 +208,7 @@ Split depth test, 3 applications, 14 gap-detector runs, 3 reviewers, Opus (`temp
 There may be others. Add them here.
 
 **Before choosing**
+0. Search `design/linguistic_methods.md` and the papers behind it for how each error is handled, and bring the answer with the error, without being asked (user, 2026-12-17).
 1. Name the question that failed and why: no question covers it, answers overlap, right question read wrongly, or wrong order.
 2. Say how many sentences it affects. One sentence is not a reason to change the tree.
 3. Compare at least two options from the table and say why one wins.

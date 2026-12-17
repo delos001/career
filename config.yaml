@@ -34,7 +34,7 @@ filenames:
   jd_sentences_file: jd_sentences.md           # written into <app-folder>/scratch/ by scripts/jd_splitter.py; the JD as numbered units in outline form, marked units in an appendix
   jd_marks_file: jd_marks.md                   # in <app-folder>/scratch/; scripts/jd_marks.py prefill lists every unit, the jd-marker agent fills each Answer, jd_marks.py apply reads it
   sentence_pieces_file: sentence_pieces.md     # in <app-folder>/scratch/; the sentence-pieces agent's draft, each kept sentence as linked pieces; scripts/sentence_pieces_validate.py reads it
-  sentence_pieces_validated_file: sentence_pieces_validated.md  # in <app-folder>/scratch/; scripts/sentence_pieces_validate.py writes the draft checked and tidied; later steps read this one
+  sentence_pieces_validated_file: sentence_pieces_validated.md  # in <app-folder>/scratch/; scripts/sentence_pieces_validate.py writes the draft checked, tidied and with "or" alternatives marked; later steps read this one
   jd_normalize_report_file: jd_normalize_report.md  # in <app-folder>/scratch/; scripts/ingest/jd_normalize.py --write saves its last report there; jd-clean's resume check reads its presence
   jd_leftover_file: jd_leftover.md             # in <app-folder>/scratch/; the jd-leftover-reviewer agent lists the jd.md lines it thinks the job site added, for scripts/ingest/jd_leftover.py
   jd_restored_file: jd_restored.txt            # in <app-folder>/scratch/; scripts/ingest/jd_removed.py --restore adds each line the user put back, so jd_leftover.py show never offers it for deletion

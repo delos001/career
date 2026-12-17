@@ -46,6 +46,12 @@ If it is not those two lines, the user replies "plain" and it is redone.
 
 ---
 
+## Ask Which Model Before Starting Agents
+
+Before the first agent of a skill run, ask the user which model to use. Pass that model explicitly to every agent the run starts; do not ask again in the same run.
+
+---
+
 ## Stage New Candidate Facts, Never Write Them Direct
 
 A fact about the candidate that the profile documents do not already carry is staged with `scripts/staging_append.py` and nothing more, following `rules/profile/staging-writing.md`. Never write it into `inventory.md`, `narratives.md`, or `positioning.md`; `profile-update` is their only writer. `staging_append.py` needs no application folder, so this holds with no skill running.

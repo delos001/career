@@ -2646,7 +2646,7 @@ def test_sentence_pieces_are_checked_tidied_and_saved():
     jd = ('**Role:** Lead\n**Company:** Halloway Labs\n\n---\n\n'
           '## Duties\n'
           "You'll lead the analytics team.\n"
-          'Twelve years of experience in analytics.\n'
+          'Twelve years of experience in analytics or reporting.\n'
           'This role is temporary and is based onsite.\n'
           '## About Us\n'
           'Halloway Labs is an equal opportunity employer.\n')
@@ -2663,9 +2663,9 @@ def test_sentence_pieces_are_checked_tidied_and_saved():
     code, out = run('jd_marks.py', 'apply', '--folder', folder)
     assert code == 0, out
 
-    good = ('## S-001\n1. [2 who] You\n2. [main] will lead\n3. [2 what] the analytics team\n\n'
-            '## S-002\n1. [2 how much] Twelve years of\n2. [main] experience\n3. [2 where/when] in analytics\n\n'
-            '## S-003\n1. [2 who] This role\n2. [main] is temporary\n3. [main] is based onsite\n')
+    good = ('## S-001\n1. [2 who or what] You\n2. [main] will lead\n3. [2 what] the analytics team\n\n'
+            '## S-002\n1. [2 how much] Twelve years of\n2. [main] experience\n3. [2 where/when] in analytics\n4. [2 where/when] reporting\nchoice: 3 | 4\n\n'
+            '## S-003\n1. [2 who or what] This role\n2. [main] is temporary\n3. [main] is based onsite\n')
 
     def split(text):
         if os.path.exists(saved):
@@ -2677,8 +2677,10 @@ def test_sentence_pieces_are_checked_tidied_and_saved():
     assert code == 0, f'a sound run failed: {out}'
     result = _util.read(saved)
     assert '1. [2 how much] Twelve years\n2. [main] of experience\n' in result, f'tidy did not move "of": {result}'
-    assert '1. [2, 3 who] This role\n' in result, f'front did not link the doer to both actions: {result}'
-    assert '1. [2 who] You\n' in result, result
+    assert '1. [2, 3 who or what] This role\n' in result, f'front did not link the doer to both actions: {result}'
+    assert '1. [2 who or what] You\n' in result, result
+    assert 'choice:' not in result, f'a choice line was saved: {result}'
+    assert '3. [2 where/when, group A: any one] in analytics\n' in result, f'the saved file lacks the mark: {result}'
     # A slash list split into its items keeps every word (Fortrea APP-005).
     import sentence_pieces_validate as spv
     assert not spv.unit_problems({1: ('IRT', ['main'], 'main', ''), 2: ('eCOA', ['main'], 'main', '')}, 'IRT/eCOA'), \
@@ -2690,6 +2692,41 @@ def test_sentence_pieces_are_checked_tidied_and_saved():
     assert not spv.unit_problems({1: ('for executive-', ['main'], 'main', 'level meetings'),
                                   2: ('board-level meetings', ['main'], 'main', '')},
                                  'for executive- and board-level meetings'), 'a borrowed hyphen part was read as invented'
+    # The choices the agent names are marked, and marked text reads back to the
+    # same links (2026-12-17).
+    def marked(pieces, found):
+        text = '## S-001\n' + '\n'.join(f'{i}. {p}' for i, p in enumerate(pieces, 1)) + '\n'
+        out = spv.mark_groups(text, {'S-001': found})
+        assert spv.parse(out) == spv.parse(text), f'marking changed a link: {out}'
+        return out
+    out = marked(['[2, 3 how much] Five years', '[main] of clinical {experience}', '[main] consulting experience',
+                  '[2, 3 how firm] required'], [[[2], [3]]])
+    assert '1. [group A how much] Five years' in out and '3. [main, group A: any one] consulting' in out, out
+    # "a PhD or PharmD with 8+ years, or an MSc with 12+ years": the inner choice
+    # belongs to its option whole, though the agent left the PharmD out (AbCellera).
+    out = marked(['[main] a PhD', '[main] PharmD', '[4 how much] with 8+ years', '[main] of experience', '[main] an MSc',
+                  '[7 how much] 12+ years', '[main] of experience'], [[[1], [2]], [[1, 4], [5, 7]]])
+    assert '2. [main, group A: option 1, group B: any one] PharmD' in out and '5. [main, group A: option 2] an MSc' in out, out
+    # Two plain choices that share an option are one choice.
+    out = marked(['[main] Green Belt', '[main] equivalent', '[main] certification'], [[[1], [2]], [[1], [3]]])
+    assert out.count('group A: any one') == 3 and 'group B' not in out, out
+
+    # An introducing word that closes its own verb stays there (Iterative Health, Garner).
+    out = spv.tidy('## S-001\n1. [main] acted on\n2. [1 where/when] in weekly meetings\n')
+    assert '1. [main] acted on\n2. [1 where/when] in weekly' in out, f'"on" was moved off its verb: {out}'
+    out = spv.tidy('## S-001\n1. [main] metrics\n2. [1 does what] decisions get made on\n3. [main] owning\n')
+    assert 'get made on\n' in out, f'"on" was moved to a piece it does not belong to: {out}'
+
+    # A doer stops at the next subject, and a label covers every main piece (BI S-057, Jazz S-030).
+    rows = spv.parse('## S-001\n1. [main] identify\n2. [3 who or what] where standardization\n3. [1 what] creates value\n'
+                     '4. [5 what] where variation\n5. [1 what] should be retained\n')['S-001']
+    assert spv.front_links(rows).get(2, ['3']) == ['3'], f'a doer was given to a clause with its own subject: {spv.front_links(rows)}'
+    rows = spv.parse('## S-001\n1. [2 label] Influence\n2. [main] communication\n3. [main] storytelling\n')['S-001']
+    assert spv.front_links(rows) == {1: ['2', '3']}, 'a label was not linked to every main piece'
+    # "e.g." may be left out of an example piece: its question says it (Alumis).
+    assert not spv.unit_problems({1: ('areas', ['main'], 'main', ''), 2: ('oncology, neurology', ['1'], 'such as', '')},
+                                 'areas (e.g., oncology, neurology)'), '"e.g." was read as a lost word'
+
     for text, expect in (
             (good.replace('the analytics team', 'the team'), 'S-001: words lost: analytics'),
             (good.replace('will lead', 'will quickly lead'), 'S-001: words added: quickly'),
@@ -2699,9 +2736,11 @@ def test_sentence_pieces_are_checked_tidied_and_saved():
             (good.replace('[2 what]', '[2 whatever]'), 'S-001: piece 3: unknown question "whatever"'),
             (good.replace('2. [main] will lead', '2. [3 main] will lead'), 'S-001: piece 2: link 3 with question "main"'),
             (good.replace('[2 what]', '[9 what]'), 'S-001: piece 3: links to a piece that does not exist'),
+            (good.replace('choice: 3 | 4\n', ''), 'S-002: "or" between pieces 3 and 4 has no choice line'),
+            (good.replace('choice: 3 | 4', 'choice: 3 | 9'), 'S-002: choice 3 | 9: needs two or more options'),
             (good.replace('analytics team\n', 'analytics team {sales}\n'),
              'S-001: piece 3: braces hold words not in the sentence: sales'),
-            (good.replace('1. [2 who] You', '1. [3 who] You').replace('[2 what]', '[1 what]'),
+            (good.replace('1. [2 who or what] You', '1. [3 who or what] You').replace('[2 what]', '[1 what]'),
              'S-001: piece 1: never leads to a main piece')):
         code, out = split(text)
         assert code != 0 and expect in out, f'not refused with "{expect}": {out}'

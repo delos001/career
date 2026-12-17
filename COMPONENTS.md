@@ -147,7 +147,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
   - Scripts: `scripts/display/introduce.py`, `scripts/jd_splitter.py`, `scripts/jd_marks.py`, `scripts/sentence_pieces_validate.py`, `scripts/dispatch_prompt.py`.
   - Files: `jd.md`, `session_log.md` (its JD cleaned date, checked before Phase 0).
   - User input: APP-NNN.
-- **Outputs**: `<scratch>/jd_sentences.md`, the JD as numbered units, with marked units in its appendix; `<scratch>/sentence_pieces.md`, the splitter's run; `<scratch>/sentence_pieces_validated.md`, the run checked and tidied.
+- **Outputs**: `<scratch>/jd_sentences.md`, the JD as numbered units, with marked units in its appendix; `<scratch>/sentence_pieces.md`, the splitter's run; `<scratch>/sentence_pieces_validated.md`, the run checked and tidied, with alternatives joined by "or" marked.
 - **Triggers**: User invocation `/jd-extract` after jd-clean.
 - **Update Triggers**: When the unit definition, the marker's decision tree or the `jd_sentences.md` format changes; when its agents or scripts change.
 
@@ -412,7 +412,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Purpose**: Split each kept unit of `jd_sentences.md` (those above its appendix) into pieces of the unit's own words, each linked to the piece it belongs to with the question it answers, by a decision tree with a linguistic source for each question, for the jd-extract skill. Design and tests: `design/jd_split_design.md`, `design/linguistic_methods.md`.
 - **Status**: Built 2026-12-16 (version 10); measured on unseen postings, not yet run through the skill.
 - **Inputs**: Skill-passed (by `jd-extract` Phase 4, via `dispatch_prompt.py`): `<scratch>/jd_sentences.md`. Tools: Read, Write.
-- **Outputs**: `<scratch>/sentence_pieces.md`, one `## <Unit ID>` block per kept unit, one `N. [<links> <question>] <words>` line per piece, with repeated words in braces; `sentence_pieces_validate.py` checks, tidies and saves it as `sentence_pieces_validated.md`.
+- **Outputs**: `<scratch>/sentence_pieces.md`, one `## <Unit ID>` block per kept unit, one `N. [<links> <question>] <words>` line per piece, with repeated words in braces, then one `choice:` line per "or"; `sentence_pieces_validate.py` checks it, tidies it, marks alternatives joined by "or", and saves it as `sentence_pieces_validated.md`.
 - **Triggers**: Invoked by `jd-extract` Phase 4.
 - **Update Triggers**: When the `jd_sentences.md` unit line format or appendix heading changes.
 
