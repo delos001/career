@@ -26,7 +26,8 @@ and v19/finish.py in temp/jd_split_review/linguistic_split/):
    names, a main piece has a link or another piece has none, a link points
    nowhere or at itself, a piece never leads to a main piece, braces hold a
    word the unit does not have, a choice names a piece that does not exist,
-   or an "or" between pieces has no choice line. On a failure it names each unit and exits 1;
+   or an "or" between pieces has no choice line (unless the piece after it is
+   under a "not" piece, which rules out both). On a failure it names each unit and exits 1;
    the skill reruns the splitter once.
 2. Tidy. Decides nothing about meaning. An introducing word (preposition,
    "to", "how", "that") left at the end of a piece moves to the start of the
@@ -228,6 +229,9 @@ def choice_problems(rows, sentence, found):
         left = max((n for n in sp if sp[n][1] <= m.start()), default=None)
         right = min((n for n in sp if sp[n][0] >= m.end()), default=None)
         if left is None or right is None or any(a <= m.start() < b for a, b in sp.values()):
+            continue
+        # "not advise or review" rules out both: an "or" under "not" offers no choice (Praxis S-006).
+        if any(rows[k][2] == 'not' and _belongs(rows, right, k) for k in rows):
             continue
         # The piece after the "or" belongs to an option, and an earlier option starts before the "or".
         if not any(any(_belongs(rows, right, t) for t in b) and min(a) <= left

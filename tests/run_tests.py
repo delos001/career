@@ -2726,6 +2726,11 @@ def test_sentence_pieces_are_checked_tidied_and_saved():
     # "e.g." may be left out of an example piece: its question says it (Alumis).
     assert not spv.unit_problems({1: ('areas', ['main'], 'main', ''), 2: ('oncology, neurology', ['1'], 'such as', '')},
                                  'areas (e.g., oncology, neurology)'), '"e.g." was read as a lost word'
+    # "not advise or review" rules out both, so it offers no choice (Praxis S-006).
+    rows = spv.parse('## S-001\n1. [main] Lead\n2. [1 what] the work\n3. [1 not] not advise\n4. [1 not] review\n'
+                     '5. [3, 4 what] it\n')['S-001']
+    assert not spv.choice_problems(rows, 'Lead the work, not advise or review it', []), \
+        'an "or" under "not" was asked for a choice line'
 
     for text, expect in (
             (good.replace('the analytics team', 'the team'), 'S-001: words lost: analytics'),

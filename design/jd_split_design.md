@@ -179,9 +179,11 @@ Split depth test, 3 applications, 14 gap-detector runs, 3 reviewers, Opus (`temp
     - **Left failing, too rare to add:** words left out of a second half ("The director sets the strategy and the manager the timelines", 1 match in 2,543 sentences) and "respectively" (none).
     - **Rerun that file after any change to the tree.** Pieces are judged by reading them; there is no answer key.
   - **Renamed:** `of what` is `which`, `who` is `who or what`; reviewers kept calling the old names false for settings and things. New: `connects`, `aside`.
-  - **Checked by script, with one rerun on a failure:** every "or" between pieces has its options named.
+  - **Checked by script, with one rerun on a failure:** every "or" between pieces has its options named, except under a `not` piece: "not advise or review" rules out both, so it offers no choice (Praxis S-006, 2026-12-17; version 21 failed it on two runs).
   - **Example lists stay whole** (decided earlier), but reviewers still count them as errors, so the rates above include them.
   - **The 26 saved applications** still hold pieces from the previous version.
+  - **Version 21 checked for side effects (2026-12-17)** on the nine version 19 postings (`temp/jd_split_review/linguistic_split/v21/holdout`). 99 of 254 sentences split differently; both splits reviewed blind: version 19 1.3% wrong (both reviewers), 2.5% (either), 1 major; version 21 1.1%, 1.9%, 1 major. Version 19's major (Beam S-021, "Attend") is gone, but that sentence was in version 20's tests. Version 21's major (Mirum S-007, "the design" without its strategy) came out right in 5 of 5 runs of each version on the sentence alone: chance, not a side effect.
+  - **First runs failing the check:** 4 of 9 (version 19: 1 of 9); every rerun passed. Three were words in braces not in the sentence (an added "to", "Health" without its "’s", "early-stage" joined), under rules unchanged since version 19. Whether to loosen the check for the last two is open.
 - **After it works:** remove gap analysis's split, GitHub #107.
 
 ## When the split gets something wrong: options to weigh
