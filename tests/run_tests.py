@@ -2692,6 +2692,19 @@ def test_sentence_pieces_are_checked_tidied_and_saved():
     assert not spv.unit_problems({1: ('for executive-', ['main'], 'main', 'level meetings'),
                                   2: ('board-level meetings', ['main'], 'main', '')},
                                  'for executive- and board-level meetings'), 'a borrowed hyphen part was read as invented'
+    # Harmless differences in braces cost no rerun (2026-12-28): an introducing
+    # word at the start (Vertex APP-021), a dropped "'s", words joined by a
+    # hyphen. An invented word is still refused, alone or in a hyphenated word.
+    wrong = []
+    for sentence, braces, refused in (('Math or similar disciplines', 'to Math', False),
+                                      ('Health’s strategy and roadmap', 'Health', False),
+                                      ('early and late stage trials', 'early-stage', False),
+                                      ('early and late stage trials', 'to sales', True),
+                                      ('early and late stage trials', 'mid-stage', True)):
+        rows = spv.parse(f'## S-001\n1. [main] {sentence} {{{braces}}}\n')['S-001']
+        if bool(spv.unit_problems(rows, sentence)) != refused:
+            wrong.append(braces)
+    assert not wrong, f'wrong answer on the words in braces: {wrong}'
     # The choices the agent names are marked, and marked text reads back to the
     # same links (2026-12-17).
     def marked(pieces, found):
@@ -2731,6 +2744,12 @@ def test_sentence_pieces_are_checked_tidied_and_saved():
                      '5. [3, 4 what] it\n')['S-001']
     assert not spv.choice_problems(rows, 'Lead the work, not advise or review it', []), \
         'an "or" under "not" was asked for a choice line'
+    # The same when "not" is inside the verb (ThermoFisher APP-014); without it the choice is still required.
+    for verb, refused in (('is not', False), ('is', True)):
+        rows = spv.parse(f'## S-001\n1. [2 who or what] This\n2. [main] {verb}\n3. [2 what] a BI {{role}}\n'
+                         '4. [2 what] engineering role\n')['S-001']
+        assert bool(spv.choice_problems(rows, f'This {verb} a BI or engineering role', [])) == refused, \
+            f'wrong answer on the "or" after "{verb}"'
 
     for text, expect in (
             (good.replace('the analytics team', 'the team'), 'S-001: words lost: analytics'),

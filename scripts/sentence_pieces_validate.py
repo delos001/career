@@ -25,9 +25,10 @@ and v19/finish.py in temp/jd_split_review/linguistic_split/):
    between pieces may be left out), a question is not one the agent's tree
    names, a main piece has a link or another piece has none, a link points
    nowhere or at itself, a piece never leads to a main piece, braces hold a
-   word the unit does not have, a choice names a piece that does not exist,
+   word the unit does not have (an introducing word at the start, a dropped
+   "'s" and words of the unit joined by a hyphen are allowed), a choice names a piece that does not exist,
    or an "or" between pieces has no choice line (unless the piece after it is
-   under a "not" piece, which rules out both). On a failure it names each unit and exits 1;
+   under a "not" piece or a piece with the word "not", which rules out both). On a failure it names each unit and exits 1;
    the skill reruns the splitter once.
 2. Tidy. Decides nothing about meaning. An introducing word (preposition,
    "to", "how", "that") left at the end of a piece moves to the start of the
@@ -151,7 +152,9 @@ def parse(text):
             tag = _GROUP_LINK_RE.sub(lambda g: ', '.join(members.get(g[1], [])), _MEMBER_RE.sub('', m[3]))
             links = re.findall(r'\d+', tag)
             question = re.sub(r'^[\d,\s]+', '', tag).strip()
-            braces = ' '.join(re.findall(r'\{([^}]*)\}', m[4]))
+            # Introducing words at the start are left out here as tidy leaves them out of the
+            # saved file, so "{to Math}" costs no rerun (Vertex APP-021).
+            braces = ' '.join(re.findall(r'\{([^}]*)\}', re.sub(r'\{([^}]*)\}', _braces, m[4])))
             piece = re.sub(r'\s+', ' ', re.sub(r'\{[^}]*\}', ' ', m[4])).strip()
             rows[int(m[2])] = (piece, links or ['main'], question, braces)
         out[uid.strip()] = rows
@@ -181,14 +184,16 @@ def unit_problems(rows, sentence):
     if extra:
         out.append('words added: ' + ', '.join(sorted(extra)))
     # Braces may borrow part of a hyphenated word: "executive- {level ...}"
-    # from "board-level" (2026-12-17, WCT APP-022).
+    # from "board-level" (2026-12-17, WCT APP-022). They may also drop a word's
+    # "'s", or join words of the sentence with a hyphen (2026-12-28).
     source = set(words(sentence)) | {part for w in words(sentence) for part in w.split('-')}
+    source |= {w.removesuffix("'s") for w in source}
     for n, (_, links, q, braces) in rows.items():
         if q not in QUESTIONS:
             out.append(f'piece {n}: unknown question "{q}"')
         if (q == 'main') != (links == ['main']):
             out.append(f'piece {n}: link {", ".join(links)} with question "{q}"')
-        not_from = sorted(set(words(braces)) - source)
+        not_from = sorted(w for w in set(words(braces)) - source if not set(w.split('-')) <= source)
         if not_from:
             out.append(f'piece {n}: braces hold words not in the sentence: ' + ', '.join(not_from))
         if links != ['main'] and any(int(x) not in rows or int(x) == n for x in links):
@@ -230,8 +235,10 @@ def choice_problems(rows, sentence, found):
         right = min((n for n in sp if sp[n][0] >= m.end()), default=None)
         if left is None or right is None or any(a <= m.start() < b for a, b in sp.values()):
             continue
-        # "not advise or review" rules out both: an "or" under "not" offers no choice (Praxis S-006).
-        if any(rows[k][2] == 'not' and _belongs(rows, right, k) for k in rows):
+        # An "or" under "not" rules out both, so it offers no choice: "not advise or review"
+        # (Praxis S-006), "is not a BI or engineering role" (ThermoFisher APP-014).
+        if any((rows[k][2] == 'not' or k != right and 'not' in words(rows[k][0])) and _belongs(rows, right, k)
+               for k in rows):
             continue
         # The piece after the "or" belongs to an option, and an earlier option starts before the "or".
         if not any(any(_belongs(rows, right, t) for t in b) and min(a) <= left
