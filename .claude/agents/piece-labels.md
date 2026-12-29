@@ -20,7 +20,7 @@ Answer the questions below in order for every unit. Each question has a fixed se
 
 Decide from the main piece first. Take the first answer that fits.
 
-- **B. Something the candidate has.** The main piece itself is a noun or adjective phrase naming a thing the person possesses: a credential, experience or a record of results, knowledge or expertise, a skill, capability or aptitude, a personal quality or mindset. It stays B whatever is linked to it, including an action. One exception: when the main piece is the word "ability" or "able", or says the person is responsible or accountable, and a linked piece gives an action, the answer is A.
+- **B. Something the candidate has.** The main piece itself names a thing the person possesses: a credential, experience or a record of results, knowledge or expertise, a skill, capability or aptitude, a personal quality or mindset. It names it as a noun or adjective phrase, or as a verb of knowing, having or being that says what the person brings to the job and names nothing carried out; "ability" or "able" before such a verb changes nothing. A verb that says what the person will become or gain in the job does not count. It stays B whatever is linked to it, including an action. One exception: when the main piece is the word "ability" or "able", or says the person is responsible or accountable, and a linked piece gives an action the person carries out, the answer is A.
 - **A. Work done in the role.** Any of these:
   - the main piece contains an action the person carries out, whether the sentence speaks of the role or of the candidate;
   - the main piece is a noun that names an action, and a linked piece says what it acts on;
@@ -51,7 +51,7 @@ Is every term in the unit everyday for all three?
 
 ## Q3. For something the candidate has: what kind?
 
-Judge by the main piece itself. Take the first answer that fits.
+Judge by the main piece itself; when the main piece is a verb, judge by the piece linked to it as its "what". Take the first answer that fits.
 
 - **1. A degree, a field of study or a certification.** O*NET's Education, which includes "a credential awarded by a certification body". Label EDUCATION.
 - **2. A license or registration.** O*NET's Licensing: "Required licenses, certifications, or registrations needed to perform a job." Label LICENSING.
