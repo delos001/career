@@ -1176,6 +1176,17 @@ The splitter's meaning rules, set over a two-reviewer loop on APP-028, APP-029 a
 - **Not yet known:** whether the split serves retrieval, gap analysis and CV writing.
 Refs: `jd-split-form-2026-12`, `open_questions.md` "Role extraction".
 
+#### piece-labels-2026-12
+jd-extract Phase 5: the `piece-labels` agent gives every main piece of `sentence_pieces_validated.md` one label, by the four questions of `design/label_tree_v11.md`; `piece_labels.py` builds what it reads and checks what it writes (user, 2026-12-28). How the questions were reached and measured: `design/jd_split_design.md`.
+- **One pass, headings on every piece** (user). The tests before it ran Q4 as a second run on the None pieces alone, for fear a heading would change a label Q1 to Q3 had right. Measured on the 378 unseen pieces, three Opus runs: the single pass split 2 pieces between runs, as the two runs did, and no label was made wrong by a heading.
+- **The agent is told the employer's name** (user), one `Employer:` line from the session log's Company. Why: Q2 leaves the employer's name out, but the agent was never told who the employer is, and labeled "to ensure the growth and success of Globus" and two "for broader UT organization" pieces Tasks on the name, with and without headings. Accepted: a short form the posting uses ("UT") may still be missed. Not measured before building.
+- **Known miss** (user): "collaborate with other functional leaders to ensure the growth and success of Globus" is a purpose, not work, and is labeled as work. The splitter makes the verb after "collaborate" the main action, and Why is closed to a unit with an action. 1 of 70 such sentences in 33 postings; a new question on every action piece to catch it was judged not worth the risk.
+- **Shown as tested:** one block per main piece with the pieces linked to it, blocks in a fixed shuffled order. Posting order would put the main pieces of one sentence side by side, which was never measured.
+- **Output:** `sentence_pieces_labeled.md`, the validated pieces with `, label: <name>` in each main piece's tag; the validated file is not changed. The agent's answers stay in `piece_labels.tsv`, so a wrong label can be traced to the question that gave it.
+- **On a failed check** the agent runs once more; on a second failure the labels that pass are saved, marked provisional and logged in `design/build_issues.md`, and the user is not asked. In six runs of 378 pieces no line failed the check.
+- **Names** (user): the agent is named for what it writes, as `sentence-pieces` is.
+Refs: `jd-split-meaning-rules-2026-12`, `artifact-skill-qc-internal`.
+
 ### gap-analysis
 
 #### gap-analysis-work-state-coverage-2026-11

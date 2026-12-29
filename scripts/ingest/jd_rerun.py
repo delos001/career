@@ -95,7 +95,8 @@ def _words(text):
 # jd.md. jd-extract resumes at its apply step when the marks file exists, so
 # after a rebuild these must not be found where it looks. They are moved to
 # the before-rerun folder, not deleted, so restore can bring them back.
-_EXTRACT_FILES = ('jd_sentences_file', 'jd_marks_file', 'sentence_pieces_file', 'sentence_pieces_validated_file')
+_EXTRACT_FILES = ('jd_sentences_file', 'jd_marks_file', 'sentence_pieces_file', 'sentence_pieces_validated_file',
+                  'piece_units_file', 'piece_labels_file', 'sentence_pieces_labeled_file')
 
 # Regex: the session log's JD cleaned date line and its value.
 _CLEANED_RE = re.compile(r'(?m)^- JD Cleaned Date: *(.*?)\s*$')

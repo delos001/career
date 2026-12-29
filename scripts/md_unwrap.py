@@ -78,6 +78,8 @@ def _is_hard_stop(line):
 # copied as they are. Elsewhere a line is joined onto the previous output line
 # when the previous line can take a continuation and this line is prose at a
 # compatible indent: top-level prose at indent 0, or list-item continuation.
+# A line indented to the text of an outer list item, after a nested item, is
+# left alone: it belongs to the outer item.
 # ---------------------------------------------------------------------------
 
 def unwrap(text):
@@ -89,6 +91,7 @@ def unwrap(text):
     in_fence = in_comment = False
     joinable = False      # the last output line may take a continuation
     in_list = False       # inside a list item (continuations are indented)
+    items = []            # open list items, outermost first: (marker indent, text indent)
     prev_blank = True
 
     for i, line in enumerate(lines):
@@ -116,17 +119,30 @@ def unwrap(text):
             continue
 
         indent = len(line) - len(line.lstrip())
-        if joinable and not _is_block_start(line) and (indent == 0 or in_list):
+        # A line under a nested item, indented to the text of an item that
+        # holds it, is that outer item's own sentence, not the nested item's
+        # wrapped tail (2026-12-28, the "F. Why" answer of
+        # .claude/agents/piece-labels.md).
+        outer = bool(items) and indent < items[-1][1] and any(indent == text for _, text in items[:-1])
+        if joinable and not _is_block_start(line) and (indent == 0 or in_list) and not outer:
             out[-1] = out[-1].rstrip() + ' ' + s
             joins += 1
         else:
             out.append(line)
             # List context starts at a list marker and ends at a new top-level
             # paragraph (an unindented, non-list line after a blank line).
-            if _LIST_RE.match(line):
+            marker = _LIST_RE.match(line)
+            if marker:
                 in_list = True
+                while items and items[-1][0] >= indent:
+                    items.pop()
+                items.append((indent, len(marker[0])))
             elif s and indent == 0 and prev_blank:
                 in_list = False
+                items = []
+            elif outer:
+                while items and items[-1][1] > indent:
+                    items.pop()
 
         joinable = not _is_hard_stop(out[-1])
         prev_blank = not s
