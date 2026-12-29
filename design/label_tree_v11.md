@@ -32,12 +32,12 @@ O*NET separates the two groups by this: Work Activities are "performed across a 
 
 Step 1. Read the whole unit, every piece of it. Leave out only the employer's company name and the role's own job title. Everything else stays in, including department and function names and the names of the kinds of worker the role leads or works with: when they name an occupation or a field, they are terms of that field.
 
-Step 2. Picture three people in unrelated occupations: an accountant, a school principal and a construction site manager. All three share the general vocabulary of running any organization: managing people, teams, projects, plans, priorities, budgets, processes, risks, suppliers, rules and reports. Terms from that shared vocabulary count as everyday for all three. A term does not count as everyday when it belongs to a particular industry, science, technology or profession, or when it is an abbreviation you cannot expand.
+Step 2. Take every term in the unit, from every piece of it whatever the piece's tag: the people named, what the work is done on or with, and any title the unit carries. For each, ask whether working with what it names takes training in a particular industry, science, technology or profession. Managing people and running an organization take no such training, and neither do the methods and documents used for them; they are found in every line of work. A kind of worker named by an occupation does take it. An abbreviation you cannot expand counts as taking it. When a term has an everyday meaning and also a meaning special to the field this posting is in, take the special meaning.
 
-Is every term in the unit everyday for all three?
+Can everything the unit names be worked with by a person who has no training in any particular industry, science, technology or profession?
 
-- **Yes.** The unit is a general action that names nothing particular to a field. Label WORK ACTIVITIES.
-- **No.** At least one term belongs to a particular industry, science, technology or profession, or you are unsure whether it does. Write down the first such term exactly as it appears. Label TASKS.
+- **Yes.** Nothing the unit names takes such training. The unit is a general action. Label WORK ACTIVITIES.
+- **No.** At least one thing the unit names takes training in a particular industry, science, technology or profession, or you are unsure whether it does. Write down the first such term exactly as it appears. Label TASKS.
 
 ## Q3. For something the candidate has: what kind?
 
