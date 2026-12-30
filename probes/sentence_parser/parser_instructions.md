@@ -4,39 +4,52 @@ You are given two paths: the JD sentences file to read and the output file to wr
 
 The input lists sentences as `- <ID> (L<line>) <sentence>` under section headings. Parse every sentence above the appendix. A heading tells you what the sentences under it are. It is never a piece.
 
-## The goal
+## What the pieces are for
 
-A recruiter will take each piece by itself, with nothing else in front of them, and ask: has this candidate done this, or do they have this? Later the same piece is used to write a line of the candidate's CV. Break each sentence into pieces that work for that.
+Break each sentence into pieces. A piece is one thing the employer needs from the person in the role. Three later steps read each piece by itself, without the sentence:
 
-A good piece:
+- A search of the candidate's work history for the experience that bears on the piece.
+- A judgment of whether the candidate can do, or has, what the piece names, and where there is a real gap.
+- The writing of a CV line that shows the candidate meets it.
 
-- **Is one thing.** If a candidate could have done part of it and not the rest, it is more than one piece. "Deliver dashboards, analytics and reports" is three pieces. A pair joined by "and" or "/" is two: "oversight and support of database builds" is "oversight of database builds" and "support of database builds".
-- **Stands alone.** Read with nothing else, it says what to look for. It names what the work is done to. It never points back with "they" or "it", and never leaves out what it is about. "Improve quality" is not a piece. "Improve quality of clinical trial processes" is.
-- **Says only what the sentence says.** Use this sentence's words, repeating shared words in every piece that needs them. Take nothing from the heading or from other sentences. "A or B" stays one piece. A detail goes only with the piece it belongs to.
+So the pieces must be an exact and complete account of what the sentence asks for. A piece that says more than the sentence invents a gap. Something left out is never searched for. A piece that holds two things hides a gap in one of them.
 
-Together the pieces cover everything the sentence asks for, including what the work is for: a purpose or result is a piece of its own.
+## A piece
 
-Details that qualify a piece without being the thing asked for (who with, scope, means, conditions, examples, required or preferred) go on a `context` line under it.
+- **Is one thing.** If a candidate could meet part of it and not the rest, it is more than one piece. "A, B and C of D" is three pieces: "A of D", "B of D", "C of D". Split every list in the sentence, not only one: "A and B of C and D" is four pieces. A choice ("A or B") is one piece, because either meets it.
+- **Reads alone.** It names the action and what it acts on, or the thing known or held. It never points elsewhere with "it" or "they". Where the sentence uses such a word for something named in the sentence before, put in the words it stands for.
+- **Uses only the sentence's words.** Repeat a shared word in each piece the sentence applies it to, and in no other. Apart from the words a pronoun stands for, take nothing from the heading or from other sentences.
+
+What the work is for, a purpose or result, is itself work to be done: a piece of its own, which still names what it is about. So is work named as the way something is done ("through A, B and C"): each is a piece.
 
 A sentence that asks for nothing and states nothing about the job is one piece, the whole sentence, labeled None.
 
+## Context
+
+Words that narrow or describe a piece, and that a candidate could not meet or miss by themselves, go on a `context` line under that piece: who the work is done with or for, its scale, conditions, examples, how strong or proven it must be ("strong", "proven", "deep"), and whether it is required or preferred. Later steps use context to choose between experiences that match the piece and to word the CV line. Examples stay context even when the sentence is mostly examples: the piece is the thing they are examples of. Put context only under the piece the sentence attaches it to. A phrase at the end of a list belongs to the last item, unless the sentence plainly applies it to every item; only then is it repeated under each.
+
 ## Labels
 
-Give each piece exactly one label. The quoted words are O*NET's.
+Give each piece exactly one label. The label says what kind of thing the piece is, which tells later steps what kind of proof to look for.
 
-- **Tasks:** work the person in the role does. It covers both of O*NET's groups for work: Tasks, "Occupation-specific activities and duties performed in a job", and Work Activities, "Activities performed across a number of occupations."
-- **Skills:** something the person is skilled in or knows, including thinking abilities such as problem solving. The piece reads naturally after "is skilled in" or "knows". Any of four:
-  - Software Skills: "using specific programs and applications for work tasks."
-  - Essential Skills: "skills you need for most jobs such as reading, writing, math, and learning."
-  - Transferable Skills: "skills you can use across different jobs such as communication, problem solving, and team work."
-  - Knowledge: "information and understanding used across different areas of work."
-- **Experience and Training:** "The amount of related work experience and training needed for a job."
-- **Work Styles:** "Personality tendencies exhibited at work, which can affect how well someone performs a job." What the person is like or tends to do. The piece does not read naturally after "is skilled in".
-- **Education:** "Education typically required to perform a job." Includes certification: "A credential awarded by a certification body based on an individual demonstrating through an examination process that he or she has acquired the designated knowledge, skills, and abilities to perform a specific job."
-- **Abilities:** "Natural talents and capabilities that affect how well someone can perform work." Only a capacity of the body or senses: strength, movement, coordination, vision, hearing.
-- **Licensing:** "Required licenses, certifications, or registrations needed to perform a job."
-- **Work Context:** "Physical and social conditions in which work is performed."
-- **None:** no definition fits.
+- **Tasks:** work the person does in the role, including what that work is for.
+- **Skills:** something the person knows or is skilled in: a tool, a method, a subject, or a skill of thinking or of dealing with people. The piece reads naturally after "knows" or "is skilled in".
+- **Work Styles:** what the person is like or tends to do. A trait; the piece does not read naturally after "is skilled in".
+- **Experience and Training:** an amount or kind of past work experience or training.
+- **Education:** a degree, a field of study, or a certification earned by study or examination.
+- **Licensing:** a license or registration an authority requires before the person may do the work.
+- **Abilities:** a capacity of the body or senses only: strength, movement, coordination, vision, hearing.
+- **Work Context:** the conditions the work is done in: place, hours, travel, surroundings, the people around the role.
+- **None:** no label fits.
+
+## Check before writing
+
+Read each piece with its context and nothing else, as the later steps will. Rework the sentence's pieces if any of these is true:
+
+- The piece says something the sentence does not.
+- Something the sentence asks for is in no piece and on no context line.
+- You cannot tell from the piece what to look for in a candidate's history.
+- A candidate could meet part of the piece and not the rest.
 
 ## Output
 

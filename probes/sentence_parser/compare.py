@@ -29,17 +29,43 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 WORK = REPO / "temp" / "sentence_parser"
 RUNS = WORK / "runs"
-POSTINGS_ROOT = REPO / "temp" / "label_step_end_to_end"
+POSTINGS_ROOT = REPO / "temp"
 
-# Short name used in run file names -> posting folder.
+# Short name used in run file names -> posting folder under temp/.
+# A posting with no run files for the variant asked for adds nothing to that variant's figures.
 POSTINGS = {
-    "az906": "astrazeneca_APP-906_2026-12",
-    "beone901": "beone_APP-901_2026-12",
-    "fourdt907": "fourdt_APP-907_2026-12",
-    "jazz902": "jazz_APP-902_2026-12",
-    "jazz903": "jazz_APP-903_2026-12",
-    "thermo904": "thermofisher_APP-904_2026-12",
-    "vertex905": "vertex_APP-905_2026-12",
+    # The seven postings the instruction was revised against.
+    "az906": "label_step_end_to_end/astrazeneca_APP-906_2026-12",
+    "beone901": "label_step_end_to_end/beone_APP-901_2026-12",
+    "fourdt907": "label_step_end_to_end/fourdt_APP-907_2026-12",
+    "jazz902": "label_step_end_to_end/jazz_APP-902_2026-12",
+    "jazz903": "label_step_end_to_end/jazz_APP-903_2026-12",
+    "thermo904": "label_step_end_to_end/thermofisher_APP-904_2026-12",
+    "vertex905": "label_step_end_to_end/vertex_APP-905_2026-12",
+    # Seven postings the instruction was never revised against (run under variant names ending in "u").
+    "uaz": "label_tree_unseen_test/postings/astrazeneca_process_management",
+    "ubeone": "label_tree_unseen_test/postings/beone_statistical_monitoring",
+    "uglobus": "label_tree_unseen_test/postings/globus_platform_engineering",
+    "ugsk": "label_tree_unseen_test/postings/gsk_digital_analytics_capability",
+    "uiqvia": "label_tree_unseen_test/postings/iqvia_innovation_strategic_solutions",
+    "unovartis": "label_tree_unseen_test/postings/novartis_data_partnerships",
+    "uut": "label_tree_unseen_test/postings/unitedtherapeutics_medical_affairs_analytics",
+    # Seven real applications, read in place and never written to, first used for version 10 (variant "v10f").
+    "facadia": "../personal/applications/acadia_APP-025_2026-10",
+    "ffaro": "../personal/applications/faro_APP-020_2026-07",
+    "fgenmab": "../personal/applications/genmab_APP-018_2026-07",
+    "fgilead": "../personal/applications/gilead_APP-011_2026-06",
+    "flexis": "../personal/applications/lexisnexis_APP-004_2026-05",
+    "fmedtronic": "../personal/applications/medtronic_APP-024_2026-10",
+    "fotsuka": "../personal/applications/otsuka_APP-026_2026-10",
+    # Seven more real applications, read in place, first used for version 11 (variant "v11g").
+    "gbi": "../personal/applications/bi_APP-029_2026-11",
+    "gformation": "../personal/applications/formationbio_APP-010_2026-06",
+    "gmedable": "../personal/applications/medable_APP-008_2026-06",
+    "gsummit": "../personal/applications/summit_APP-023_2026-10",
+    "gtakeda": "../personal/applications/takeda_APP-016_2026-07",
+    "guniquity": "../personal/applications/uniquity_APP-012_2026-06",
+    "gwct": "../personal/applications/wct_APP-022_2026-09",
 }
 
 # ---------------------------------------------------------------- reading

@@ -32,8 +32,9 @@ Check every sentence and every piece. Report an error only when a later step wou
 - Helping words and joining words left out ("will", "is responsible for", "ability to", "and").
 - A describing word, or a phrase such as scope, placed in the piece and not on the context line, or the reverse, as long as it is present.
 - A list split into one piece per item, with the shared words repeated.
-- A list of examples, means, scope or people on a context line. Only the piece itself can be bundled.
+- A list of examples, scope or people on a context line. Only the piece itself can be bundled.
 - Words repeated or moved from elsewhere in the same sentence so that a piece can be read alone.
+- The words that "it" or "they" stands for, taken from the sentence before.
 - A purpose or result given as its own piece.
 - A sentence that asks for nothing, kept whole and labeled None.
 
