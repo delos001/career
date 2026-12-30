@@ -66,6 +66,14 @@ POSTINGS = {
     "gtakeda": "../personal/applications/takeda_APP-016_2026-07",
     "guniquity": "../personal/applications/uniquity_APP-012_2026-06",
     "gwct": "../personal/applications/wct_APP-022_2026-09",
+    # Seven more real applications, read in place, first used for version 12 (variant "v12h").
+    "hbiogen": "../personal/applications/biogen_APP-015_2026-07",
+    "hfortrea": "../personal/applications/fortrea_APP-005_2026-05",
+    "hjazz": "../personal/applications/jazz_APP-028_2026-11",
+    "hnovartis": "../personal/applications/novartis_APP-017_2026-07",
+    "htakeda": "../personal/applications/takeda_APP-006_2026-06",
+    "hvertex": "../personal/applications/vertex_APP-021_2026-08",
+    "hwct": "../personal/applications/wct_APP-007_2026-06",
 }
 
 # ---------------------------------------------------------------- reading
@@ -165,7 +173,7 @@ def main():
 
     for posting in POSTINGS:
         sentences = read_sentences(posting)
-        files = sorted(RUNS.glob(f"{posting}_{args.variant}_*.md"))[: args.max_runs]
+        files = sorted(RUNS.glob(f"{posting}_{args.variant}_[0-9]*.md"))[: args.max_runs]
         runs = [read_run(f) for f in files]
         if len(runs) < 2:
             continue

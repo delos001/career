@@ -139,15 +139,15 @@ Schema discipline and reconciliation script details live in `design/design_decis
 
 #### jd-extract
 
-- **Purpose**: Break the JD into numbered units, set aside employment conditions, organizational competencies and boilerplate, split each kept unit into linked pieces, and label each main piece with the kind of requirement it is. Requirement extraction is being redesigned (2026-12); until it is wired in, nothing writes `jd_needs.md`. Split out of role-classify 2026-11-16 (`role-extract-split-2026-11`).
-- **Status**: Designed; Phases 0 to 5 only.
+- **Purpose**: Break the JD into numbered units, set aside employment conditions, organizational competencies and boilerplate, and break each kept unit into labeled pieces with their context. Nothing later reads the pieces yet, and nothing writes `jd_needs.md` (2026-12). Split out of role-classify 2026-11-16 (`role-extract-split-2026-11`); one parser replaced the splitter and the labeler 2026-12-29 (`sentence-parser-2026-12`).
+- **Status**: Designed; Phases 0 to 4 only.
 - **Inputs**:
   - Rules: `rules/global-rules.md`.
-  - Agents: `jd-marker`, `sentence-pieces`, `piece-labels`.
-  - Scripts: `scripts/display/introduce.py`, `scripts/jd_splitter.py`, `scripts/jd_marks.py`, `scripts/sentence_pieces_validate.py`, `scripts/piece_labels.py`, `scripts/dispatch_prompt.py`.
-  - Files: `jd.md`, `session_log.md` (its JD cleaned date, checked before Phase 0; its Company, given to the piece-labels agent in Phase 5).
+  - Agents: `jd-marker`, `sentence-parser`.
+  - Scripts: `scripts/display/introduce.py`, `scripts/jd_splitter.py`, `scripts/jd_marks.py`, `scripts/sentence_parse.py`, `scripts/dispatch_prompt.py`.
+  - Files: `jd.md`, `session_log.md` (its JD cleaned date, checked before Phase 0).
   - User input: APP-NNN.
-- **Outputs**: `<scratch>/jd_sentences.md`, the JD as numbered units, with marked units in its appendix; `<scratch>/sentence_pieces.md`, the splitter's run; `<scratch>/sentence_pieces_validated.md`, the run checked and tidied, with alternatives joined by "or" marked; `<scratch>/piece_units.md` and `<scratch>/piece_labels.tsv`, what the piece-labels agent reads and writes; `<scratch>/sentence_pieces_labeled.md`, the validated pieces with each main piece's label in its tag.
+- **Outputs**: `<scratch>/jd_sentences.md`, the JD as numbered units, with marked units in its appendix; `<scratch>/sentence_parse.md`, the parser's draft; `<scratch>/jd_pieces.md`, the draft checked, each kept unit with its section heading and its pieces, each piece with one label and its context.
 - **Triggers**: User invocation `/jd-extract` after jd-clean.
 - **Update Triggers**: When the unit definition, the marker's decision tree or the `jd_sentences.md` format changes; when its agents or scripts change.
 
@@ -353,7 +353,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 **Built** (detailed entries below):
 - jd-form-reviewer, jd-leftover-reviewer (jd-clean skill)
 - company-research, industry-research, position-research, qc-research (research family; run by role-classify and both prep skills, rules in `rules/research/`)
-- jd-marker, sentence-pieces, piece-labels (jd-extract skill family)
+- jd-marker, sentence-parser (jd-extract skill family)
 - axis-classifier, qc-role-classify (role-classify skill family)
 - retrieval-scorer (retrieval skill family)
 - gap-detector, qc-gap-analysis (gap-analysis skill family)
@@ -407,23 +407,14 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - **Triggers**: Invoked by `jd-extract` Phase 2.
 - **Update Triggers**: When the Employment condition or Boilerplate definitions, or the `jd_sentences.md` unit line format, change.
 
-#### sentence-pieces
+#### sentence-parser
 
-- **Purpose**: Split each kept unit of `jd_sentences.md` (those above its appendix) into pieces of the unit's own words, each linked to the piece it belongs to with the question it answers, by a decision tree with a linguistic source for each question, for the jd-extract skill. Design and tests: `design/jd_split_design.md`, `design/linguistic_methods.md`.
-- **Status**: Built 2026-12-16 (version 10); measured on unseen postings, not yet run through the skill.
+- **Purpose**: Break each kept unit of `jd_sentences.md` (those above its appendix) into pieces, one thing the employer needs per piece, in the unit's own words, each with one label (Tasks, Skills, Work Styles, Experience and Training, Education, Licensing, Abilities, Work Context or None) and a context line for what narrows it, for the jd-extract skill. Replaced the `sentence-pieces` and `piece-labels` agents and the planned stitch 2026-12-29 (`sentence-parser-2026-12`); those are kept in `temp/retired_splitter_labeler/`. How it was measured, version by version: `probes/sentence_parser/README.md`.
+- **Status**: Built 2026-12-29 (instruction version 15); measured on 21 postings, not yet run on a posting it has not seen since version 12.
 - **Inputs**: Skill-passed (by `jd-extract` Phase 4, via `dispatch_prompt.py`): `<scratch>/jd_sentences.md`. Tools: Read, Write.
-- **Outputs**: `<scratch>/sentence_pieces.md`, one `## <Unit ID>` block per kept unit, one `N. [<links> <question>] <words>` line per piece, with repeated words in braces, then one `choice:` line per "or"; `sentence_pieces_validate.py` checks it, tidies it, marks alternatives joined by "or", and saves it as `sentence_pieces_validated.md`.
+- **Outputs**: `<scratch>/sentence_parse.md`, one `## <Unit ID>` block per kept unit, one `N. [<label>] <words>` line per piece and a `context:` line under a piece that has context; `sentence_parse.py` checks it and saves it with each unit's heading as `jd_pieces.md`.
 - **Triggers**: Invoked by `jd-extract` Phase 4.
-- **Update Triggers**: When the `jd_sentences.md` unit line format or appendix heading changes.
-
-#### piece-labels
-
-- **Purpose**: Label the main piece of each kept sentence with the kind of requirement it is (O*NET's groups Tasks, Work Activities, Skills, Experience and Training, Work Styles, Education, Licensing, Abilities and Work Context; this project's Leeway and Why; or None), by four questions with fixed answers, for the jd-extract skill. The questions are `design/label_tree_v11.md` plus one sentence naming the `Employer:` line. Design and tests: `design/jd_split_design.md`, `piece-labels-2026-12`.
-- **Status**: Built 2026-12-28; the questions measured on unseen postings, the agent not yet run through the skill.
-- **Inputs**: Skill-passed (by `jd-extract` Phase 5, via `dispatch_prompt.py`): `<scratch>/piece_units.md` (written by `piece_labels.py units`). Tools: Read, Write.
-- **Outputs**: `<scratch>/piece_labels.tsv`, one tab-separated line per main piece: its block ID, the answer to each question it passed through, then the label; `piece_labels.py save` checks it and writes `<scratch>/sentence_pieces_labeled.md`.
-- **Triggers**: Invoked by `jd-extract` Phase 5.
-- **Update Triggers**: When the piece line format of `sentence_pieces_validated.md` or the block format of `piece_units.md` changes; when a label is added or removed (`piece_labels.py` holds the same set, and a test compares them).
+- **Update Triggers**: When the `jd_sentences.md` unit line format or appendix heading changes; when a label is added or removed (`sentence_parse.py` reads the set from the agent's `## Labels` section); when the piece or context line format changes (`sentence_parse.py` and the scripts in `probes/sentence_parser/` read it).
 
 #### axis-classifier
 
@@ -633,8 +624,7 @@ Schema discipline and reconciliation script details live in `design/design_decis
 - `scripts/jd_demand.py` (imported module: sets each JD part's Demand by rule from the word lists `requirement_optional_words` and `requirement_preferred_headings` in `config.yaml`; no caller since 2026-12-01; kept for the next split's parts; roster entry only)
 - `scripts/jd_splitter.py` (jd-extract Phase 1: breaks `jd.md` into numbered units, one per sentence (semicolons do not cut), under their headings (only lines marked `## ` or `### ` by `jd_headings.py`, at the marked level), each with its `jd.md` line and its one-meaning contractions written out ("You'll" becomes "You will"); writes `<scratch>/jd_sentences.md` as an outline, one `- <Unit ID> (L<line>) <text>` line per unit, marked units in an appendix when `jd_marks.py apply` rewrites it; roster entry only)
 - `scripts/jd_marks.py` (jd-extract Phases 2 and 3: `prefill` writes `<scratch>/jd_marks.md`, every unit with a blank Answer for the jd-marker agent; `apply` checks every Answer is keep, condition, organizational or boilerplate with the Unit IDs unchanged, then rewrites `jd_sentences.md` with the marked units in its appendix; roster entry only)
-- `scripts/sentence_pieces_validate.py` (jd-extract Phase 4: checks the sentence-pieces's `<scratch>/sentence_pieces.md` against the kept units of `jd_sentences.md`, failing on a unit not split, a block for a unit not kept, a word lost or added, an unknown question, a bad link, a piece that never reaches a main piece, or braces holding words the unit lacks; then moves introducing words to the piece they introduce, links front pieces to every joined item after them, checks again and writes `<scratch>/sentence_pieces_validated.md`; roster entry only)
-- `scripts/piece_labels.py` (jd-extract Phase 5: `units` writes `<scratch>/piece_units.md`, the employer's name from the session log and one block per main piece of `sentence_pieces_validated.md` with the pieces linked to it and its section heading, in a fixed shuffled order, for the piece-labels agent; `save` checks the agent's `<scratch>/piece_labels.tsv`, failing on a block with no line or two, a line for no block, an answer the questions do not offer or a label its answers do not lead to, then writes `<scratch>/sentence_pieces_labeled.md`; `save --provisional` keeps the labels that pass and logs the rest to `design/build_issues.md`; roster entry only)
+- `scripts/sentence_parse.py` (jd-extract Phase 4: checks the sentence-parser's `<scratch>/sentence_parse.md` against the kept units of `jd_sentences.md`, failing on a unit not parsed or with no pieces, a block for a unit not kept or given twice, a label the agent's `## Labels` section does not name, piece numbers out of order, a misplaced context line, or a line in no known form; then writes `<scratch>/jd_pieces.md`, the blocks in JD order with each unit's section heading; `--provisional` keeps the units that pass and logs the rest to `design/build_issues.md`; `read` gives later steps the pieces; roster entry only)
 - `scripts/role_classify_assemble.py` (role-classify skill: `finalize` writes the classifier's output; `approval` prints the approval block from the files; roster entry only)
 - `scripts/jd_extraction_tables.py` (imported module: reads jd_needs.md and gives retrieval and gap analysis the requirements table without its Not ranked rows; roster entry only)
 - `scripts/session_log.py` (shared section-append for all skills that write to a session log; `interview` creates or updates one `## Interview: <stage>` section field by field, with the field set read from `templates/session_log.md`, used by preparation-screen, preparation-interview, followup and close-application)

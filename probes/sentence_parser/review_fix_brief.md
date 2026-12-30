@@ -1,6 +1,6 @@
 # Checking and correcting parsed job-posting sentences
 
-You are given three paths: a JD sentences file, a pieces file, and the output file to write. Also read `C:\Users\delos\code\career\probes\sentence_parser\parser_instructions.md` (what the pieces are for, what a piece is, context, the labels and the output format) and `C:\Users\delos\code\career\probes\sentence_parser\review_brief.md` (what counts as an error and what does not). Read no other file.
+You are given three paths: a JD sentences file, a pieces file, and the output file to write. Also read `C:\Users\delos\code\career\.claude\agents\sentence-parser.md` (what the pieces are for, what a piece is, context, the labels and the output format) and `C:\Users\delos\code\career\probes\sentence_parser\review_brief.md` (what counts as an error and what does not). Read no other file.
 
 You did not write the pieces file. Check every sentence above the appendix and every piece against the review brief's five kinds of error.
 

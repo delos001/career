@@ -1,7 +1,7 @@
 """
 attach_headings.py - add each sentence's section heading to the parser output.
 
-Test script for the sentence parser probe, not part of the pipeline. Written 2026-12-29, not yet run.
+Test script for the sentence parser probe, not part of the pipeline. Written 2026-12-29.
 
 Why: the parser may not take words from a heading, so a need that is "preferred" only because it sits
 under a "Preferred" heading comes out looking required. The heading is known from the sentences file,

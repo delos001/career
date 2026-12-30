@@ -33,8 +33,8 @@ in ':' was always a subheading, which nested top-level "Requirements:" under
 an unrelated section.)
 
 Contractions with one meaning are written out ("You'll" becomes "You will";
-'ll, 're, 've and 'm after a pronoun), so the sentence-pieces can make the
-doer and the verb separate pieces (2026-12-16). "It's" and "you'd" have two
+'ll, 're, 've and 'm after a pronoun), so the sentence-parser reads the
+doer and the verb as separate words (2026-12-16). "It's" and "you'd" have two
 meanings and stay. jd.md keeps the posting's words: jd-clean fixes errors, and
 a contraction is not one.
 

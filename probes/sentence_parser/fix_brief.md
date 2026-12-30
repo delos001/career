@@ -1,6 +1,6 @@
 # Fixing flagged pieces
 
-You are given five paths: the JD sentences file, a pieces file, two review files, and the output file to write. Also read `C:\Users\delos\code\career\probes\sentence_parser\parser_instructions.md` (what a good piece is, the labels and the output format) and `C:\Users\delos\code\career\probes\sentence_parser\review_brief.md` (what counts as an error). Read no other file.
+You are given five paths: the JD sentences file, a pieces file, two review files, and the output file to write. Also read `C:\Users\delos\code\career\.claude\agents\sentence-parser.md` (what a good piece is, the labels and the output format) and `C:\Users\delos\code\career\probes\sentence_parser\review_brief.md` (what counts as an error). Read no other file.
 
 Each review file lists errors a reviewer found in the pieces file, one per line: sentence ID, piece number (0 means something is missing from the sentence), kind, the piece, and what a later step would get wrong.
 

@@ -1,6 +1,6 @@
 # Checking parsed job-posting sentences for errors
 
-You are given three paths: a JD sentences file, a pieces file, and the output file to write. Also read the `## Labels` section of `C:\Users\delos\code\career\probes\sentence_parser\parser_instructions.md` for what each label means. Read no other file.
+You are given three paths: a JD sentences file, a pieces file, and the output file to write. Also read the `## Labels` section of `C:\Users\delos\code\career\.claude\agents\sentence-parser.md` for what each label means. Read no other file.
 
 The JD sentences file lists sentences as `- <ID> (L<line>) <sentence>` under section headings. Check only the sentences above the appendix.
 
@@ -23,7 +23,7 @@ Check every sentence and every piece. Report an error only when a later step wou
 | `added` | The piece, read with its context, says something the sentence does not say. | Could a candidate meet the sentence and still fail this piece, or meet this piece and still fail the sentence, because of meaning the sentence does not have? This includes a choice turned into separate requirements, and a shared word given to an item it does not apply to. |
 | `lost` | Something the sentence asks for is in no piece and on no context line. | Name the words of the sentence that are missing. Give piece number 0. |
 | `unclear` | The piece cannot be understood or matched without the rest of the sentence. | Read the piece and its context alone. Can you tell what to look for in a candidate's history? |
-| `bundled` | The piece holds two or more things a candidate could meet separately. | Could a candidate have one of them and not the other? A choice between options is not bundled. |
+| `bundled` | The piece holds two or more things a candidate could meet separately. | Could a candidate have one of them and not the other? A choice between options is not bundled. Neither are things the sentence joins to each other ("bring together A, B and C"), where no one of them meets it alone. |
 | `label` | The label does not fit the piece under the label definitions. | Which label does fit? |
 
 ## What is not an error

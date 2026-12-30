@@ -2636,21 +2636,23 @@ def test_jd_marks_move_units_to_appendix():
     assert 'Company research' not in out, f'the marker was given the company research: {out}'
 
 
-def test_sentence_pieces_are_checked_tidied_and_saved():
-    """Built 2026-12-16: the sentence-pieces agent writes each kept unit as
-    linked pieces in scratch/sentence_pieces.md. sentence_pieces_validate.py fails a run that
-    skips a unit, splits an appendix unit, loses or adds a word, names an
-    unknown question, links a main piece, links to no piece, never reaches a
-    main piece, or puts a word in braces the sentence lacks. A run that holds
-    is tidied (an introducing word moves to the piece it introduces), its
-    front pieces are linked to every joined item, and it is saved as
-    sentence_pieces_validated.md. jd_splitter.py writes contractions out; jd.md keeps them.
+def test_sentence_parse_is_checked_and_saved():
+    """Built 2026-12-29: the sentence-parser agent writes each kept unit as
+    labeled pieces in scratch/sentence_parse.md. sentence_parse.py fails a
+    draft that skips a unit, parses an appendix unit or one unit twice, gives
+    a piece a label the agent's Labels section does not name, breaks the piece
+    numbering, misplaces a context line, or holds a line in no known form. A
+    draft that holds is saved as jd_pieces.md with each sentence's section
+    heading. --provisional keeps the sentences that pass and logs the rest.
+    jd_splitter.py writes contractions out; jd.md keeps them. It replaced the
+    splitter and labeler tests, kept in temp/retired_splitter_labeler/.
     """
     import jd_splitter
+    import sentence_parse
     folder = os.path.join(RUN_DIR, 'apps', 'x_APP-902')
     scratch = os.path.join(folder, 'scratch')
-    run_file = os.path.join(scratch, 'sentence_pieces.md')
-    saved = os.path.join(scratch, 'sentence_pieces_validated.md')
+    draft = os.path.join(scratch, 'sentence_parse.md')
+    saved = os.path.join(scratch, 'jd_pieces.md')
     jd_path = os.path.join(folder, 'jd.md')
     jd = ('**Role:** Lead\n**Company:** Halloway Labs\n\n---\n\n'
           '## Duties\n'
@@ -2672,252 +2674,65 @@ def test_sentence_pieces_are_checked_tidied_and_saved():
     code, out = run('jd_marks.py', 'apply', '--folder', folder)
     assert code == 0, out
 
-    good = ('## S-001\n1. [2 who or what] You\n2. [main] will lead\n3. [2 what] the analytics team\n\n'
-            '## S-002\n1. [2 how much] Twelve years of\n2. [main] experience\n3. [2 where/when] in analytics\n4. [2 where/when] reporting\nchoice: 3 | 4\n\n'
-            '## S-003\n1. [2 who or what] This role\n2. [main] is temporary\n3. [main] is based onsite\n')
+    good = ('## S-001\n1. [Tasks] lead the analytics team\n\n'
+            '## S-002\n1. [Experience and Training] experience in analytics or reporting\n   context: Twelve years\n\n'
+            '## S-003\n1. [Work Context] temporary role\n2. [Work Context] based onsite\n')
 
-    def split(text):
-        if os.path.exists(saved):
-            os.remove(saved)
-        _util.write(run_file, text)
-        return run('sentence_pieces_validate.py', '--folder', folder)
+    def parse(text, *flags):
+        _util.write(draft, text)
+        return run('sentence_parse.py', '--folder', folder, *flags)
 
-    code, out = split(good)
-    assert code == 0, f'a sound run failed: {out}'
+    code, out = parse(good)
+    assert code == 0 and '3 sentences, 4 pieces' in out, f'a sound draft failed: {out}'
     result = _util.read(saved)
-    assert '1. [2 how much] Twelve years\n2. [main] of experience\n' in result, f'tidy did not move "of": {result}'
-    assert '1. [2, 3 who or what] This role\n' in result, f'front did not link the doer to both actions: {result}'
-    assert '1. [2 who or what] You\n' in result, result
-    assert 'choice:' not in result, f'a choice line was saved: {result}'
-    assert '3. [2 where/when, group A: any one] in analytics\n' in result, f'the saved file lacks the mark: {result}'
-    # A slash list split into its items keeps every word (Fortrea APP-005).
-    import sentence_pieces_validate as spv
-    assert not spv.unit_problems({1: ('IRT', ['main'], 'main', ''), 2: ('eCOA', ['main'], 'main', '')}, 'IRT/eCOA'), \
-        'a split slash list was read as a lost word'
-    # A list piece may leave out the words its question says (Novartis APP-017).
-    assert not spv.unit_problems({1: ('environments', ['main'], 'main', ''), 2: ('devices, diagnostics', ['1'], 'such as', '')},
-                                 'environments such as devices, diagnostics'), '"such as" in the question was read as lost'
-    # Braces may borrow part of a hyphenated word (WCT APP-022).
-    assert not spv.unit_problems({1: ('for executive-', ['main'], 'main', 'level meetings'),
-                                  2: ('board-level meetings', ['main'], 'main', '')},
-                                 'for executive- and board-level meetings'), 'a borrowed hyphen part was read as invented'
-    # Harmless differences in braces cost no rerun (2026-12-28): an introducing
-    # word at the start (Vertex APP-021), a dropped "'s", words joined by a
-    # hyphen. An invented word is still refused, alone or in a hyphenated word.
-    wrong = []
-    for sentence, braces, refused in (('Math or similar disciplines', 'to Math', False),
-                                      ('Health’s strategy and roadmap', 'Health', False),
-                                      ('early and late stage trials', 'early-stage', False),
-                                      ('early and late stage trials', 'to sales', True),
-                                      ('early and late stage trials', 'mid-stage', True)):
-        rows = spv.parse(f'## S-001\n1. [main] {sentence} {{{braces}}}\n')['S-001']
-        if bool(spv.unit_problems(rows, sentence)) != refused:
-            wrong.append(braces)
-    assert not wrong, f'wrong answer on the words in braces: {wrong}'
-    # The choices the agent names are marked, and marked text reads back to the
-    # same links (2026-12-17).
-    def marked(pieces, found):
-        text = '## S-001\n' + '\n'.join(f'{i}. {p}' for i, p in enumerate(pieces, 1)) + '\n'
-        out = spv.mark_groups(text, {'S-001': found})
-        assert spv.parse(out) == spv.parse(text), f'marking changed a link: {out}'
-        return out
-    out = marked(['[2, 3 how much] Five years', '[main] of clinical {experience}', '[main] consulting experience',
-                  '[2, 3 how firm] required'], [[[2], [3]]])
-    assert '1. [group A how much] Five years' in out and '3. [main, group A: any one] consulting' in out, out
-    # "a PhD or PharmD with 8+ years, or an MSc with 12+ years": the inner choice
-    # belongs to its option whole, though the agent left the PharmD out (AbCellera).
-    out = marked(['[main] a PhD', '[main] PharmD', '[4 how much] with 8+ years', '[main] of experience', '[main] an MSc',
-                  '[7 how much] 12+ years', '[main] of experience'], [[[1], [2]], [[1, 4], [5, 7]]])
-    assert '2. [main, group A: option 1, group B: any one] PharmD' in out and '5. [main, group A: option 2] an MSc' in out, out
-    # Two plain choices that share an option are one choice.
-    out = marked(['[main] Green Belt', '[main] equivalent', '[main] certification'], [[[1], [2]], [[1], [3]]])
-    assert out.count('group A: any one') == 3 and 'group B' not in out, out
-
-    # An introducing word that closes its own verb stays there (Iterative Health, Garner).
-    out = spv.tidy('## S-001\n1. [main] acted on\n2. [1 where/when] in weekly meetings\n')
-    assert '1. [main] acted on\n2. [1 where/when] in weekly' in out, f'"on" was moved off its verb: {out}'
-    out = spv.tidy('## S-001\n1. [main] metrics\n2. [1 does what] decisions get made on\n3. [main] owning\n')
-    assert 'get made on\n' in out, f'"on" was moved to a piece it does not belong to: {out}'
-
-    # A doer stops at the next subject, and a label covers every main piece (BI S-057, Jazz S-030).
-    rows = spv.parse('## S-001\n1. [main] identify\n2. [3 who or what] where standardization\n3. [1 what] creates value\n'
-                     '4. [5 what] where variation\n5. [1 what] should be retained\n')['S-001']
-    assert spv.front_links(rows).get(2, ['3']) == ['3'], f'a doer was given to a clause with its own subject: {spv.front_links(rows)}'
-    rows = spv.parse('## S-001\n1. [2 label] Influence\n2. [main] communication\n3. [main] storytelling\n')['S-001']
-    assert spv.front_links(rows) == {1: ['2', '3']}, 'a label was not linked to every main piece'
-    # "e.g." may be left out of an example piece: its question says it (Alumis).
-    assert not spv.unit_problems({1: ('areas', ['main'], 'main', ''), 2: ('oncology, neurology', ['1'], 'such as', '')},
-                                 'areas (e.g., oncology, neurology)'), '"e.g." was read as a lost word'
-    # "not advise or review" rules out both, so it offers no choice (Praxis S-006).
-    rows = spv.parse('## S-001\n1. [main] Lead\n2. [1 what] the work\n3. [1 not] not advise\n4. [1 not] review\n'
-                     '5. [3, 4 what] it\n')['S-001']
-    assert not spv.choice_problems(rows, 'Lead the work, not advise or review it', []), \
-        'an "or" under "not" was asked for a choice line'
-    # The same when "not" is inside the verb (ThermoFisher APP-014); without it the choice is still required.
-    for verb, refused in (('is not', False), ('is', True)):
-        rows = spv.parse(f'## S-001\n1. [2 who or what] This\n2. [main] {verb}\n3. [2 what] a BI {{role}}\n'
-                         '4. [2 what] engineering role\n')['S-001']
-        assert bool(spv.choice_problems(rows, f'This {verb} a BI or engineering role', [])) == refused, \
-            f'wrong answer on the "or" after "{verb}"'
+    assert result.startswith('# JD pieces\n\n## S-001\nheading: Duties\n1. [Tasks] lead the analytics team\n'), result
+    assert ('## S-002\nheading: Duties\n1. [Experience and Training] experience in analytics or reporting\n'
+            '   context: Twelve years\n') in result, f'the saved file lacks the context line: {result}'
+    assert 'S-004' not in result, f'an appendix sentence was saved: {result}'
+    assert sentence_parse.read(result)['S-003'] == {
+        'heading': 'Duties', 'pieces': [('Work Context', 'temporary role', ''), ('Work Context', 'based onsite', '')]}, \
+        sentence_parse.read(result)
+    # The labels a piece may carry are the ones the agent's Labels section names.
+    agent = _util.read(os.path.join(REPO_ROOT, '.claude', 'agents', 'sentence-parser.md'))
+    assert sentence_parse.labels(agent) == ['Tasks', 'Skills', 'Work Styles', 'Experience and Training', 'Education',
+                                            'Licensing', 'Abilities', 'Work Context', 'None'], sentence_parse.labels(agent)
 
     for text, expect in (
-            (good.replace('the analytics team', 'the team'), 'S-001: words lost: analytics'),
-            (good.replace('will lead', 'will quickly lead'), 'S-001: words added: quickly'),
-            (good[:good.index('## S-003')], 'S-003: not split'),
-            (good + '\n## S-004\n1. [main] Halloway Labs is an equal opportunity employer\n',
-             'S-004: split, but not a kept unit'),
-            (good.replace('[2 what]', '[2 whatever]'), 'S-001: piece 3: unknown question "whatever"'),
-            (good.replace('2. [main] will lead', '2. [3 main] will lead'), 'S-001: piece 2: link 3 with question "main"'),
-            (good.replace('[2 what]', '[9 what]'), 'S-001: piece 3: links to a piece that does not exist'),
-            (good.replace('choice: 3 | 4\n', ''), 'S-002: "or" between pieces 3 and 4 has no choice line'),
-            (good.replace('choice: 3 | 4', 'choice: 3 | 9'), 'S-002: choice 3 | 9: needs two or more options'),
-            (good.replace('analytics team\n', 'analytics team {sales}\n'),
-             'S-001: piece 3: braces hold words not in the sentence: sales'),
-            (good.replace('1. [2 who or what] You', '1. [3 who or what] You').replace('[2 what]', '[1 what]'),
-             'S-001: piece 1: never leads to a main piece')):
-        code, out = split(text)
+            (good[:good.index('## S-003')], 'S-003: not parsed'),
+            (good + '\n## S-004\n1. [None] Halloway Labs is an equal opportunity employer\n',
+             'S-004: parsed, but not a kept sentence'),
+            (good.replace('[Tasks]', '[Work Activities]'), 'S-001: piece 1: label "Work Activities" is not one of'),
+            (good.replace('2. [Work Context] based', '3. [Work Context] based'),
+             'S-003: piece 3: the numbers do not run 1, 2, 3'),
+            (good.replace('   context: Twelve years\n', '   context: Twelve years\n   context: more\n'),
+             'S-002: piece 1: two context lines'),
+            (good.replace('## S-001\n', '## S-001\n   context: stray\n'), 'S-001: a context line with no piece above it'),
+            (good.replace('1. [Tasks] lead the analytics team\n', ''), 'S-001: no pieces'),
+            (good + '\n## S-001\n1. [Tasks] lead\n', 'S-001: parsed twice'),
+            (good.replace('1. [Tasks] lead', 'Tasks: lead'), 'S-001: a line in no known form'),
+            ('Here are the pieces.\n\n' + good, 'text before the first sentence')):
+        code, out = parse(text)
         assert code != 0 and expect in out, f'not refused with "{expect}": {out}'
-        assert not os.path.exists(saved), f'a failed run was saved: {expect}'
+        assert not os.path.exists(saved), f'a failed draft was saved: {expect}'
 
-    # The splitter's prompt names the sentences file and its run file.
+    # The second failure: the sentences that pass are saved, the rest logged.
+    # The log goes under the root given, so this run writes inside tests/.
+    root, cfg = _config.load()
+    _util.write(draft, good.replace('[Tasks]', '[Work Activities]'))
+    path, count, counts, faults = sentence_parse.save(folder, root, cfg, provisional=True, log_root=RUN_DIR)
+    result = _util.read(path)
+    assert result.startswith('# JD pieces\n\nProvisional: 1 sentences have no pieces'), result
+    assert '## S-001' not in result and '## S-002\n' in result and count == 2, result
+    assert counts == {'Experience and Training': 1, 'Work Context': 2}, counts
+    log = _util.read(os.path.join(RUN_DIR, cfg['paths']['design'], cfg['filenames']['build_issues_log']))
+    assert 'x_APP-902: pieces saved provisional' in log and 'S-001: piece 1: label "Work Activities"' in log, log
+
+    # The parser's prompt names the sentences file and its draft file.
     assert run('jd_splitter.py', '--folder', FIXTURE_APP)[0] == 0
-    code, out = run('dispatch_prompt.py', 'sentence-pieces', '--folder', FIXTURE_APP)
+    code, out = run('dispatch_prompt.py', 'sentence-parser', '--folder', FIXTURE_APP)
     fixture_scratch = os.path.join(FIXTURE_APP, 'scratch')
     assert code == 0 and f'JD sentences: {os.path.join(fixture_scratch, "jd_sentences.md")}' in out \
-        and f'Output file: {os.path.join(fixture_scratch, "sentence_pieces.md")}' in out, out
-
-
-def test_piece_labels_are_checked_and_saved():
-    """Built 2026-12-28: the piece-labels agent labels every main piece of
-    sentence_pieces_validated.md. piece_labels.py units gives it each main
-    piece with its linked pieces, its heading and the employer's name (the
-    agent took "Globus" for a term of a field when it was never told who the
-    employer was). save fails a run that skips a block, answers one twice,
-    names no block, gives an answer the questions do not offer, or writes a
-    label its answers do not lead to; a run that holds is saved as
-    sentence_pieces_labeled.md, the validated pieces with each label in its
-    tag. --provisional keeps the labels that pass and logs the rest.
-    """
-    import piece_labels
-    folder = os.path.join(RUN_DIR, 'apps', 'x_APP-903')
-    scratch = os.path.join(folder, 'scratch')
-    _util.write(os.path.join(folder, 'jd.md'),
-                '**Role:** Lead\n**Company:** Halloway Labs\n\n---\n\n## Duties\n'
-                'You will lead the analytics team.\nTwelve years of experience in analytics or reporting.\n'
-                'This role is temporary and is based onsite.\n')
-    assert run('jd_splitter.py', '--folder', folder)[0] == 0
-    pieces = ('# JD split\n\n'
-              '## S-001\n1. [2 who or what] You\n2. [main] will lead\n3. [2 what] the analytics team\n\n'
-              '## S-002\n1. [group A how much] Twelve years\n2. [main] of experience\n'
-              '3. [2 where/when, group A: any one] in analytics\n4. [2 where/when, group A: any one] reporting\n\n'
-              '## S-003\n1. [2, 3 who or what] This role\n2. [main] is temporary\n3. [main] is based onsite\n')
-    pieces_path = os.path.join(scratch, 'sentence_pieces_validated.md')
-    units_path = os.path.join(scratch, 'piece_units.md')
-    answers_path = os.path.join(scratch, 'piece_labels.tsv')
-    saved = os.path.join(scratch, 'sentence_pieces_labeled.md')
-    _util.write(pieces_path, pieces)
-
-    # No session log, no employer: the units are not written.
-    code, out = run('piece_labels.py', 'units', '--folder', folder)
-    assert code != 0 and 'session_log.md' in out and not os.path.exists(units_path), out
-    _util.write(os.path.join(folder, 'session_log.md'), '# Log\n\n## Metadata\n\n- Company: Halloway Labs\n- Role: Lead\n')
-    _util.write(saved, 'stale\n')
-    code, out = run('piece_labels.py', 'units', '--folder', folder)
-    assert code == 0 and '4 main pieces' in out, out
-    assert not os.path.exists(saved), 'an earlier labeled file was left in place'
-    units = _util.read(units_path)
-    assert units.startswith('# Units\n\nEmployer: Halloway Labs\n\n## M001\n\nHeading: Duties\n'), units
-    block = {re.search(r'(?m)^-> \d+\. \[[^\]]+\] (.+)$', b)[1]: (b.split('\n', 1)[0].strip(), b)
-             for b in units.split('\n## ')[1:]}
-    assert set(block) == {'will lead', 'of experience', 'is temporary', 'is based onsite'}, units
-    # A block holds its main piece and the pieces linked to it, not the sentence's other main piece.
-    assert '   1. [2, 3 who or what] This role\n-> 2. [main] is temporary\n' in block['is temporary'][1] \
-        and 'is based onsite' not in block['is temporary'][1], block['is temporary'][1]
-    assert '   1. [group A how much] Twelve years\n-> 2. [main] of experience\n   3. [2 where/when, group A: any one] in analytics\n' \
-        in block['of experience'][1], block['of experience'][1]
-    # The order is the same on every run.
-    assert run('piece_labels.py', 'units', '--folder', folder)[0] == 0 and _util.read(units_path) == units
-
-    uid = {text: b[0] for text, b in block.items()}
-    good = {'will lead': 'A\t-\tYes\tWORK ACTIVITIES', 'of experience': 'B\t3\tEXPERIENCE AND TRAINING',
-            'is temporary': 'C\t-\tWORK CONTEXT', 'is based onsite': 'D\t5\t-\tNONE'}
-
-    def save(answers, *flags):
-        if os.path.exists(saved):
-            os.remove(saved)
-        _util.write(answers_path, ''.join(f'{uid[k]}\t{v}\n' for k, v in answers.items()))
-        return run('piece_labels.py', 'save', '--folder', folder, *flags)
-
-    code, out = save(good)
-    assert code == 0, f'a sound run failed: {out}'
-    result = _util.read(saved)
-    for line in ('2. [main, label: Work Activities] will lead\n', '2. [main, label: Experience and Training] of experience\n',
-                 '2. [main, label: Work Context] is temporary\n', '3. [main, label: None] is based onsite\n',
-                 '3. [2 where/when, group A: any one] in analytics\n'):
-        assert line in result, f'the labeled file lacks "{line.strip()}": {result}'
-    assert piece_labels.unlabeled(result) == pieces, 'the labeled file does not read back to the pieces'
-    assert piece_labels.labels(result) == {'S-001': {2: 'Work Activities'}, 'S-002': {2: 'Experience and Training'},
-                                           'S-003': {2: 'Work Context', 3: 'None'}}, piece_labels.labels(result)
-
-    # Every path through the questions gives its label, and no other.
-    for fields, label in (('A|budgets|No|TASKS', 'Tasks'), ('B|1|EDUCATION', 'Education'), ('B|6|skills', 'Skills'),
-                          ('E|-|LEEWAY', 'Leeway'), ('F|-|WHY', 'Why'), ('D|1|-|NONE', 'None'),
-                          ('D|2|-|WORK CONTEXT', 'Work Context'), ('D|3|4|WORK STYLES', 'Work Styles'),
-                          ('D|4|-|WORK ACTIVITIES', 'Work Activities'), ('D|4|RBQM|TASKS', 'Tasks')):
-        assert piece_labels.derive(fields.split('|')) == (label, None), f'{fields}: {piece_labels.derive(fields.split("|"))}'
-    # The script's labels are the ones the agent's questions name.
-    agent = _util.read(os.path.join(REPO_ROOT, '.claude', 'agents', 'piece-labels.md'))
-    named = set(re.findall(r'[Ll]abel ([A-Z][A-Z ]*[A-Z])\b', agent))
-    assert named == {name.upper() for name in piece_labels.LABELS}, \
-        f'labels differ: agent {sorted(named)}, script {sorted(piece_labels.LABELS)}'
-
-    def with_(key, value):
-        return {**good, key: value}
-    for answers, expect in (
-            ({k: v for k, v in good.items() if k != 'is temporary'}, f'{uid["is temporary"]}: no answer'),
-            (with_('will lead', 'A\t-\tYes\tTASKS'), f'{uid["will lead"]}: the answers lead to Work Activities, the line says TASKS'),
-            (with_('will lead', 'A\tanalytics\tYes\tWORK ACTIVITIES'), f'{uid["will lead"]}: for A: Yes goes with a hyphen'),
-            (with_('of experience', 'B\t9\tSKILLS'), f'{uid["of experience"]}: for B: the Q3 answer (1 to 6)'),
-            (with_('of experience', 'B\t1\tSKILLS'), f'{uid["of experience"]}: the answers lead to Education'),
-            (with_('is temporary', 'G\t-\tWORK CONTEXT'), f'{uid["is temporary"]}: Q1 answer "G" is not A to F'),
-            (with_('is based onsite', 'D\t5\tx\tNONE'), f'{uid["is based onsite"]}: for D with Q4 answer 5: a hyphen'),
-            (with_('is based onsite', 'D\tNONE'), f'{uid["is based onsite"]}: too few fields')):
-        code, out = save(answers)
-        assert code != 0 and expect in out, f'not refused with "{expect}": {out}'
-        assert not os.path.exists(saved), f'a failed run was saved: {expect}'
-    for extra, expect in ((f'{uid["will lead"]}\tA\t-\tYes\tWORK ACTIVITIES\n', f'{uid["will lead"]}: answered twice'),
-                          ('M999\tC\t-\tWORK CONTEXT\n', '"M999" is not a unit')):
-        save(good)
-        os.remove(saved)
-        _util.write(answers_path, _util.read(answers_path) + extra)
-        code, out = run('piece_labels.py', 'save', '--folder', folder)
-        assert code != 0 and expect in out and not os.path.exists(saved), f'not refused with "{expect}": {out}'
-
-    # The second failure: the labels that pass are saved, the rest logged. The
-    # log goes under the root given, so this run writes inside tests/.
-    _, cfg = _config.load()
-    _util.write(answers_path, ''.join(f'{uid[k]}\t{v}\n' for k, v in with_('will lead', 'A\t-\tYes\tTASKS').items()))
-    path, counts, faults = piece_labels.save(folder, RUN_DIR, cfg, provisional=True)
-    result = _util.read(path)
-    assert result.startswith('# JD split\n\nProvisional: 1 main pieces have no label'), result
-    assert '2. [main] will lead\n' in result and '2. [main, label: Work Context] is temporary\n' in result, result
-    assert piece_labels.unlabeled(result) == pieces, 'the provisional file does not read back to the pieces'
-    log = _util.read(os.path.join(RUN_DIR, cfg['paths']['design'], cfg['filenames']['build_issues_log']))
-    assert 'x_APP-903: piece labels saved provisional' in log and faults[0] in log, log
-
-    # Pieces changed after the units were written: the answers belong to other blocks.
-    _util.write(pieces_path, pieces.replace('3. [main] is based onsite', '3. [2 also does] is based onsite'))
-    code, out = save(good)
-    assert code != 0 and 'run units and the piece-labels agent again' in out, out
-
-    # The labeler's prompt names the units file and its answers file, and stops when units never ran.
-    os.remove(units_path)
-    code, out = run('dispatch_prompt.py', 'piece-labels', '--folder', folder)
-    assert code != 0 and 'piece_units.md' in out, f'the labeler ran without its units: {out}'
-    _util.write(pieces_path, pieces)
-    assert run('piece_labels.py', 'units', '--folder', folder)[0] == 0
-    code, out = run('dispatch_prompt.py', 'piece-labels', '--folder', folder)
-    assert code == 0 and f'Piece units: {units_path}' in out and f'Output file: {answers_path}' in out, out
+        and f'Output file: {os.path.join(fixture_scratch, "sentence_parse.md")}' in out, out
 
 
 def test_bar_is_set_by_rule():
@@ -4594,7 +4409,7 @@ def test_dispatch_prompts_are_printed_not_composed():
 
     # The skills use it, and no listed step still hands an agent pasted content.
     skills = os.path.join(REPO_ROOT, '.claude', 'skills')
-    for skill, agents in (('jd-extract', ['jd-marker', 'sentence-pieces', 'piece-labels']),
+    for skill, agents in (('jd-extract', ['jd-marker', 'sentence-parser']),
                           ('role-classify', ['<subject>-research', 'qc-research', 'axis-classifier', 'qc-role-classify']),
                           ('preparation-screen', ['<subject>-research', 'qc-research']),
                           ('cv-targeted', ['<agent>', 'cv-architect']), ('gap-analysis', ['qc-gap-analysis']),
@@ -5009,16 +4824,9 @@ def test_file_reading_agents_carry_the_no_fabrication_rule():
     assert not carries_rule('## Operating rules\n\n- Write only the output file.\n\n## Inputs\n\nDo not fabricate.\n'), \
         'a no-fabrication line outside Operating rules passed'
     agents_dir = os.path.join(REPO_ROOT, '.claude', 'agents')
-    # Exempt (user, 2026-12-28): piece-labels writes only answers from fixed
-    # sets and a term copied from its unit, and piece_labels.py refuses any
-    # other answer; in six runs no line failed and none of 844 terms held a
-    # word its unit lacked. A rule line would change wording the label tests
-    # measured.
-    exempt = {'piece-labels.md'}
-    assert all(os.path.isfile(os.path.join(agents_dir, name)) for name in exempt), 'an exempt agent no longer exists'
     missing = []
     for name in sorted(os.listdir(agents_dir)):
-        if not name.endswith('.md') or name in exempt:
+        if not name.endswith('.md'):
             continue
         text = _util.read(os.path.join(agents_dir, name))
         tools = next((ln for ln in text.splitlines() if ln.startswith('tools:')), '')

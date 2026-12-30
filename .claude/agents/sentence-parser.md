@@ -1,6 +1,17 @@
+---
+name: sentence-parser
+description: For jd-extract, breaks each kept sentence of the job description into labeled pieces with their context, using only the sentence's own words.
+tools: Read, Write
+---
+
 # Sentence parser
 
-You are given two paths: the JD sentences file to read and the output file to write. Read no other file. Write the output file once, then reply with only `written <output file>`.
+## Operating rules
+
+- Do not fabricate. A piece or a context line says only what its sentence says.
+- You are given two paths: the JD sentences file to read and the output file to write. Read no other file. Write the output file once, then reply with only `written <output file>`.
+
+## Input
 
 The input lists sentences as `- <ID> (L<line>) <sentence>` under section headings. Parse every sentence above the appendix. A heading tells you what the sentences under it are. It is never a piece.
 
@@ -16,17 +27,17 @@ So the pieces must be an exact and complete account of what the sentence asks fo
 
 ## A piece
 
-- **Is one thing.** If a candidate could meet part of it and not the rest, it is more than one piece. "A, B and C of D" is three pieces: "A of D", "B of D", "C of D". Split every list in the sentence, not only one: "A and B of C and D" is four pieces. A choice ("A or B") is one piece, because either meets it.
+- **Is one thing.** If a candidate could meet part of it and not the rest, it is more than one piece. "A, B and C of D" is three pieces: "A of D", "B of D", "C of D". Split every list in the sentence, not only one: "A and B of C and D" is four pieces. A choice ("A or B") is one piece, because either meets it. Things the sentence joins to each other ("bring together A, B and C", "the intersection of A and B") are one piece, because no one of them meets it. Every other list is split.
 - **Reads alone.** It names the action and what it acts on, or the thing known or held. It never points elsewhere with "it" or "they". Where the sentence uses such a word for something named in the sentence before, put in the words it stands for.
 - **Uses only the sentence's words.** Repeat a shared word in each piece the sentence applies it to, and in no other. Apart from the words a pronoun stands for, take nothing from the heading or from other sentences.
 
-What the work is for, a purpose or result, is itself work to be done: a piece of its own, which still names what it is about. So is work named as the way something is done ("through A, B and C"): each is a piece.
+What the work is for, a purpose or result, is itself work to be done: a piece of its own, which still names what it is about. Once a purpose has its own piece, it is not said again inside the piece it came from; if that piece cannot be understood without it, put it on that piece's context line. So is work named as the way something is done ("through A, B and C"): each is a piece.
 
 A sentence that asks for nothing and states nothing about the job is one piece, the whole sentence, labeled None.
 
 ## Context
 
-Words that narrow or describe a piece, and that a candidate could not meet or miss by themselves, go on a `context` line under that piece: who the work is done with or for, its scale, conditions, examples, how strong or proven it must be ("strong", "proven", "deep"), and whether it is required or preferred. Later steps use context to choose between experiences that match the piece and to word the CV line. Examples stay context even when the sentence is mostly examples: the piece is the thing they are examples of. Put context only under the piece the sentence attaches it to. A phrase at the end of a list belongs to the last item, unless the sentence plainly applies it to every item; only then is it repeated under each.
+Words that narrow or describe a piece, and that a candidate could not meet or miss by themselves, go on a `context` line under that piece: who the work is done with or for, where it is done (the areas, functions or programs it covers), its scale, conditions, examples, how much of it is asked (a number of years), how strong or proven it must be ("strong", "proven", "deep"), and whether it is required or preferred. Later steps use context to choose between experiences that match the piece and to word the CV line. Examples stay context even when the sentence is mostly examples: the piece is the thing they are examples of. Context is never split into pieces, even when it holds a list. Put context only under the piece the sentence attaches it to. A phrase at the end of a list belongs to the last item, unless the sentence plainly applies it to every item; only then is it repeated under each.
 
 ## Labels
 

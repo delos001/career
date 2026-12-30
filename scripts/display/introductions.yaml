@@ -40,19 +40,19 @@ jd-clean: |
   If this is a re-run of an application, the working copy is rebuilt from the original text, and you choose whether to reuse your earlier deletions and headings or make them again.
 
 jd-extract: |
-  # jd-extract - extract the requirements and rank the needs
+  # jd-extract - break the job description into labeled pieces
 
   Runs after jd-clean, from the application folder, so a fresh session
   works.
 
   Steps:
-    1. Split the JD into single requirements in its own words, categorize the
-       split parts, and check each one against the JD before going on.
-    2. Label what each requirement asks for.
-    3. Describe the job, group the requirements into the work the role
-       delivers, and rank those needs.
-    4. Check the labels and the ranking, then you confirm the ranking section
-       by section.
+    1. Number the sentences of the job description.
+    2. Set aside employment conditions, requirements for all employees and
+       boilerplate.
+    3. Break each kept sentence into pieces, one thing the employer needs
+       per piece, in the sentence's own words, each with a label for the
+       kind of need it is and the context that narrows it.
+    4. Check that no sentence was skipped and save the pieces.
 
   Next: role-classify researches the job and classifies it against the five axes.
 

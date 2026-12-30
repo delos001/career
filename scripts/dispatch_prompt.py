@@ -79,10 +79,8 @@ AGENTS = {
     # The marker fills the answer file jd_marks.py prefill wrote, so it is a
     # required input, not an Output file: the prompt fails when prefill never ran.
     'jd-marker': {'files': ['jd_sentences', 'jd_marks']},
-    # The splitter's output name is a config filenames key, shared with sentence_pieces_validate.py.
-    'sentence-pieces': {'files': ['jd_sentences'], 'output': 'sentence_pieces_file'},
-    # The labeler reads the units piece_labels.py units wrote, so the prompt fails when that never ran.
-    'piece-labels': {'files': ['piece_units'], 'output': 'piece_labels_file'},
+    # The parser's output name is a config filenames key, shared with sentence_parse.py.
+    'sentence-parser': {'files': ['jd_sentences'], 'output': 'sentence_parse_file'},
     # jd-clean's two agents (Phases 4 and 5) take no facts from the session log.
     'jd-leftover-reviewer': {'files': ['jd'], 'output': 'jd_leftover_file'},
     'jd-form-reviewer': {'files': ['jd_review_items'], 'output': 'jd_review_verdicts_file'},
@@ -147,7 +145,6 @@ class _Sources:
             'jd_needs': os.path.join(self.folder, fn['jd_needs_file']),
             'jd_sentences': os.path.join(self.folder, fn['scratch_subdir'], fn['jd_sentences_file']),
             'jd_marks': os.path.join(self.folder, fn['scratch_subdir'], fn['jd_marks_file']),
-            'piece_units': os.path.join(self.folder, fn['scratch_subdir'], fn['piece_units_file']),
             'jd_review_items': os.path.join(self.folder, fn['scratch_subdir'], fn['jd_review_items_file']),
             'session_log': os.path.join(self.folder, fn['session_log_file']),
             'retrieval': os.path.join(self.folder, fn['retrieval_manifest']),
