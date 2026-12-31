@@ -117,15 +117,19 @@ def retired_rows(retired_text):
 # Numbering
 # ---------------------------------------------------------------------------
 
-def next_id(text, prefix, digits=3):
+def next_id(text, prefix, retired_ids, digits=3):
     """Return the next unused ID for a prefix by scanning the document.
 
     Derived from the document rather than from any recorded count, per
     feedback_no_count_snapshots_in_schemas. IDs are never reused, so the next
-    ID is always max+1 even when lower numbers are free.
+    ID is always max+1 over the current entries and the retired ones
+    (retired_ids, from inventory-ret.md), even when lower numbers are free.
+    Without the retired ones, retiring the highest entry frees its number.
     """
     numbers = [b['number'] for b in parse_blocks(text) if b['prefix'] == prefix]
-    return f'{prefix}-{(max(numbers) + 1) if numbers else 1:0{digits}d}'
+    numbers += [int(m.group(1)) for m in
+                (re.fullmatch(rf'{prefix}-(\d+)', r) for r in retired_ids) if m]
+    return f'{prefix}-{max(numbers, default=0) + 1:0{digits}d}'
 
 
 # ---------------------------------------------------------------------------

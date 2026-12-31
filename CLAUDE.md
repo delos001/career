@@ -25,6 +25,7 @@
 - Before spawning agents, ask the user which model to use, then pass it explicitly to every agent. One answer covers one skill run or one batch of tests.
 - Test a pipeline change on several applications, never one. A rerun batch probes the process: lead each finding with its root cause, checked across applications. After an agent fails test cases twice, lay out its steps before patching rules. Define categories (definition, examples, tests) before an agent labels anything.
 - An agent that splits or classifies follows a decision tree: every step is a node with discrete, non-overlapping answers. A failed case is fixed by a node, never by prose, scenario wording or word lists; examples live in the test sets, not the instructions.
+- An agent instruction opens with its goal and why later steps need the answer, defines each term before using it, and stays short. An agent's input files carry nothing the instruction does not explain; leftover notes there split two reads of one posting (2026-12-30).
 - Every addition must show yield; add one, cut one. A temporary fix gets no documentation. Do not widen a decided fix with edge cases.
 - One observed case is evidence of need. Do not argue against an addition because nothing downstream consumes it yet, or because few applications show it.
 - After any change, grep for references to what moved and sync `COMPONENTS.md`.

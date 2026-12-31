@@ -742,6 +742,20 @@ def test_element_numbers_are_never_reissued():
         'a retired element number was reissued'
 
 
+def test_entry_numbers_are_never_reissued():
+    """Found 2026-12-30 on the live inventory: with the highest-numbered
+    training entries retired, insert handed their IDs to new courses. A new
+    entry takes max+1 over the current and the retired IDs of its own type.
+    """
+    path = os.path.join(RUN_DIR, 'tr.md')
+    write_block('tr.md', 'Training: Data Standards Basics\nProvider: Example Institute\n'
+                         'Format: Online\nEnd Date:\n')
+    insert = ('insert', '--prefix', 'TR', '--block-file', path, '--subsection', 'In Progress')
+    write_retired('TR-007', 'EX-090', 'PR-001.12')
+    assert ok(*insert) == 'TR-008', 'a retired entry ID was reissued'
+    assert ok(*insert) == 'TR-009', 'numbering did not continue from the new entry'
+
+
 def test_elements_are_never_rewritten_as_a_field():
     """set rewrites a whole field, which would drop or renumber cited elements;
     changing the Objective must leave every element as it was."""

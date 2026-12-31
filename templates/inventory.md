@@ -201,7 +201,6 @@ ID: TR-{NNN}
 Training: {course or program name}
 Provider: {provider}
 Format: {Online | In-Person | Hybrid} {optional}
-Start Date: {YYYY-MM}
 End Date: {YYYY-MM, blank if in progress}
 ```
 

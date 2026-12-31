@@ -203,7 +203,6 @@ ID: TR-001
 Training: Good Clinical Practice, Foundations
 Provider: Clinical Research Institute
 Format: Online
-Start Date: 2017-02
 End Date: 2017-03
 
 ### In Progress

@@ -414,7 +414,7 @@ def cmd_insert(args, repo_root, cfg):
     # Validate the block against the template roster before touching the file.
     entry_block.validate_block(block, schemas[args.prefix], args.prefix)
 
-    assigned = entry_block.next_id(text, args.prefix)
+    assigned = entry_block.next_id(text, args.prefix, _retired_ids(repo_root, cfg))
     block = f'ID: {assigned}\n{block}'
 
     if args.prefix != 'EX' and (args.group or args.new_group):
@@ -543,11 +543,9 @@ def cmd_element(args, repo_root, cfg):
     else:
         if element_text is None:
             raise ValueError('adding an element needs --text-file')
-        retired_path = _retired_path(repo_root, cfg)
-        retired = (entry_block.retired_rows(_util.read(retired_path))
-                   if os.path.exists(retired_path) else {})
         text, element_id = pr.add_element(text, args.id, element_text,
-                                          outcome or '', retired)
+                                          outcome or '',
+                                          _retired_ids(repo_root, cfg))
     _util.write(inventory_path, text)
     print(element_id)
 
@@ -606,6 +604,13 @@ def _retired_path(repo_root, cfg):
     """Return the absolute path of the retired-ID log (inventory-ret.md)."""
     return os.path.join(repo_root, cfg['paths']['profile'],
                         cfg['filenames']['inventory_retired_file'])
+
+
+def _retired_ids(repo_root, cfg):
+    """Return every retired entry and element ID; none when there is no log."""
+    path = _retired_path(repo_root, cfg)
+    return (list(entry_block.retired_rows(_util.read(path)))
+            if os.path.exists(path) else [])
 
 
 def _staging_path(repo_root, cfg):

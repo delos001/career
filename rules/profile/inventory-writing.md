@@ -102,6 +102,8 @@ Test: is this the state of things, not what was done or what came of it?
 
 - Training and provider names exactly as the provider lists them.
 - Completed only when finished. Unfinished training sits under In Progress with End Date blank.
+- No start date: self-paced study stops and restarts, so a start date misstates the effort.
+- List a course only once it has been started. Remove one that has been stopped.
 - Record a course, not a single lesson or video. A short module counts only if the provider issues a completion record.
 - Never infer a date or a completion. Ask.
 
